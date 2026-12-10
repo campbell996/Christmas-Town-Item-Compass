@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         BFTD Christmas Town Item Compass — Inline
 // @namespace    https://www.torn.com/
-// @version      1.1.0
-// @description  Inline Christmas Town settings, nine customizable item-ring colors, and nearest loaded-item compass. Passive active-page display only.
+// @version      1.1.1
+// @description  Inline Christmas Town settings, eight customizable item-ring colors, and nearest loaded-item compass. Passive active-page display only.
 // @author       BFTD
 // @match        https://www.torn.com/christmas_town.php*
 // @match        https://torn.com/christmas_town.php*
@@ -11,20 +11,25 @@
 // ==/UserScript==
 (function () {
  'use strict';
- const ID='bftd-ct-v110', STORE='bftd-ct-inline-v110';
- if (window.__BFTD_CT_COMPASS_V110__) return;
- window.__BFTD_CT_COMPASS_V110__=true;
+ const ID='bftd-ct-v111', STORE='bftd-ct-inline-v110';
+ if (window.__BFTD_CT_COMPASS_V111__) return;
+ window.__BFTD_CT_COMPASS_V111__=true;
  // No network calls, background work, auto-movement, auto-pickup or game control.
  const defs={
-  compass:['Compass','#00e5ff'],gift:['Mystery gift','#ff63c3'],
-  bronzeChest:['Bronze chest','#d68b46'],silverChest:['Silver chest','#d7e3f3'],
-  goldChest:['Gold chest','#ffd044'],comboChest:['Combination chest','#a578ff'],
-  bronzeKey:['Bronze key','#ff965b'],silverKey:['Silver key','#7ec4ef'],goldKey:['Gold key','#ffef72']
+  gift:['Mystery gift','#06ff00'],bronzeChest:['Bronze chest','#fd7501'],
+  silverChest:['Silver chest','#393738'],goldChest:['Gold chest','#fed600'],
+  comboChest:['Combination chest','#fd00ae'],bronzeKey:['Bronze key','#fe9601'],
+  silverKey:['Silver key','#7a7778'],goldKey:['Gold key','#faff01']
  };
  const keys=Object.keys(defs);
  const defaults={colors:Object.fromEntries(keys.map(k=>[k,defs[k][1]])),filters:{gift:true,bronzeChest:true,silverChest:true,goldChest:true,comboChest:true,bronzeKey:true,silverKey:true,goldKey:true},ringSize:5,enabled:true,open:false};
  let stored={};try{stored=JSON.parse(localStorage.getItem(STORE)||'{}')||{};}catch(_){ }
- const settings={...defaults,...stored,colors:{...defaults.colors,...(stored.colors||{})},filters:{...defaults.filters,...(stored.filters||{})}};
+ const oldDefaultColors={gift:'#ff63c3',bronzeChest:'#d68b46',silverChest:'#d7e3f3',goldChest:'#ffd044',comboChest:'#a578ff',bronzeKey:'#ff965b',silverKey:'#7ec4ef',goldKey:'#ffef72'};
+ const migratedColors={...stored.colors};
+ if(!stored.screenshotColorDefaultsApplied){for(const key of keys){if(!migratedColors[key]||migratedColors[key].toLowerCase()===oldDefaultColors[key])migratedColors[key]=defs[key][1];}}
+ delete migratedColors.compass;
+ const settings={...defaults,...stored,colors:{...defaults.colors,...migratedColors},filters:{...defaults.filters,...(stored.filters||{})},screenshotColorDefaultsApplied:true};
+ try{localStorage.setItem(STORE,JSON.stringify(settings));}catch(_){}
  function persist(){try{localStorage.setItem(STORE,JSON.stringify(settings));}catch(_){ }}
  const css=document.createElement('style');css.id=ID+'-style';css.textContent=`
  #${ID}-panel{box-sizing:border-box;width:100%;margin:6px 0 9px;background:var(--ct-panel-bg,#1b2630);color:#e8f4fb;border:1px solid #536d7c;border-radius:7px;font:12px Arial,system-ui,sans-serif;overflow:hidden;clear:both}
@@ -43,10 +48,9 @@
  #${ID}-panel .bftd-filters label{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
  #${ID}-panel .bftd-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
  #${ID}-panel .bftd-note{color:#afc4cf;margin:9px 0 0;line-height:1.4}
- #${ID}-compass{position:fixed;z-index:10002;pointer-events:none;width:43px;height:43px;display:none;align-items:center;justify-content:center;border:2px solid var(--bftd-compass-color,#00e5ff);border-radius:50%;background:#101b27e8;box-shadow:0 2px 8px #0009;color:var(--bftd-compass-color,#00e5ff)}
+ #${ID}-compass{position:fixed;z-index:10002;pointer-events:none;width:43px;height:43px;display:none;align-items:center;justify-content:center;border:2px solid var(--bftd-compass-color,#ffffff);border-radius:50%;background:#101b27e8;box-shadow:0 2px 8px #0009;color:var(--bftd-compass-color,#ffffff)}
  #${ID}-compass .bftd-needle{display:block;width:28px;height:28px;transform:rotate(0deg);transition:transform .09s linear}
  #${ID}-compass svg{display:block;width:100%;height:100%}
- #${ID}-compass .bftd-hint{position:absolute;top:42px;left:0;white-space:nowrap;font:bold 10px system-ui;background:#101b27d9;color:white;padding:3px 5px;border-radius:3px;max-width:135px;overflow:hidden;text-overflow:ellipsis}
  .items-layer .ct-item[data-bftd-ct-type]{--bftd-item-color:#ff63c3;--bftd-ring-offset:5px;}
  .items-layer .ct-item[data-bftd-ct-type]::after{content:""!important;display:block!important;position:absolute!important;inset:calc(-1 * var(--bftd-ring-offset))!important;box-sizing:border-box!important;border:3px solid var(--bftd-item-color)!important;border-radius:50%!important;box-shadow:0 0 8px 1px var(--bftd-item-color),inset 0 0 4px var(--bftd-item-color)!important;opacity:1!important;pointer-events:none!important;transform:none!important;animation:none!important;transition:none!important;z-index:3!important}
  .items-layer .ct-item[data-bftd-ct-nearest="true"]::after{border-width:4px!important;box-shadow:0 0 13px 2px var(--bftd-item-color)!important}
@@ -54,7 +58,7 @@
  document.documentElement.appendChild(css);
  const panel=document.createElement('section');panel.id=ID+'-panel';panel.setAttribute('aria-label','Christmas Town compass settings');
  panel.innerHTML=`<div class="bftd-top"><strong>🎄 BFTD Christmas Compass</strong><small id="${ID}-status">Waiting for game map…</small><button type="button" id="${ID}-toggle" aria-expanded="false">⚙ Settings ▾</button></div><div class="bftd-body"><strong>Highlight colours</strong><div class="bftd-grid" id="${ID}-colors"></div><strong>Show item types</strong><div class="bftd-filters" id="${ID}-filters"></div><div class="bftd-actions"><label>Ring spacing <input type="range" min="2" max="12" step="1" id="${ID}-ringsize"> <span id="${ID}-sizevalue"></span>px</label><label><input type="checkbox" id="${ID}-enabled"> Show compass and rings</label><button type="button" id="${ID}-reset">Reset colours</button></div><p class="bftd-note">Finds only items already loaded on the map you are actively viewing. Does not reveal hidden or unloaded objects, make extra requests, or move/collect for you.</p></div>`;
- const compass=document.createElement('div');compass.id=ID+'-compass';compass.innerHTML='<div class="bftd-needle"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M 25 16 L 7 7 L 12 16 L 7 25 Z" fill="currentColor" stroke="#06141a" stroke-width="1.3"/></svg></div><span class="bftd-hint">No target</span>';
+ const compass=document.createElement('div');compass.id=ID+'-compass';compass.innerHTML='<div class="bftd-needle"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M 25 16 L 7 7 L 12 16 L 7 25 Z" fill="currentColor" stroke="#06141a" stroke-width="1.3"/></svg></div>';
  document.body.appendChild(compass);
  const status=panel.querySelector('#'+ID+'-status'),colorsBox=panel.querySelector('#'+ID+'-colors'),filtersBox=panel.querySelector('#'+ID+'-filters');
  for(const key of keys){const label=document.createElement('label');label.className='bftd-color';label.textContent=defs[key][0];const input=document.createElement('input');input.type='color';input.value=/^#[0-9a-fA-F]{6}$/.test(settings.colors[key])?settings.colors[key]:defs[key][1];input.dataset.color=key;input.setAttribute('aria-label',defs[key][0]+' color');label.append(input);colorsBox.append(label);input.addEventListener('input',()=>{settings.colors[key]=input.value;persist();applyColors();});}
@@ -66,7 +70,7 @@
  size.addEventListener('input',()=>{settings.ringSize=Number(size.value);sizeValue.textContent=size.value;persist();applyColors();});
  enabled.checked=settings.enabled!==false;enabled.addEventListener('change',()=>{settings.enabled=enabled.checked;persist();scan();});
  panel.querySelector('#'+ID+'-reset').addEventListener('click',()=>{for(const key of keys){settings.colors[key]=defs[key][1];colorsBox.querySelector(`[data-color="${key}"]`).value=defs[key][1];}persist();applyColors();});
- function applyColors(){compass.style.setProperty('--bftd-compass-color',settings.colors.compass);document.querySelectorAll('.items-layer .ct-item[data-bftd-ct-type]').forEach(el=>{const k=el.dataset.bftdCtType;if(settings.colors[k])el.style.setProperty('--bftd-item-color',settings.colors[k]);el.style.setProperty('--bftd-ring-offset',settings.ringSize+'px');});}
+ function applyColors(){compass.style.setProperty('--bftd-compass-color','#ffffff');document.querySelectorAll('.items-layer .ct-item[data-bftd-ct-type]').forEach(el=>{const k=el.dataset.bftdCtType;if(settings.colors[k])el.style.setProperty('--bftd-item-color',settings.colors[k]);el.style.setProperty('--bftd-ring-offset',settings.ringSize+'px');});}
  function gameRoot(){return document.querySelector('#christmastownroot');}
  function mountPanel(){const root=gameRoot();if(!root)return false;const host=root.querySelector('[class^="appCTContainer"]')||root.querySelector('[class*="appCTContainer"]')||root; if(panel.parentElement!==host)host.insertBefore(panel,host.firstChild);return true;}
  function active(){return !document.hidden&&document.hasFocus()&&location.pathname.endsWith('christmas_town.php');}
@@ -110,8 +114,8 @@
   if(position){let best=Infinity;for(const item of candidates){const d=Math.hypot(item.x-position.x,item.y-position.y);if(d<best){best=d;nearest=item;}}}
   status.textContent=counts+' loaded item'+(counts===1?'':'s')+(position?'':' · player not detected');
   const placed=placeCompass(layer);compass.style.display=placed?'flex':'none';
-  if(nearest){nearest.el.dataset.bftdCtNearest='true';const deg=Math.atan2(nearest.y-position.y,nearest.x-position.x)*180/Math.PI;compass.querySelector('.bftd-needle').style.transform=`rotate(${deg}deg)`;compass.querySelector('.bftd-hint').textContent=defs[nearest.type][0];compass.style.opacity='1';compass.title='';}
-  else{compass.querySelector('.bftd-hint').textContent=position?'No loaded items':'Player not detected';compass.style.opacity='.65';}
+  if(nearest){nearest.el.dataset.bftdCtNearest='true';const deg=Math.atan2(nearest.y-position.y,nearest.x-position.x)*180/Math.PI;compass.querySelector('.bftd-needle').style.transform=`rotate(${deg}deg)`;compass.style.setProperty('--bftd-compass-color',settings.colors[nearest.type]||'#ffffff');compass.style.opacity='1';compass.title='';}
+  else{compass.style.setProperty('--bftd-compass-color','#ffffff');compass.style.opacity='.85';}
  }
  applyColors();scan();
  // Poll only local, active-page DOM; no outside-range network queries, game requests, or off-tab alerts.
