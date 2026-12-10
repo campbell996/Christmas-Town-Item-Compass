@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         BFTD Christmas Town Item Compass — Inline
 // @namespace    https://www.torn.com/
-// @version      1.1.3
-// @description  Inline Christmas Town settings, eight customizable item-ring colors, and nearest available map-item compass with full loaded-layer coverage. Passive active-page display only.
+// @version      1.1.4
+// @description  Inline Christmas Town settings, eight customizable item-ring colors, and nearest available map-item compass with optional one-shot target ding. Passive active-page display only.
 // @author       BFTD
 // @match        https://www.torn.com/christmas_town.php*
 // @match        https://torn.com/christmas_town.php*
@@ -11,9 +11,9 @@
 // ==/UserScript==
 (function () {
  'use strict';
- const ID='bftd-ct-v113', STORE='bftd-ct-inline-v110';
- if (window.__BFTD_CT_COMPASS_V113__) return;
- window.__BFTD_CT_COMPASS_V113__=true;
+ const ID='bftd-ct-v114', STORE='bftd-ct-inline-v110';
+ if (window.__BFTD_CT_COMPASS_V114__) return;
+ window.__BFTD_CT_COMPASS_V114__=true;
  // No network calls, background work, auto-movement, auto-pickup or game control.
  const defs={
   gift:['Mystery gift','#06ff00'],bronzeChest:['Bronze chest','#fd7501'],
@@ -22,7 +22,7 @@
   silverKey:['Silver key','#7a7778'],goldKey:['Gold key','#faff01']
  };
  const keys=Object.keys(defs);
- const defaults={colors:Object.fromEntries(keys.map(k=>[k,defs[k][1]])),filters:{gift:true,bronzeChest:true,silverChest:true,goldChest:true,comboChest:true,bronzeKey:true,silverKey:true,goldKey:true},ringSize:5,enabled:true,open:false};
+ const defaults={colors:Object.fromEntries(keys.map(k=>[k,defs[k][1]])),filters:{gift:true,bronzeChest:true,silverChest:true,goldChest:true,comboChest:true,bronzeKey:true,silverKey:true,goldKey:true},ringSize:5,enabled:true,soundEnabled:true,soundVolume:55,open:false};
  let stored={};try{stored=JSON.parse(localStorage.getItem(STORE)||'{}')||{};}catch(_){ }
  const oldDefaultColors={gift:'#ff63c3',bronzeChest:'#d68b46',silverChest:'#d7e3f3',goldChest:'#ffd044',comboChest:'#a578ff',bronzeKey:'#ff965b',silverKey:'#7ec4ef',goldKey:'#ffef72'};
  const migratedColors={...stored.colors};
@@ -57,7 +57,7 @@
  `;
  document.documentElement.appendChild(css);
  const panel=document.createElement('section');panel.id=ID+'-panel';panel.setAttribute('aria-label','Christmas Town compass settings');
- panel.innerHTML=`<div class="bftd-top"><strong>🎄 BFTD Christmas Compass</strong><small id="${ID}-status">Waiting for game map…</small><button type="button" id="${ID}-toggle" aria-expanded="false">⚙ Settings ▾</button></div><div class="bftd-body"><strong>Highlight colours</strong><div class="bftd-grid" id="${ID}-colors"></div><strong>Show item types</strong><div class="bftd-filters" id="${ID}-filters"></div><div class="bftd-actions"><label>Ring spacing <input type="range" min="2" max="12" step="1" id="${ID}-ringsize"> <span id="${ID}-sizevalue"></span>px</label><label><input type="checkbox" id="${ID}-enabled"> Show compass and rings</label><button type="button" id="${ID}-reset">Reset colours</button></div><p class="bftd-note">Scans all item layers already loaded on the active map, including off-screen elements. Does not reveal hidden or unloaded objects, make extra requests, or move/collect for you.</p></div>`;
+ panel.innerHTML=`<div class="bftd-top"><strong>🎄 BFTD Christmas Compass</strong><small id="${ID}-status">Waiting for game map…</small><button type="button" id="${ID}-toggle" aria-expanded="false">⚙ Settings ▾</button></div><div class="bftd-body"><strong>Highlight colours</strong><div class="bftd-grid" id="${ID}-colors"></div><strong>Show item types</strong><div class="bftd-filters" id="${ID}-filters"></div><div class="bftd-actions"><label>Ring spacing <input type="range" min="2" max="12" step="1" id="${ID}-ringsize"> <span id="${ID}-sizevalue"></span>px</label><label><input type="checkbox" id="${ID}-enabled"> Show compass and rings</label><label><input type="checkbox" id="${ID}-sound"> Ding on new target</label><label>Sound volume <input type="range" min="0" max="100" step="5" id="${ID}-volume"> <span id="${ID}-volumevalue"></span>%</label><button type="button" id="${ID}-reset">Reset colours</button></div><p class="bftd-note">Scans all item layers already loaded on the active map, including off-screen elements. Does not reveal hidden or unloaded objects, make extra requests, or move/collect for you.</p></div>`;
  const compass=document.createElement('div');compass.id=ID+'-compass';compass.innerHTML='<div class="bftd-needle"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M 25 16 L 7 7 L 12 16 L 7 25 Z" fill="currentColor" stroke="#06141a" stroke-width="1.3"/></svg></div>';
  document.body.appendChild(compass);
  const status=panel.querySelector('#'+ID+'-status'),colorsBox=panel.querySelector('#'+ID+'-colors'),filtersBox=panel.querySelector('#'+ID+'-filters');
@@ -69,7 +69,38 @@
  size.value=String(settings.ringSize);sizeValue.textContent=String(settings.ringSize);
  size.addEventListener('input',()=>{settings.ringSize=Number(size.value);sizeValue.textContent=size.value;persist();applyColors();});
  enabled.checked=settings.enabled!==false;enabled.addEventListener('change',()=>{settings.enabled=enabled.checked;persist();scan();});
+ const soundToggle=panel.querySelector('#'+ID+'-sound'),soundVolume=panel.querySelector('#'+ID+'-volume'),soundVolumeValue=panel.querySelector('#'+ID+'-volumevalue');
+ soundToggle.checked=settings.soundEnabled!==false;soundToggle.addEventListener('change',()=>{settings.soundEnabled=soundToggle.checked;persist();});
+ soundVolume.value=String(Math.max(0,Math.min(100,Number(settings.soundVolume) || 0)));soundVolumeValue.textContent=soundVolume.value;
+ soundVolume.addEventListener('input',()=>{settings.soundVolume=Number(soundVolume.value);soundVolumeValue.textContent=soundVolume.value;persist();});
  panel.querySelector('#'+ID+'-reset').addEventListener('click',()=>{for(const key of keys){settings.colors[key]=defs[key][1];colorsBox.querySelector(`[data-color="${key}"]`).value=defs[key][1];}persist();applyColors();});
+ // Web Audio is local: no audio file, network call, or game action.
+ // Browsers require a user gesture before audio; the first page interaction unlocks it.
+ let audioContext=null, audioUnlocked=false;
+ function unlockAudio(){
+  try{
+   const Ctx=window.AudioContext||window.webkitAudioContext;
+   if(!Ctx)return;
+   if(!audioContext)audioContext=new Ctx();
+   if(audioContext.state==='suspended')audioContext.resume().then(()=>{audioUnlocked=audioContext.state==='running';}).catch(()=>{});
+   else audioUnlocked=audioContext.state==='running';
+  }catch(_){ }
+ }
+ document.addEventListener('pointerdown',unlockAudio,{passive:true});
+ document.addEventListener('keydown',unlockAudio,{passive:true});
+ let lastDingAt=0, priorTarget=null;
+ function ding(){
+  if(!settings.soundEnabled||Number(settings.soundVolume)<=0||!audioUnlocked||!audioContext||audioContext.state!=='running')return;
+  const now=performance.now();if(now-lastDingAt<1200)return;lastDingAt=now;
+  try{
+   const t=audioContext.currentTime, oscillator=audioContext.createOscillator(), gain=audioContext.createGain();
+   oscillator.type='sine';oscillator.frequency.setValueAtTime(880,t);oscillator.frequency.exponentialRampToValueAtTime(1175,t+0.12);
+   gain.gain.setValueAtTime(0.0001,t);gain.gain.exponentialRampToValueAtTime(Math.max(.001,(Number(settings.soundVolume)/100)*0.16),t+0.012);
+   gain.gain.exponentialRampToValueAtTime(0.0001,t+0.34);
+   oscillator.connect(gain);gain.connect(audioContext.destination);oscillator.start(t);oscillator.stop(t+0.35);
+   oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};
+  }catch(_){ }
+ }
  function applyColors(){compass.style.setProperty('--bftd-compass-color','#ffffff');document.querySelectorAll('.items-layer .ct-item[data-bftd-ct-type]').forEach(el=>{const k=el.dataset.bftdCtType;if(settings.colors[k])el.style.setProperty('--bftd-item-color',settings.colors[k]);el.style.setProperty('--bftd-ring-offset',settings.ringSize+'px');});}
  function gameRoot(){return document.querySelector('#christmastownroot');}
  function mountPanel(){const root=gameRoot();if(!root)return false;const host=root.querySelector('[class^="appCTContainer"]')||root.querySelector('[class*="appCTContainer"]')||root; if(panel.parentElement!==host)host.insertBefore(panel,host.firstChild);return true;}
@@ -119,10 +150,10 @@
   return true;
  }
  function clearRing(el){el.removeAttribute('data-bftd-ct-type');el.removeAttribute('data-bftd-ct-nearest');el.style.removeProperty('--bftd-item-color');el.style.removeProperty('--bftd-ring-offset');}
- function scan(){if(!active()){compass.style.display='none';return;}
+ function scan(){if(!active()){compass.style.display='none';priorTarget=null;return;}
   if(!mountPanel())return;
   const root=gameRoot();const layers=[...root.querySelectorAll('.items-layer')];
-  if(!layers.length){status.textContent='Waiting for item layer…';compass.style.display='none';return;}
+  if(!layers.length){status.textContent='Waiting for item layer…';compass.style.display='none';priorTarget=null;return;}
   // Christmas Town Helper highlights every .items-layer .ct-item in the active
   // map DOM; do not silently restrict our compass to the first layer or viewport.
   const layer=layers.find(el=>el.querySelector('.ct-item'))||layers[0];
@@ -132,14 +163,14 @@
    // getBoundingClientRect also measures off-screen DOM nodes; no viewport/radius cap.
    if(isDrawn(el)){const p=center(el);candidates.push({el,type,...p});}
   }
-  if(!settings.enabled){status.textContent='Highlights paused';compass.style.display='none';return;}
+  if(!settings.enabled){status.textContent='Highlights paused';compass.style.display='none';priorTarget=null;return;}
   const position=playerPosition(layer);
   let nearest=null;
   if(position){let best=Infinity;for(const item of candidates){const d=Math.hypot(item.x-position.x,item.y-position.y);if(d<best){best=d;nearest=item;}}}
   status.textContent=counts+' loaded item'+(counts===1?'':'s')+' across '+layers.length+' map layer'+(layers.length===1?'':'s')+(position?'':' · player not detected');
   const placed=placeCompass(layer);compass.style.display=placed?'flex':'none';
-  if(nearest){nearest.el.dataset.bftdCtNearest='true';const deg=Math.atan2(nearest.y-position.y,nearest.x-position.x)*180/Math.PI;compass.querySelector('.bftd-needle').style.transform=`rotate(${deg}deg)`;compass.style.setProperty('--bftd-compass-color',settings.colors[nearest.type]||'#ffffff');compass.style.opacity='1';compass.title='';}
-  else{compass.style.setProperty('--bftd-compass-color','#ffffff');compass.style.opacity='.85';}
+  if(nearest){if(nearest.el!==priorTarget)ding();priorTarget=nearest.el;nearest.el.dataset.bftdCtNearest='true';const deg=Math.atan2(nearest.y-position.y,nearest.x-position.x)*180/Math.PI;compass.querySelector('.bftd-needle').style.transform=`rotate(${deg}deg)`;compass.style.setProperty('--bftd-compass-color',settings.colors[nearest.type]||'#ffffff');compass.style.opacity='1';compass.title='';}
+  else{priorTarget=null;compass.style.setProperty('--bftd-compass-color','#ffffff');compass.style.opacity='.85';}
  }
  applyColors();scan();
  // Poll only local, active-page DOM; no outside-range network queries, game requests, or off-tab alerts.
