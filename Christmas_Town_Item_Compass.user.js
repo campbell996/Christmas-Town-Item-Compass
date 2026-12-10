@@ -1,5 +1,5 @@
 // ==UserScript==
-// @name         BFTD Christmas Town Item Compass — Inline
+// @name         Christmas Town Item Compass
 // @namespace    https://www.torn.com/
 // @version      1.1.5
 // @description  Inline Christmas Town settings, eight customizable item-ring colors, and nearest available map-item compass with selectable one-shot target alert sounds. Passive active-page display only.
