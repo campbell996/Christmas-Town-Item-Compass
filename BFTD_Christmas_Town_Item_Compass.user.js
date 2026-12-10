@@ -1,72 +1,120 @@
 // ==UserScript==
-// @name         BFTD Christmas Town Item Compass
+// @name         BFTD Christmas Town Item Compass — Inline
 // @namespace    https://www.torn.com/
-// @version      1.0.1
-// @description  Visually highlights detected Christmas Town gifts, chests and keys and points to the closest detectable item; no automated movement/collection.
+// @version      1.1.0
+// @description  Inline Christmas Town settings, nine customizable item-ring colors, and nearest loaded-item compass. Passive active-page display only.
 // @author       BFTD
 // @match        https://www.torn.com/christmas_town.php*
-// @match        https://www.torn.com/*christmas*
+// @match        https://torn.com/christmas_town.php*
 // @grant        none
 // @run-at       document-idle
 // ==/UserScript==
 (function () {
-  'use strict';
-  if (window.__BFTD_CT_COMPASS__) return;
-  window.__BFTD_CT_COMPASS__ = true;
-
-  // Passive DOM-only helper. No fetch/XHR/API calls, clicking or movement.
-  const TYPES = [ 'gift', 'chest', 'key' ];
-  const COLORS = {gift:'#f57ac6',chest:'#f7cb4f',key:'#65bdff'};
-  const LABELS = {gift:'Gifts',chest:'Chests',key:'Keys'};
-  let filter = 'all', currentTarget = null, player = null;
-  const root = document.createElement('div');
-  root.id='bftd-ct-compass';
-  root.innerHTML = `<div class="ct-head"><strong>🎄 Christmas Town Compass</strong><button id="ct-hide" type="button" aria-label="Minimise">−</button></div><div class="ct-row"><span class="ct-arrow" id="ct-arrow">➤</span><div><div id="ct-status">Looking for visible map items…</div><small id="ct-count">Read-only map overlay</small></div></div><div class="ct-filters"><button data-filter="all" class="active">All</button><button data-filter="gift">🎁 Gifts</button><button data-filter="chest">🧰 Chests</button><button data-filter="key">🗝 Keys</button></div>`;
-  const style = document.createElement('style');
-  style.textContent = `#bftd-ct-compass{position:fixed;top:72px;left:50%;transform:translateX(-50%);z-index:2147483000;width:min(335px,calc(100vw - 18px));box-sizing:border-box;color:#edf3fa;background:rgba(14,21,35,.96);border:1px solid #50718b;border-radius:12px;box-shadow:0 6px 25px #0009;padding:10px;font:12px system-ui,Arial,sans-serif}#bftd-ct-compass button{cursor:pointer;background:#29394d;color:#fff;border:1px solid #526577;border-radius:6px;padding:5px 8px;font:inherit}#bftd-ct-compass .ct-head,#bftd-ct-compass .ct-row{display:flex;align-items:center;justify-content:space-between;gap:10px}#bftd-ct-compass .ct-head{margin-bottom:8px}#bftd-ct-compass .ct-row{justify-content:flex-start}#bftd-ct-compass .ct-arrow{font-size:32px;color:#f7cb4f;display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;transform:rotate(0deg);transition:transform .2s;opacity:.3}#bftd-ct-compass small{color:#a9bdcd}#bftd-ct-compass .ct-filters{display:flex;gap:5px;flex-wrap:wrap;margin-top:10px}#bftd-ct-compass .ct-filters .active{background:#416b83;border-color:#81c6e9}#bftd-ct-compass.ct-collapsed .ct-row,#bftd-ct-compass.ct-collapsed .ct-filters{display:none}.bftd-ct-item-marker{position:fixed;z-index:2147482000;pointer-events:none;border:3px solid var(--bftd-color);border-radius:50%;box-shadow:0 0 9px var(--bftd-color),inset 0 0 6px var(--bftd-color);box-sizing:border-box;transform:translate(-50%,-50%)}.bftd-ct-item-marker.bftd-ct-nearest{border-width:4px;box-shadow:0 0 17px 4px var(--bftd-color)}`;
-  document.documentElement.appendChild(style);
-  document.body.appendChild(root);
-  root.querySelector('#ct-hide').addEventListener('click',() => {root.classList.toggle('ct-collapsed');root.querySelector('#ct-hide').textContent=root.classList.contains('ct-collapsed')?'+':'−';});
-  root.querySelectorAll('[data-filter]').forEach(button=>button.addEventListener('click',()=>{filter=button.dataset.filter;root.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('active',b===button));scan();}));
-  const overlays=[];
-  function clearMarkers(){for(const el of overlays)el.remove();overlays.length=0;}
-  function nearbyMap(el){return !!el.closest('[class*="map" i],[id*="map" i],canvas,[class*="town" i]');}
-  function classify(el){
-    const attrs=[el.getAttribute('src'),el.getAttribute('alt'),el.getAttribute('title'),el.getAttribute('aria-label'),el.getAttribute('data-type'),el.getAttribute('data-item-type'),el.getAttribute('class'),el.getAttribute('style')].filter(Boolean).join(' ').toLowerCase();
-    if(/(?:christmas[_ -]?)?(?:gift|present|parcel)/.test(attrs))return 'gift';
-    if(/(?:treasure[_ -]?)?chest|combo[_ -]?chest/.test(attrs))return 'chest';
-    if(/(?:golden[_ -]?)?key(?:[_ .-]|$)|key[_ -]?(?:gold|silver|bronze)/.test(attrs))return 'key';
-    return null;
+ 'use strict';
+ const ID='bftd-ct-v110', STORE='bftd-ct-inline-v110';
+ if (window.__BFTD_CT_COMPASS_V110__) return;
+ window.__BFTD_CT_COMPASS_V110__=true;
+ // No network calls, background work, auto-movement, auto-pickup or game control.
+ const defs={
+  compass:['Compass','#00e5ff'],gift:['Mystery gift','#ff63c3'],
+  bronzeChest:['Bronze chest','#d68b46'],silverChest:['Silver chest','#d7e3f3'],
+  goldChest:['Gold chest','#ffd044'],comboChest:['Combination chest','#a578ff'],
+  bronzeKey:['Bronze key','#ff965b'],silverKey:['Silver key','#7ec4ef'],goldKey:['Gold key','#ffef72']
+ };
+ const keys=Object.keys(defs);
+ const defaults={colors:Object.fromEntries(keys.map(k=>[k,defs[k][1]])),filters:{gift:true,bronzeChest:true,silverChest:true,goldChest:true,comboChest:true,bronzeKey:true,silverKey:true,goldKey:true},ringSize:5,enabled:true,open:false};
+ let stored={};try{stored=JSON.parse(localStorage.getItem(STORE)||'{}')||{};}catch(_){ }
+ const settings={...defaults,...stored,colors:{...defaults.colors,...(stored.colors||{})},filters:{...defaults.filters,...(stored.filters||{})}};
+ function persist(){try{localStorage.setItem(STORE,JSON.stringify(settings));}catch(_){ }}
+ const css=document.createElement('style');css.id=ID+'-style';css.textContent=`
+ #${ID}-panel{box-sizing:border-box;width:100%;margin:6px 0 9px;background:var(--ct-panel-bg,#1b2630);color:#e8f4fb;border:1px solid #536d7c;border-radius:7px;font:12px Arial,system-ui,sans-serif;overflow:hidden;clear:both}
+ #${ID}-panel *{box-sizing:border-box}
+ #${ID}-panel button{font:inherit;cursor:pointer;border:1px solid #547187;border-radius:5px;color:#ecf7ff;background:#2b4456;padding:5px 9px}
+ #${ID}-panel button:focus-visible,#${ID}-panel input:focus-visible{outline:2px solid #8bddff;outline-offset:1px}
+ #${ID}-panel .bftd-top{display:flex;align-items:center;gap:8px;padding:8px 10px;min-height:34px;flex-wrap:wrap}
+ #${ID}-panel .bftd-top strong{font-size:13px;white-space:nowrap}
+ #${ID}-panel .bftd-top small{color:#adc8d6;flex:1;min-width:110px}
+ #${ID}-panel .bftd-body{border-top:1px solid #445b69;padding:10px;display:none}
+ #${ID}-panel.bftd-open .bftd-body{display:block}
+ #${ID}-panel .bftd-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin:8px 0 12px}
+ #${ID}-panel label.bftd-color{background:#263a49;border:1px solid #3e5263;border-radius:5px;padding:5px 7px;display:flex;align-items:center;justify-content:space-between;gap:7px;min-height:33px}
+ #${ID}-panel input[type=color]{appearance:auto;border:0;background:transparent;padding:0;width:38px;height:27px;cursor:pointer;flex-shrink:0}
+ #${ID}-panel .bftd-filters{display:flex;gap:7px;flex-wrap:wrap}
+ #${ID}-panel .bftd-filters label{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+ #${ID}-panel .bftd-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+ #${ID}-panel .bftd-note{color:#afc4cf;margin:9px 0 0;line-height:1.4}
+ #${ID}-compass{position:fixed;z-index:10002;pointer-events:none;width:43px;height:43px;display:none;align-items:center;justify-content:center;border:2px solid var(--bftd-compass-color,#00e5ff);border-radius:50%;background:#101b27e8;box-shadow:0 2px 8px #0009;color:var(--bftd-compass-color,#00e5ff)}
+ #${ID}-compass .bftd-needle{display:block;width:28px;height:28px;transform:rotate(0deg);transition:transform .09s linear}
+ #${ID}-compass svg{display:block;width:100%;height:100%}
+ #${ID}-compass .bftd-hint{position:absolute;top:42px;left:0;white-space:nowrap;font:bold 10px system-ui;background:#101b27d9;color:white;padding:3px 5px;border-radius:3px;max-width:135px;overflow:hidden;text-overflow:ellipsis}
+ .items-layer .ct-item[data-bftd-ct-type]{--bftd-item-color:#ff63c3;--bftd-ring-offset:5px;}
+ .items-layer .ct-item[data-bftd-ct-type]::after{content:""!important;display:block!important;position:absolute!important;inset:calc(-1 * var(--bftd-ring-offset))!important;box-sizing:border-box!important;border:3px solid var(--bftd-item-color)!important;border-radius:50%!important;box-shadow:0 0 8px 1px var(--bftd-item-color),inset 0 0 4px var(--bftd-item-color)!important;opacity:1!important;pointer-events:none!important;transform:none!important;animation:none!important;transition:none!important;z-index:3!important}
+ .items-layer .ct-item[data-bftd-ct-nearest="true"]::after{border-width:4px!important;box-shadow:0 0 13px 2px var(--bftd-item-color)!important}
+ `;
+ document.documentElement.appendChild(css);
+ const panel=document.createElement('section');panel.id=ID+'-panel';panel.setAttribute('aria-label','Christmas Town compass settings');
+ panel.innerHTML=`<div class="bftd-top"><strong>🎄 BFTD Christmas Compass</strong><small id="${ID}-status">Waiting for game map…</small><button type="button" id="${ID}-toggle" aria-expanded="false">⚙ Settings ▾</button></div><div class="bftd-body"><strong>Highlight colours</strong><div class="bftd-grid" id="${ID}-colors"></div><strong>Show item types</strong><div class="bftd-filters" id="${ID}-filters"></div><div class="bftd-actions"><label>Ring spacing <input type="range" min="2" max="12" step="1" id="${ID}-ringsize"> <span id="${ID}-sizevalue"></span>px</label><label><input type="checkbox" id="${ID}-enabled"> Show compass and rings</label><button type="button" id="${ID}-reset">Reset colours</button></div><p class="bftd-note">Finds only items already loaded on the map you are actively viewing. Does not reveal hidden or unloaded objects, make extra requests, or move/collect for you.</p></div>`;
+ const compass=document.createElement('div');compass.id=ID+'-compass';compass.innerHTML='<div class="bftd-needle"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M 25 16 L 7 7 L 12 16 L 7 25 Z" fill="currentColor" stroke="#06141a" stroke-width="1.3"/></svg></div><span class="bftd-hint">No target</span>';
+ document.body.appendChild(compass);
+ const status=panel.querySelector('#'+ID+'-status'),colorsBox=panel.querySelector('#'+ID+'-colors'),filtersBox=panel.querySelector('#'+ID+'-filters');
+ for(const key of keys){const label=document.createElement('label');label.className='bftd-color';label.textContent=defs[key][0];const input=document.createElement('input');input.type='color';input.value=/^#[0-9a-fA-F]{6}$/.test(settings.colors[key])?settings.colors[key]:defs[key][1];input.dataset.color=key;input.setAttribute('aria-label',defs[key][0]+' color');label.append(input);colorsBox.append(label);input.addEventListener('input',()=>{settings.colors[key]=input.value;persist();applyColors();});}
+ for(const key of keys.filter(k=>k!=='compass')){const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.checked=settings.filters[key]!==false;input.dataset.filter=key;label.append(input,document.createTextNode(defs[key][0]));filtersBox.append(label);input.addEventListener('change',()=>{settings.filters[key]=input.checked;persist();scan();});}
+ const toggle=panel.querySelector('#'+ID+'-toggle');const size=panel.querySelector('#'+ID+'-ringsize'),sizeValue=panel.querySelector('#'+ID+'-sizevalue'),enabled=panel.querySelector('#'+ID+'-enabled');
+ function openSettings(){panel.classList.toggle('bftd-open',!!settings.open);toggle.setAttribute('aria-expanded',String(!!settings.open));toggle.textContent=settings.open?'⚙ Settings ▴':'⚙ Settings ▾';}
+ toggle.addEventListener('click',()=>{settings.open=!settings.open;persist();openSettings();});openSettings();
+ size.value=String(settings.ringSize);sizeValue.textContent=String(settings.ringSize);
+ size.addEventListener('input',()=>{settings.ringSize=Number(size.value);sizeValue.textContent=size.value;persist();applyColors();});
+ enabled.checked=settings.enabled!==false;enabled.addEventListener('change',()=>{settings.enabled=enabled.checked;persist();scan();});
+ panel.querySelector('#'+ID+'-reset').addEventListener('click',()=>{for(const key of keys){settings.colors[key]=defs[key][1];colorsBox.querySelector(`[data-color="${key}"]`).value=defs[key][1];}persist();applyColors();});
+ function applyColors(){compass.style.setProperty('--bftd-compass-color',settings.colors.compass);document.querySelectorAll('.items-layer .ct-item[data-bftd-ct-type]').forEach(el=>{const k=el.dataset.bftdCtType;if(settings.colors[k])el.style.setProperty('--bftd-item-color',settings.colors[k]);el.style.setProperty('--bftd-ring-offset',settings.ringSize+'px');});}
+ function gameRoot(){return document.querySelector('#christmastownroot');}
+ function mountPanel(){const root=gameRoot();if(!root)return false;const host=root.querySelector('[class^="appCTContainer"]')||root.querySelector('[class*="appCTContainer"]')||root; if(panel.parentElement!==host)host.insertBefore(panel,host.firstChild);return true;}
+ function active(){return !document.hidden&&document.hasFocus()&&location.pathname.endsWith('christmas_town.php');}
+ function itemType(el){const img=el.querySelector('img');if(!img)return null;const raw=(img.currentSrc||img.getAttribute('src')||'').toLowerCase();const extra=[img.alt,img.title,el.title,el.getAttribute('data-type')].filter(Boolean).join(' ').toLowerCase();const s=raw+' '+extra;
+  if(/\/combinationchest\/|combination.?chest|combo.?chest/.test(s))return 'comboChest';
+  if(/\/keys\/|(?:bronze|silver|gold(?:en)?)\s*key|key\s*(?:bronze|silver|gold)/.test(s)){if(/bronze/.test(s))return 'bronzeKey';if(/silver/.test(s))return 'silverKey';if(/gold/.test(s))return 'goldKey';return null;}
+  if(/\/chests\/|\b(?:bronze|silver|gold)\s*chest/.test(s)){if(/(?:\/chests\/[^?#]*\/)?1\.gif(?:[?#]|\s|$)|gold.{0,8}chest/.test(s))return 'goldChest';if(/(?:\/chests\/[^?#]*\/)?2\.gif(?:[?#]|\s|$)|silver.{0,8}chest/.test(s))return 'silverChest';if(/(?:\/chests\/[^?#]*\/)?3\.gif(?:[?#]|\s|$)|bronze.{0,8}chest/.test(s))return 'bronzeChest';return null;}
+  // Item-layer entries that are neither keys nor chests are normal ground gifts.
+  return 'gift';
+ }
+ function center(el){const r=el.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2,w:r.width,h:r.height};}
+ function isDrawn(el){const r=el.getBoundingClientRect();const style=getComputedStyle(el);return r.width>1&&r.height>1&&style.display!=='none'&&style.visibility!=='hidden'&&Number(style.opacity)!==0;}
+ function playerPosition(layer){const scope=layer?.parentElement?.parentElement||gameRoot();if(!scope)return null;
+  const selectors=['.ct-user.player','.ct-user.self','.ct-user.me','.ct-user.current','.ct-user:not(.npc):not([npctype])','[class*="playerMarker" i]','[class*="playerIcon" i]','[data-player="true"]'];
+  for(const selector of selectors){for(const el of scope.querySelectorAll(selector)){if(!isDrawn(el))continue;if(el.closest('.items-layer')||el.closest('#'+ID+'-panel'))continue;const p=center(el);if(p.w>100||p.h>100)continue;return p;}}
+  return null;
+ }
+ function minimapRect(layer){const root=gameRoot();if(!root)return null;
+  const mapSelectors=['[class*="miniMap" i]','[class*="mini-map" i]','[class*="radar" i]','[class*="compass" i]'];
+  for(const sel of mapSelectors){for(const el of root.querySelectorAll(sel)){if(el.id===ID+'-compass'||el.closest('#'+ID+'-panel'))continue;const r=el.getBoundingClientRect();if(r.width>200&&r.width<700&&r.height>190&&r.height<700)return r;}}
+  // The Torn CT minimap contains the items-layer; use a local square-ish map container.
+  if(layer){let el=layer;for(let i=0;i<5&&el;i++,el=el.parentElement){const r=el.getBoundingClientRect();if(r.width>220&&r.width<700&&r.height>220&&r.height<700&&Math.abs(r.width-r.height)<110)return r;}}
+  return null;
+ }
+ function placeCompass(layer){const r=minimapRect(layer);if(!r){compass.style.display='none';return false;}
+  // Desired screenshot placement: upper-left inside the minimap, just below chat.
+  compass.style.left=Math.round(r.left+5)+'px';compass.style.top=Math.round(r.top+4)+'px';return true;
+ }
+ function clearRing(el){el.removeAttribute('data-bftd-ct-type');el.removeAttribute('data-bftd-ct-nearest');el.style.removeProperty('--bftd-item-color');el.style.removeProperty('--bftd-ring-offset');}
+ function scan(){if(!active()){compass.style.display='none';return;}
+  if(!mountPanel())return;
+  const layer=document.querySelector('#christmastownroot .items-layer');if(!layer){status.textContent='Waiting for item layer…';compass.style.display='none';return;}
+  const candidates=[];let counts=0;
+  for(const el of layer.querySelectorAll('.ct-item')){const type=itemType(el),show=!!(settings.enabled&&type&&settings.filters[type]!==false);if(!show){if(el.hasAttribute('data-bftd-ct-type'))clearRing(el);continue;}
+   el.dataset.bftdCtType=type;el.style.setProperty('--bftd-item-color',settings.colors[type]);el.style.setProperty('--bftd-ring-offset',settings.ringSize+'px');el.removeAttribute('data-bftd-ct-nearest');counts++;
+   if(isDrawn(el)){const p=center(el);candidates.push({el,type,...p});}
   }
-  function center(el){const b=el.getBoundingClientRect();return {x:b.x+b.width/2,y:b.y+b.height/2,w:b.width,h:b.height};}
-  function visible(el){const r=el.getBoundingClientRect(),s=getComputedStyle(el);return r.width>4&&r.height>4&&r.width<160&&r.height<160&&r.bottom>0&&r.right>0&&r.top<innerHeight&&r.left<innerWidth&&s.visibility!=='hidden'&&s.display!=='none'&&Number(s.opacity)!==0;}
-  function findPlayer(){
-    const selectors=['[data-player="true"]','[data-type="player"]','[class*="playerIcon" i]','[class*="playerMarker" i]','img[alt*="player" i]','[class*="currentPlayer" i]'];
-    for(const selector of selectors){for(const el of document.querySelectorAll(selector)){if(el.closest('#bftd-ct-compass'))continue;if(visible(el)&&nearbyMap(el))return center(el);}}
-    return null;
-  }
-  function scan(){
-    if(document.hidden)return;
-    clearMarkers();
-    const all=[], seen=new Set();
-    for(const el of document.querySelectorAll('img,[style*="background"],[data-type],[data-item-type],[title],[aria-label]')){
-      if(el.closest('#bftd-ct-compass')||!nearbyMap(el)||!visible(el))continue;
-      const type=classify(el);if(!type||(filter!=='all'&&filter!==type))continue;
-      const p=center(el), key=`${type}:${Math.round(p.x/6)}:${Math.round(p.y/6)}`;
-      if(seen.has(key))continue;seen.add(key);all.push({...p,type});
-    }
-    player=findPlayer();
-    let nearest=null, min=Infinity;
-    if(player)for(const item of all){const d=Math.hypot(item.x-player.x,item.y-player.y);if(d<min){min=d;nearest=item;}}
-    for(const item of all){const dot=document.createElement('div');dot.className='bftd-ct-item-marker'+(item===nearest?' bftd-ct-nearest':'');dot.style.setProperty('--bftd-color',COLORS[item.type]);dot.style.left=item.x+'px';dot.style.top=item.y+'px';dot.style.width=Math.max(20,item.w+8)+'px';dot.style.height=Math.max(20,item.h+8)+'px';document.body.appendChild(dot);overlays.push(dot);}
-    const arrow=root.querySelector('#ct-arrow'),status=root.querySelector('#ct-status'),count=root.querySelector('#ct-count');
-    count.textContent=`Visible: ${all.filter(i=>i.type==='gift').length} gifts · ${all.filter(i=>i.type==='chest').length} chests · ${all.filter(i=>i.type==='key').length} keys`;
-    if(nearest){const angle=Math.atan2(nearest.y-player.y,nearest.x-player.x)*180/Math.PI;arrow.style.transform=`rotate(${angle}deg)`;arrow.style.opacity='1';arrow.style.color=COLORS[nearest.type];status.textContent=`Nearest: ${LABELS[nearest.type].slice(0,-1)} (on-screen direction)`;}
-    else{arrow.style.opacity='.3';status.textContent=!all.length?'No recognised visible items': 'Items found — player position not detected';}
-  }
-  // Only while the active page is visible; no network or gameplay interaction.
-  const timer=setInterval(()=>{if(!document.hidden)scan();},1200);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)scan();});
-  window.addEventListener('pagehide',()=>{clearInterval(timer);clearMarkers();},{once:true});
-  scan();
+  if(!settings.enabled){status.textContent='Highlights paused';compass.style.display='none';return;}
+  const position=playerPosition(layer);
+  let nearest=null;
+  if(position){let best=Infinity;for(const item of candidates){const d=Math.hypot(item.x-position.x,item.y-position.y);if(d<best){best=d;nearest=item;}}}
+  status.textContent=counts+' loaded item'+(counts===1?'':'s')+(position?'':' · player not detected');
+  const placed=placeCompass(layer);compass.style.display=placed?'flex':'none';
+  if(nearest){nearest.el.dataset.bftdCtNearest='true';const deg=Math.atan2(nearest.y-position.y,nearest.x-position.x)*180/Math.PI;compass.querySelector('.bftd-needle').style.transform=`rotate(${deg}deg)`;compass.querySelector('.bftd-hint').textContent=defs[nearest.type][0];compass.style.opacity='1';compass.title='';}
+  else{compass.querySelector('.bftd-hint').textContent=position?'No loaded items':'Player not detected';compass.style.opacity='.65';}
+ }
+ applyColors();scan();
+ // Poll only local, active-page DOM; no outside-range network queries, game requests, or off-tab alerts.
+ const timer=setInterval(scan,350);
+ window.addEventListener('pagehide',()=>{clearInterval(timer);compass.remove();panel.remove();css.remove();},{once:true});
 })();
