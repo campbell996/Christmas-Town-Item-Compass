@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Christmas Town Item Compass
 // @namespace    https://www.torn.com/
-// @version      1.1.6
-// @description  Inline Christmas Town settings, eight customizable item-ring colors, and nearest available map-item compass with selectable one-shot target alert sounds. Passive active-page display only.
+// @version      1.1.7
+// @description  Inline Christmas Town settings, eight customizable item-ring colors, per-item selectable alert sounds, and nearest available map-item compass. Passive active-page display only.
 // @author       BFTD
 // @match        https://www.torn.com/christmas_town.php*
 // @match        https://torn.com/christmas_town.php*
@@ -11,9 +11,9 @@
 // ==/UserScript==
 (function () {
  'use strict';
- const ID='bftd-ct-v115', STORE='bftd-ct-inline-v110';
- if (window.__BFTD_CT_COMPASS_V115__) return;
- window.__BFTD_CT_COMPASS_V115__=true;
+ const ID='bftd-ct-v117', STORE='bftd-ct-inline-v110';
+ if (window.__BFTD_CT_COMPASS_V117__) return;
+ window.__BFTD_CT_COMPASS_V117__=true;
  // No network calls, background work, auto-movement, auto-pickup or game control.
  const defs={
   gift:['Mystery gift','#06ff00'],bronzeChest:['Bronze chest','#fd7501'],
@@ -22,13 +22,13 @@
   silverKey:['Silver key','#7a7778'],goldKey:['Gold key','#faff01']
  };
  const keys=Object.keys(defs);
- const defaults={colors:Object.fromEntries(keys.map(k=>[k,defs[k][1]])),filters:{gift:true,bronzeChest:true,silverChest:true,goldChest:true,comboChest:true,bronzeKey:true,silverKey:true,goldKey:true},ringSize:5,enabled:true,soundEnabled:true,soundVolume:100,soundPreset:"classic",open:false};
+ const defaults={colors:Object.fromEntries(keys.map(k=>[k,defs[k][1]])),filters:{gift:true,bronzeChest:true,silverChest:true,goldChest:true,comboChest:true,bronzeKey:true,silverKey:true,goldKey:true},ringSize:5,enabled:true,soundEnabled:true,soundVolume:100,soundPreset:"classic",itemSounds:{},open:false};
  let stored={};try{stored=JSON.parse(localStorage.getItem(STORE)||'{}')||{};}catch(_){ }
  const oldDefaultColors={gift:'#ff63c3',bronzeChest:'#d68b46',silverChest:'#d7e3f3',goldChest:'#ffd044',comboChest:'#a578ff',bronzeKey:'#ff965b',silverKey:'#7ec4ef',goldKey:'#ffef72'};
  const migratedColors={...stored.colors};
  if(!stored.screenshotColorDefaultsApplied){for(const key of keys){if(!migratedColors[key]||migratedColors[key].toLowerCase()===oldDefaultColors[key])migratedColors[key]=defs[key][1];}}
  delete migratedColors.compass;
- const settings={...defaults,...stored,colors:{...defaults.colors,...migratedColors},filters:{...defaults.filters,...(stored.filters||{})},screenshotColorDefaultsApplied:true};
+ const settings={...defaults,...stored,colors:{...defaults.colors,...migratedColors},filters:{...defaults.filters,...(stored.filters||{})},itemSounds:Object.fromEntries(keys.map(k=>[k,(stored.itemSounds&&stored.itemSounds[k])||stored.soundPreset||"classic"])),screenshotColorDefaultsApplied:true};
  try{localStorage.setItem(STORE,JSON.stringify(settings));}catch(_){}
  function persist(){try{localStorage.setItem(STORE,JSON.stringify(settings));}catch(_){ }}
  const css=document.createElement('style');css.id=ID+'-style';css.textContent=`
@@ -44,6 +44,17 @@
  #${ID}-panel .bftd-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin:8px 0 12px}
  #${ID}-panel label.bftd-color{background:#263a49;border:1px solid #3e5263;border-radius:5px;padding:5px 7px;display:flex;align-items:center;justify-content:space-between;gap:7px;min-height:33px}
  #${ID}-panel input[type=color]{appearance:auto;border:0;background:transparent;padding:0;width:38px;height:27px;cursor:pointer;flex-shrink:0}
+ #${ID}-panel .bftd-item-setting{background:#223340;border:1px solid #3e5263;border-radius:6px;padding:5px;min-width:0}
+ #${ID}-panel .bftd-item-setting label.bftd-color{border:0;background:transparent;padding:3px 3px 6px}
+ #${ID}-panel .bftd-item-sound{display:block;width:100%;padding:7px 5px!important;text-align:left;font-weight:600}
+ #${ID}-panel .bftd-sound-list{display:none;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px;padding:7px 2px 3px}
+ #${ID}-panel .bftd-item-setting.bftd-sound-open{grid-column:1/-1}
+ #${ID}-panel .bftd-item-setting.bftd-sound-open .bftd-sound-list{display:grid}
+ #${ID}-panel .bftd-sound-card{min-width:0;background:#294152;border:1px solid #45647a;border-radius:5px;display:flex;align-items:center;gap:5px;padding:5px}
+ #${ID}-panel .bftd-sound-card.bftd-selected{border-color:#83d9a2;background:#254b47}
+ #${ID}-panel .bftd-sound-title{flex:1;min-width:0;overflow-wrap:anywhere;font-size:11px}
+ #${ID}-panel .bftd-sound-card button{min-width:30px;min-height:30px;padding:4px!important;font-size:16px;font-weight:700}
+ #${ID}-panel .bftd-sound-card button.bftd-selected-btn{color:#a9ffbd;border-color:#6ccf9a}
  #${ID}-panel .bftd-filters{display:flex;gap:7px;flex-wrap:wrap}
  #${ID}-panel .bftd-filters label{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
  #${ID}-panel .bftd-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
@@ -58,11 +69,50 @@
  `;
  document.documentElement.appendChild(css);
  const panel=document.createElement('section');panel.id=ID+'-panel';panel.setAttribute('aria-label','Christmas Town compass settings');
- panel.innerHTML=`<div class="bftd-top"><strong>🎄 Christmas Town Item Compass</strong><small id="${ID}-status">Waiting for game map…</small><button type="button" id="${ID}-toggle" aria-expanded="false">⚙ Settings ▾</button></div><div class="bftd-body"><strong>Highlight colours</strong><div class="bftd-grid" id="${ID}-colors"></div><strong>Show item types</strong><div class="bftd-filters" id="${ID}-filters"></div><div class="bftd-actions"><label>Ring spacing <input type="range" min="2" max="12" step="1" id="${ID}-ringsize"> <span id="${ID}-sizevalue"></span>px</label><label><input type="checkbox" id="${ID}-enabled"> Show compass and rings</label><label><input type="checkbox" id="${ID}-sound"> Alert on new target</label><label>Alert sound <select id="${ID}-soundpreset" aria-label="Alert sound"></select></label><button type="button" id="${ID}-preview">▶ Preview sound</button><label>Sound volume <input type="range" min="0" max="100" step="5" id="${ID}-volume"> <span id="${ID}-volumevalue"></span>%</label><button type="button" id="${ID}-reset">Reset colours</button></div><p class="bftd-note">Scans all item layers already loaded on the active map, including off-screen elements. Does not reveal hidden or unloaded objects, make extra requests, or move/collect for you.</p></div>`;
+ panel.innerHTML=`<div class="bftd-top"><strong>🎄 Christmas Town Item Compass</strong><small id="${ID}-status">Waiting for game map…</small><button type="button" id="${ID}-toggle" aria-expanded="false">⚙ Settings ▾</button></div><div class="bftd-body"><strong>Highlight colours</strong><div class="bftd-grid" id="${ID}-colors"></div><strong>Show item types</strong><div class="bftd-filters" id="${ID}-filters"></div><div class="bftd-actions"><label>Ring spacing <input type="range" min="2" max="12" step="1" id="${ID}-ringsize"> <span id="${ID}-sizevalue"></span>px</label><label><input type="checkbox" id="${ID}-enabled"> Show compass and rings</label><label><input type="checkbox" id="${ID}-sound"> Alert on new target</label><label>Sound volume <input type="range" min="0" max="100" step="5" id="${ID}-volume"> <span id="${ID}-volumevalue"></span>%</label><button type="button" id="${ID}-reset">Reset colours</button></div><p class="bftd-note">Scans all item layers already loaded on the active map, including off-screen elements. Does not reveal hidden or unloaded objects, make extra requests, or move/collect for you.</p></div>`;
  const compass=document.createElement('div');compass.id=ID+'-compass';compass.innerHTML='<div class="bftd-needle"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M 25 16 L 7 7 L 12 16 L 7 25 Z" fill="currentColor" stroke="#06141a" stroke-width="1.3"/></svg></div>';
  document.body.appendChild(compass);
  const status=panel.querySelector('#'+ID+'-status'),colorsBox=panel.querySelector('#'+ID+'-colors'),filtersBox=panel.querySelector('#'+ID+'-filters');
- for(const key of keys){const label=document.createElement('label');label.className='bftd-color';label.textContent=defs[key][0];const input=document.createElement('input');input.type='color';input.value=/^#[0-9a-fA-F]{6}$/.test(settings.colors[key])?settings.colors[key]:defs[key][1];input.dataset.color=key;input.setAttribute('aria-label',defs[key][0]+' color');label.append(input);colorsBox.append(label);input.addEventListener('input',()=>{settings.colors[key]=input.value;persist();applyColors();});}
+ const soundPresets=[
+  ['classic','Classic ding'],['bell','Bell'],['double','Double ding'],
+  ['triple','Triple chime'],['sparkle','Sparkle'],['coin','Coin pickup'],
+  ['treasure','Treasure found'],['success','Success'],['magic','Magic twinkle'],
+  ['arcade','Arcade'],['retro','8-bit pickup'],['powerup','Power up'],
+  ['radar','Radar ping'],['sonar','Sonar'],['beacon','Beacon'],
+  ['soft','Soft notification'],['glass','Glass tap'],['wood','Wood block'],
+  ['pop','Pop'],['bubble','Bubble'],['laser','Laser'],
+  ['sci-fi','Sci-fi chirp'],['alarm','Attention'],['fanfare','Mini fanfare']
+ ];
+ for(const key of keys){
+  const wrap=document.createElement('div');wrap.className='bftd-item-setting';
+  const label=document.createElement('label');label.className='bftd-color';label.textContent=defs[key][0];
+  const input=document.createElement('input');input.type='color';input.value=/^#[0-9a-fA-F]{6}$/.test(settings.colors[key])?settings.colors[key]:defs[key][1];input.dataset.color=key;input.setAttribute('aria-label',defs[key][0]+' color');
+  label.append(input);wrap.append(label);
+  const toggleSound=document.createElement('button');toggleSound.type='button';toggleSound.className='bftd-item-sound';toggleSound.setAttribute('aria-expanded','false');
+  const soundGrid=document.createElement('div');soundGrid.className='bftd-sound-list';soundGrid.dataset.soundGrid=key;
+  const updateLabel=()=>{const found=soundPresets.find(([id])=>id===settings.itemSounds[key]);toggleSound.textContent='♫ Alert sound: '+(found?found[1]:'Classic ding')+' ▾';};
+  toggleSound.addEventListener('click',()=>{
+   const expanding=!wrap.classList.contains('bftd-sound-open');
+   colorsBox.querySelectorAll('.bftd-sound-open').forEach(el=>{el.classList.remove('bftd-sound-open');el.querySelector('.bftd-item-sound')?.setAttribute('aria-expanded','false');});
+   wrap.classList.toggle('bftd-sound-open',expanding);toggleSound.setAttribute('aria-expanded',String(expanding));
+  });
+  for(const [id,name] of soundPresets){
+   const card=document.createElement('div');card.className='bftd-sound-card';card.dataset.preset=id;
+   const title=document.createElement('span');title.className='bftd-sound-title';title.textContent=name;
+   const test=document.createElement('button');test.type='button';test.textContent='▶';test.title='Test '+name;test.setAttribute('aria-label','Test '+name);
+   test.addEventListener('click',()=>previewSound(id));
+   const choose=document.createElement('button');choose.type='button';choose.title='Select '+name;choose.setAttribute('aria-label','Select '+name);
+   choose.addEventListener('click',()=>{settings.itemSounds[key]=id;persist();refreshSelections();updateLabel();});
+   card.append(title,test,choose);soundGrid.append(card);
+  }
+  function refreshSelections(){for(const card of soundGrid.querySelectorAll('.bftd-sound-card')){
+   const selected=card.dataset.preset===settings.itemSounds[key];card.classList.toggle('bftd-selected',selected);
+   const btn=card.lastElementChild;btn.textContent=selected?'✓':'+';btn.classList.toggle('bftd-selected-btn',selected);
+   btn.setAttribute('aria-pressed',String(selected));
+  }}
+  updateLabel();refreshSelections();wrap.append(toggleSound,soundGrid);colorsBox.append(wrap);
+  input.addEventListener('input',()=>{settings.colors[key]=input.value;persist();applyColors();});
+ }
  for(const key of keys.filter(k=>k!=='compass')){const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.checked=settings.filters[key]!==false;input.dataset.filter=key;label.append(input,document.createTextNode(defs[key][0]));filtersBox.append(label);input.addEventListener('change',()=>{settings.filters[key]=input.checked;persist();scan();});}
  const toggle=panel.querySelector('#'+ID+'-toggle');const size=panel.querySelector('#'+ID+'-ringsize'),sizeValue=panel.querySelector('#'+ID+'-sizevalue'),enabled=panel.querySelector('#'+ID+'-enabled');
  function openSettings(){panel.classList.toggle('bftd-open',!!settings.open);toggle.setAttribute('aria-expanded',String(!!settings.open));toggle.textContent=settings.open?'⚙ Settings ▴':'⚙ Settings ▾';}
@@ -77,16 +127,6 @@
  panel.querySelector('#'+ID+'-reset').addEventListener('click',()=>{for(const key of keys){settings.colors[key]=defs[key][1];colorsBox.querySelector(`[data-color="${key}"]`).value=defs[key][1];}persist();applyColors();});
  // All sounds are generated locally with Web Audio. No requests or audio files.
  // Peak gain stays moderate even at 100% to avoid unexpectedly loud output.
- const soundPresets=[
-  ['classic','Classic ding'],['bell','Bell'],['double','Double ding'],
-  ['triple','Triple chime'],['sparkle','Sparkle'],['coin','Coin pickup'],
-  ['treasure','Treasure found'],['success','Success'],['magic','Magic twinkle'],
-  ['arcade','Arcade'],['retro','8-bit pickup'],['powerup','Power up'],
-  ['radar','Radar ping'],['sonar','Sonar'],['beacon','Beacon'],
-  ['soft','Soft notification'],['glass','Glass tap'],['wood','Wood block'],
-  ['pop','Pop'],['bubble','Bubble'],['laser','Laser'],
-  ['sci-fi','Sci-fi chirp'],['alarm','Attention'],['fanfare','Mini fanfare']
- ];
  const patterns={
   classic:[[0,.34,880,1175,'sine',.85]],
   bell:[[0,.55,1047,1047,'sine',.8],[0,.3,2094,2094,'sine',.25]],
@@ -113,11 +153,7 @@
   alarm:[[0,.13,900,900,'square',.24],[.18,.13,900,900,'square',.24],[.36,.13,900,900,'square',.24]],
   fanfare:[[0,.17,523,523,'triangle',.58],[.17,.17,659,659,'triangle',.58],[.34,.17,784,784,'triangle',.58],[.51,.43,1047,1047,'triangle',.58]]
  };
- const presetInput=panel.querySelector('#'+ID+'-soundpreset');
- for(const [id,label] of soundPresets){const option=document.createElement('option');option.value=id;option.textContent=label;presetInput.append(option);}
- if(!patterns[settings.soundPreset])settings.soundPreset='classic';
- presetInput.value=settings.soundPreset;
- presetInput.addEventListener('change',()=>{settings.soundPreset=presetInput.value;persist();playAlert(true);});
+ for(const key of keys){if(!soundPresets.some(([id])=>id===settings.itemSounds[key]))settings.itemSounds[key]='classic';}
  let audioContext=null,audioUnlocked=false;
  function unlockAudio(){
   try{
@@ -131,7 +167,7 @@
  document.addEventListener('pointerdown',unlockAudio,{passive:true});
  document.addEventListener('keydown',unlockAudio,{passive:true});
  let lastDingAt=0,priorTarget=null;
- function playAlert(preview=false){
+ function playAlert(preview=false,presetId=settings.soundPreset){
   if(!preview&&!settings.soundEnabled)return;
   const volume=Math.max(0,Math.min(100,Number(settings.soundVolume)))/100;
   if(volume<=0)return;
@@ -141,7 +177,7 @@
   if(!preview)lastDingAt=now;
   try{
    const base=audioContext.currentTime+.012;
-   for(const [offset,duration,f1,f2,wave,strength] of (patterns[settings.soundPreset]||patterns.classic)){
+   for(const [offset,duration,f1,f2,wave,strength] of (patterns[presetId]||patterns.classic)){
     const t=base+offset,osc=audioContext.createOscillator(),gain=audioContext.createGain();
     osc.type=wave;
     osc.frequency.setValueAtTime(f1,t);
@@ -156,8 +192,12 @@
    }
   }catch(_){}
  }
- panel.querySelector('#'+ID+'-preview').addEventListener('click',()=>{unlockAudio();if(audioContext?.state==='suspended'){audioContext.resume().then(()=>playAlert(true)).catch(()=>{});}else playAlert(true);});
- function ding(){playAlert(false);}
+ function previewSound(presetId){
+  unlockAudio();
+  if(audioContext?.state==='suspended'){audioContext.resume().then(()=>playAlert(true,presetId)).catch(()=>{});}
+  else playAlert(true,presetId);
+ }
+ function ding(type){playAlert(false,settings.itemSounds[type]||settings.soundPreset||'classic');}
  function applyColors(){compass.style.setProperty('--bftd-compass-color','#ffffff');document.querySelectorAll('.items-layer .ct-item[data-bftd-ct-type]').forEach(el=>{const k=el.dataset.bftdCtType;if(settings.colors[k])el.style.setProperty('--bftd-item-color',settings.colors[k]);el.style.setProperty('--bftd-ring-offset',settings.ringSize+'px');});}
  function gameRoot(){return document.querySelector('#christmastownroot');}
  function mountPanel(){const root=gameRoot();if(!root)return false;const host=root.querySelector('[class^="appCTContainer"]')||root.querySelector('[class*="appCTContainer"]')||root; if(panel.parentElement!==host)host.insertBefore(panel,host.firstChild);return true;}
@@ -226,7 +266,7 @@
   if(position){let best=Infinity;for(const item of candidates){const d=Math.hypot(item.x-position.x,item.y-position.y);if(d<best){best=d;nearest=item;}}}
   status.textContent=counts+' loaded item'+(counts===1?'':'s')+' across '+layers.length+' map layer'+(layers.length===1?'':'s')+(position?'':' · player not detected');
   const placed=placeCompass(layer);compass.style.display=placed?'flex':'none';
-  if(nearest){if(nearest.el!==priorTarget)ding();priorTarget=nearest.el;nearest.el.dataset.bftdCtNearest='true';const deg=Math.atan2(nearest.y-position.y,nearest.x-position.x)*180/Math.PI;compass.querySelector('.bftd-needle').style.transform=`rotate(${deg}deg)`;compass.style.setProperty('--bftd-compass-color',settings.colors[nearest.type]||'#ffffff');compass.style.opacity='1';compass.title='';}
+  if(nearest){if(nearest.el!==priorTarget)ding(nearest.type);priorTarget=nearest.el;nearest.el.dataset.bftdCtNearest='true';const deg=Math.atan2(nearest.y-position.y,nearest.x-position.x)*180/Math.PI;compass.querySelector('.bftd-needle').style.transform=`rotate(${deg}deg)`;compass.style.setProperty('--bftd-compass-color',settings.colors[nearest.type]||'#ffffff');compass.style.opacity='1';compass.title='';}
   else{priorTarget=null;compass.style.setProperty('--bftd-compass-color','#ffffff');compass.style.opacity='.85';}
  }
  applyColors();scan();
