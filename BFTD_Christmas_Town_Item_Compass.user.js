@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         BFTD Christmas Town Item Compass — Inline
 // @namespace    https://www.torn.com/
-// @version      1.1.1
-// @description  Inline Christmas Town settings, eight customizable item-ring colors, and nearest loaded-item compass. Passive active-page display only.
+// @version      1.1.3
+// @description  Inline Christmas Town settings, eight customizable item-ring colors, and nearest available map-item compass with full loaded-layer coverage. Passive active-page display only.
 // @author       BFTD
 // @match        https://www.torn.com/christmas_town.php*
 // @match        https://torn.com/christmas_town.php*
@@ -11,9 +11,9 @@
 // ==/UserScript==
 (function () {
  'use strict';
- const ID='bftd-ct-v111', STORE='bftd-ct-inline-v110';
- if (window.__BFTD_CT_COMPASS_V111__) return;
- window.__BFTD_CT_COMPASS_V111__=true;
+ const ID='bftd-ct-v113', STORE='bftd-ct-inline-v110';
+ if (window.__BFTD_CT_COMPASS_V113__) return;
+ window.__BFTD_CT_COMPASS_V113__=true;
  // No network calls, background work, auto-movement, auto-pickup or game control.
  const defs={
   gift:['Mystery gift','#06ff00'],bronzeChest:['Bronze chest','#fd7501'],
@@ -48,7 +48,7 @@
  #${ID}-panel .bftd-filters label{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
  #${ID}-panel .bftd-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
  #${ID}-panel .bftd-note{color:#afc4cf;margin:9px 0 0;line-height:1.4}
- #${ID}-compass{position:fixed;z-index:10002;pointer-events:none;width:43px;height:43px;display:none;align-items:center;justify-content:center;border:2px solid var(--bftd-compass-color,#ffffff);border-radius:50%;background:#101b27e8;box-shadow:0 2px 8px #0009;color:var(--bftd-compass-color,#ffffff)}
+ #${ID}-compass{position:absolute;left:5px;top:4px;z-index:10002;pointer-events:none;width:43px;height:43px;display:none;align-items:center;justify-content:center;border:2px solid var(--bftd-compass-color,#ffffff);border-radius:50%;background:#101b27e8;box-shadow:0 2px 8px #0009;color:var(--bftd-compass-color,#ffffff)}
  #${ID}-compass .bftd-needle{display:block;width:28px;height:28px;transform:rotate(0deg);transition:transform .09s linear}
  #${ID}-compass svg{display:block;width:100%;height:100%}
  .items-layer .ct-item[data-bftd-ct-type]{--bftd-item-color:#ff63c3;--bftd-ring-offset:5px;}
@@ -57,7 +57,7 @@
  `;
  document.documentElement.appendChild(css);
  const panel=document.createElement('section');panel.id=ID+'-panel';panel.setAttribute('aria-label','Christmas Town compass settings');
- panel.innerHTML=`<div class="bftd-top"><strong>🎄 BFTD Christmas Compass</strong><small id="${ID}-status">Waiting for game map…</small><button type="button" id="${ID}-toggle" aria-expanded="false">⚙ Settings ▾</button></div><div class="bftd-body"><strong>Highlight colours</strong><div class="bftd-grid" id="${ID}-colors"></div><strong>Show item types</strong><div class="bftd-filters" id="${ID}-filters"></div><div class="bftd-actions"><label>Ring spacing <input type="range" min="2" max="12" step="1" id="${ID}-ringsize"> <span id="${ID}-sizevalue"></span>px</label><label><input type="checkbox" id="${ID}-enabled"> Show compass and rings</label><button type="button" id="${ID}-reset">Reset colours</button></div><p class="bftd-note">Finds only items already loaded on the map you are actively viewing. Does not reveal hidden or unloaded objects, make extra requests, or move/collect for you.</p></div>`;
+ panel.innerHTML=`<div class="bftd-top"><strong>🎄 BFTD Christmas Compass</strong><small id="${ID}-status">Waiting for game map…</small><button type="button" id="${ID}-toggle" aria-expanded="false">⚙ Settings ▾</button></div><div class="bftd-body"><strong>Highlight colours</strong><div class="bftd-grid" id="${ID}-colors"></div><strong>Show item types</strong><div class="bftd-filters" id="${ID}-filters"></div><div class="bftd-actions"><label>Ring spacing <input type="range" min="2" max="12" step="1" id="${ID}-ringsize"> <span id="${ID}-sizevalue"></span>px</label><label><input type="checkbox" id="${ID}-enabled"> Show compass and rings</label><button type="button" id="${ID}-reset">Reset colours</button></div><p class="bftd-note">Scans all item layers already loaded on the active map, including off-screen elements. Does not reveal hidden or unloaded objects, make extra requests, or move/collect for you.</p></div>`;
  const compass=document.createElement('div');compass.id=ID+'-compass';compass.innerHTML='<div class="bftd-needle"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M 25 16 L 7 7 L 12 16 L 7 25 Z" fill="currentColor" stroke="#06141a" stroke-width="1.3"/></svg></div>';
  document.body.appendChild(compass);
  const status=panel.querySelector('#'+ID+'-status'),colorsBox=panel.querySelector('#'+ID+'-colors'),filtersBox=panel.querySelector('#'+ID+'-filters');
@@ -88,37 +88,62 @@
   for(const selector of selectors){for(const el of scope.querySelectorAll(selector)){if(!isDrawn(el))continue;if(el.closest('.items-layer')||el.closest('#'+ID+'-panel'))continue;const p=center(el);if(p.w>100||p.h>100)continue;return p;}}
   return null;
  }
- function minimapRect(layer){const root=gameRoot();if(!root)return null;
+ function minimapAnchor(layer){const root=gameRoot();if(!root)return null;
   const mapSelectors=['[class*="miniMap" i]','[class*="mini-map" i]','[class*="radar" i]','[class*="compass" i]'];
-  for(const sel of mapSelectors){for(const el of root.querySelectorAll(sel)){if(el.id===ID+'-compass'||el.closest('#'+ID+'-panel'))continue;const r=el.getBoundingClientRect();if(r.width>200&&r.width<700&&r.height>190&&r.height<700)return r;}}
+  for(const sel of mapSelectors){for(const el of root.querySelectorAll(sel)){if(el.id===ID+'-compass'||el.closest('#'+ID+'-panel'))continue;const r=el.getBoundingClientRect();if(r.width>200&&r.width<700&&r.height>190&&r.height<700)return el;}}
   // The Torn CT minimap contains the items-layer; use a local square-ish map container.
-  if(layer){let el=layer;for(let i=0;i<5&&el;i++,el=el.parentElement){const r=el.getBoundingClientRect();if(r.width>220&&r.width<700&&r.height>220&&r.height<700&&Math.abs(r.width-r.height)<110)return r;}}
+  if(layer){let el=layer;for(let i=0;i<5&&el;i++,el=el.parentElement){const r=el.getBoundingClientRect();if(r.width>220&&r.width<700&&r.height>220&&r.height<700&&Math.abs(r.width-r.height)<110)return el;}}
   return null;
  }
- function placeCompass(layer){const r=minimapRect(layer);if(!r){compass.style.display='none';return false;}
-  // Desired screenshot placement: upper-left inside the minimap, just below chat.
-  compass.style.left=Math.round(r.left+5)+'px';compass.style.top=Math.round(r.top+4)+'px';return true;
+ // Keep the compass in the minimap's own coordinate system. No viewport coordinates,
+ // scrolling listeners, timed re-positioning or snap-back correction is required.
+ let compassHost=null, originalHostPosition='';
+ function placeCompass(layer){
+  const host=minimapAnchor(layer);
+  if(!host){compass.style.display='none';return false;}
+  if(host!==compassHost){
+   if(compassHost?.isConnected && compassHost.dataset.bftdCtPositionOwned==='1'){
+    compassHost.style.position=originalHostPosition;
+    delete compassHost.dataset.bftdCtPositionOwned;
+   }
+   compassHost=host;
+   originalHostPosition=host.style.position;
+   // A positioned containing block gives absolute compass coordinates relative to
+   // the minimap, following the page and minimap as one element while scrolling.
+   if(getComputedStyle(host).position==='static'){
+    host.style.position='relative';
+    host.dataset.bftdCtPositionOwned='1';
+   }
+   host.appendChild(compass);
+  }
+  return true;
  }
  function clearRing(el){el.removeAttribute('data-bftd-ct-type');el.removeAttribute('data-bftd-ct-nearest');el.style.removeProperty('--bftd-item-color');el.style.removeProperty('--bftd-ring-offset');}
  function scan(){if(!active()){compass.style.display='none';return;}
   if(!mountPanel())return;
-  const layer=document.querySelector('#christmastownroot .items-layer');if(!layer){status.textContent='Waiting for item layer…';compass.style.display='none';return;}
+  const root=gameRoot();const layers=[...root.querySelectorAll('.items-layer')];
+  if(!layers.length){status.textContent='Waiting for item layer…';compass.style.display='none';return;}
+  // Christmas Town Helper highlights every .items-layer .ct-item in the active
+  // map DOM; do not silently restrict our compass to the first layer or viewport.
+  const layer=layers.find(el=>el.querySelector('.ct-item'))||layers[0];
   const candidates=[];let counts=0;
-  for(const el of layer.querySelectorAll('.ct-item')){const type=itemType(el),show=!!(settings.enabled&&type&&settings.filters[type]!==false);if(!show){if(el.hasAttribute('data-bftd-ct-type'))clearRing(el);continue;}
+  for(const el of root.querySelectorAll('.items-layer .ct-item')){const type=itemType(el),show=!!(settings.enabled&&type&&settings.filters[type]!==false);if(!show){if(el.hasAttribute('data-bftd-ct-type'))clearRing(el);continue;}
    el.dataset.bftdCtType=type;el.style.setProperty('--bftd-item-color',settings.colors[type]);el.style.setProperty('--bftd-ring-offset',settings.ringSize+'px');el.removeAttribute('data-bftd-ct-nearest');counts++;
+   // getBoundingClientRect also measures off-screen DOM nodes; no viewport/radius cap.
    if(isDrawn(el)){const p=center(el);candidates.push({el,type,...p});}
   }
   if(!settings.enabled){status.textContent='Highlights paused';compass.style.display='none';return;}
   const position=playerPosition(layer);
   let nearest=null;
   if(position){let best=Infinity;for(const item of candidates){const d=Math.hypot(item.x-position.x,item.y-position.y);if(d<best){best=d;nearest=item;}}}
-  status.textContent=counts+' loaded item'+(counts===1?'':'s')+(position?'':' · player not detected');
+  status.textContent=counts+' loaded item'+(counts===1?'':'s')+' across '+layers.length+' map layer'+(layers.length===1?'':'s')+(position?'':' · player not detected');
   const placed=placeCompass(layer);compass.style.display=placed?'flex':'none';
   if(nearest){nearest.el.dataset.bftdCtNearest='true';const deg=Math.atan2(nearest.y-position.y,nearest.x-position.x)*180/Math.PI;compass.querySelector('.bftd-needle').style.transform=`rotate(${deg}deg)`;compass.style.setProperty('--bftd-compass-color',settings.colors[nearest.type]||'#ffffff');compass.style.opacity='1';compass.title='';}
   else{compass.style.setProperty('--bftd-compass-color','#ffffff');compass.style.opacity='.85';}
  }
  applyColors();scan();
  // Poll only local, active-page DOM; no outside-range network queries, game requests, or off-tab alerts.
+ // The native game determines how far away objects enter its loaded map DOM.
  const timer=setInterval(scan,350);
- window.addEventListener('pagehide',()=>{clearInterval(timer);compass.remove();panel.remove();css.remove();},{once:true});
+ window.addEventListener('pagehide',()=>{clearInterval(timer);compass.remove();if(compassHost?.dataset.bftdCtPositionOwned==='1'){compassHost.style.position=originalHostPosition;delete compassHost.dataset.bftdCtPositionOwned;}panel.remove();css.remove();},{once:true});
 })();
