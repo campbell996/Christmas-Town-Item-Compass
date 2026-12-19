@@ -5,6 +5,13 @@
 **Game:** [Torn](https://www.torn.com/) — Christmas Town  
 **Platforms:** Desktop userscript managers and Torn PDA
 
+<p align="center">
+  <a href="https://www.tampermonkey.net/script_installation.php#url=https://github.com/campbell996/Christmas-Town-Item-Compass/raw/refs/heads/main/Christmas_Town_NorthStar.user.js">
+    <img src="https://img.shields.io/badge/Download%20Here-Install%20%2F%20Update%20CTIC-00ff66?style=for-the-badge&labelColor=06111f&color=00ff66" alt="Download / Update CTIC">
+  </a>
+</p>
+<p align="center"><strong>for pda paste this in your script configure url. https://github.com/campbell996/Christmas-Town-Item-Compass/raw/refs/heads/main/Christmas_Town_NorthStar.user.js</strong></p>
+
 Christmas Town NorthStar is a configurable seasonal helper for Torn's Christmas Town event. It highlights gifts, chests, keys and NPCs, points a colour-coded compass towards the nearest detected item, plays individual item alerts, tracks confirmed rewards, estimates their market value, and provides optional puzzle hints and a movable touchscreen D-pad.
 
 The helper is designed for manual gameplay: **you move, collect, open chests, play minigames and submit answers yourself.** The script does not extend Torn's server-provided item visibility or automatically play the event.
@@ -34,12 +41,6 @@ The helper is designed for manual gameplay: **you move, collect, open chests, pl
 
 The same file, `Christmas_Town_NorthStar.user.js`, is used on both PC and Torn PDA. No separate mobile edition, API key, account credentials or backend setup is required.
 
-<p align="center">
-  <a href="https://www.tampermonkey.net/script_installation.php#url=https://github.com/campbell996/Christmas-Town-Item-Compass/raw/refs/heads/main/Christmas_Town_NorthStar.user.js">
-    <img src="https://img.shields.io/badge/Download%20Here-Install%20%2F%20Update%20CTIC-00ff66?style=for-the-badge&labelColor=06111f&color=00ff66" alt="Download / Update CTIC">
-  </a>
-</p>
-<p align="center"><strong>for pda paste this in your script configure url. https://github.com/campbell996/Christmas-Town-Item-Compass/raw/refs/heads/main/Christmas_Town_NorthStar.user.js</strong></p>
 ```
 
 > The link above points at the author's repository. The repository must contain the desired release before installing or updating from that URL. Check that the installed userscript reports version 1.6.0; this README does not verify the repository's current published version.
