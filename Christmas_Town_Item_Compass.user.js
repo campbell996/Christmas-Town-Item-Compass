@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town Item Compass
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.5.8
+// @version      1.5.9
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       BFTD
 // @match        https://www.torn.com/*
@@ -16,8 +16,8 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.5.8',ID='bftd-ct-v158',STORE='bftd-ct-inline-v110';
- var runtimeKey='__BFTD_CT_COMPASS_V158__',launcherKey=runtimeKey+'_LAUNCHER';
+ var VERSION='1.5.9',ID='bftd-ct-v159',STORE='bftd-ct-inline-v110';
+ var runtimeKey='__BFTD_CT_COMPASS_V159__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
  function tornPageLocation(){
@@ -986,13 +986,16 @@
  // Active document only, no new fetch/XHR, no automatic game actions.
  runtime.phase='town tools';
  const TOOLS_KEY='ct-compass-town-tools-v125';
- const toolsDefault={autoGameHints:true,garlandHints:true,typoHints:true,clawHints:true,showNPCs:true,showSanta:true,showGrinch:true,wideMap:false,clearMapShading:true,hideFog:false,joystick:false,dpadLocked:false,dpadPosition:null,dpadStyle:"rounded",dpadSize:100,wordHints:true,hangmanHints:true,cleanWreath:false,cleanSnowball:false,showStatus:true,gingerbreadHints:true,presentPickHints:true,spinWheelHints:true,couponHints:true,giftShopHints:true,grinchHints:true,npcColor:'#03b1ff',santaColor:'#ff0100',grinchColor:'#58e16f'};
+ const toolsDefault={autoGameHints:true,garlandHints:true,typoHints:true,clawHints:true,showNPCs:true,showSanta:true,showGrinch:true,wideMap:false,clearMapShading:true,hideFog:false,joystick:false,dpadLocked:false,dpadPosition:null,dpadStyle:"rounded",dpadSize:100,dpadOpacity:100,wordHints:true,hangmanHints:true,cleanWreath:false,cleanSnowball:false,showStatus:true,gingerbreadHints:true,presentPickHints:true,spinWheelHints:true,couponHints:true,giftShopHints:true,grinchHints:true,npcColor:'#03b1ff',santaColor:'#ff0100',grinchColor:'#58e16f'};
  let toolsStored={};try{toolsStored=JSON.parse(localStorage.getItem(TOOLS_KEY)||'{}')||{};}catch(_){}
  const townPrefs={...toolsDefault,...toolsStored};
  const dpadStyles=['rounded','round','octagon','bevel','shield','arcade','wide','tall','compact','large'];
  if(!dpadStyles.includes(townPrefs.dpadStyle))townPrefs.dpadStyle='rounded';
- function clampDpadSize(value){const n=Number(value);return value!==null&&value!==''&&Number.isFinite(n)?Math.min(100,Math.max(25,Math.round(n))):100;}
+ function clampDpadSize(value){const n=Number(value);return value!==null&&value!==''&&Number.isFinite(n)?Math.min(100,Math.max(60,Math.round(n))):100;}
+ function clampDpadOpacity(value){const n=Number(value);return value!==null&&value!==''&&Number.isFinite(n)?Math.min(100,Math.max(10,Math.round(n))):100;}
  townPrefs.dpadSize=clampDpadSize(townPrefs.dpadSize);
+ townPrefs.dpadOpacity=clampDpadOpacity(townPrefs.dpadOpacity);
+ if(toolsStored.dpadSize!==townPrefs.dpadSize||toolsStored.dpadOpacity!==townPrefs.dpadOpacity)saveTools();
  if(!toolsStored.highlightDefaults157){
   const previous={npcColor:'#ff7d45',santaColor:'#ffdf60',grinchColor:'#58e26e'};
   for(const key of Object.keys(previous))if(typeof townPrefs[key]==='string'&&townPrefs[key].toLowerCase()===previous[key])townPrefs[key]=toolsDefault[key];
@@ -1161,7 +1164,7 @@
  <details class="ct-town-dropdown" data-dropdown="colours" name="${ID}-town-group"><summary aria-controls="${ID}-town-colours" aria-expanded="false">Colours</summary></details>
  </div><div class="ct-town-panels">
  <div class="ct-town-card" data-section="games" id="${ID}-town-games" hidden><h4>Combination chest hints</h4><p class="ct-town-note">The next suggested combination and all checks appear in the temporary hints panel between the game and map list while a combination chest is open. Change digits and press Torn\u2019s Unlock button yourself.</p><h4>🎮 Mini-game hints</h4><label><input type="checkbox" data-pref="autoGameHints"> Read visible game details automatically</label><div id="${ID}-game-status" class="ct-town-result" aria-live="polite">No active minigame detected.</div><label><input type="checkbox" data-pref="wordHints"> Word Fixer</label><input id="${ID}-jumble" placeholder="Type scrambled word"><div id="${ID}-word-answer" class="ct-town-result"></div><label><input type="checkbox" data-pref="hangmanHints"> Hangman suggestions</label><input id="${ID}-hang-pattern" placeholder="Pattern e.g. _ A _ _ A"><input id="${ID}-hang-wrong" placeholder="Wrong letters e.g. B C D"><div id="${ID}-hang-answer" class="ct-town-result"></div><h4>⏱️ Typocalypse</h4><label><input type="checkbox" data-pref="typoHints"> Live word queue</label><div id="${ID}-typo" class="ct-town-result"></div><h4>🎁 Santa Clawz</h4><label><input type="checkbox" data-pref="clawHints"> Santa Clawz helper</label><div id="${ID}-claw" class="ct-town-result"></div><h4>🎄 Garland Assemble</h4><label><input type="checkbox" data-pref="garlandHints"> Live 5×5 solver and board guide</label><div id="${ID}-garland" class="ct-town-result"></div><button type="button" id="${ID}-garland-solve">Recalculate visible garland</button><h4>🎯 Other Christmas Town minigames</h4><label><input type="checkbox" data-pref="gingerbreadHints"> Gingerbread Men</label><label><input type="checkbox" data-pref="presentPickHints"> Present Pick / Pick your present</label><label><input type="checkbox" data-pref="spinWheelHints"> Spin The Wheel</label><label><input type="checkbox" data-pref="couponHints"> Coupon Exchange</label><label><input type="checkbox" data-pref="giftShopHints"> Gift Shop</label><p class="ct-town-note">These additional switches reserve separate per-game preferences. Assistive displays for these games are not yet fully implemented.</p><p class="ct-town-note">Read-only assistance from the currently visible game. No automatic play, clicks, answer submissions or extra requests. Puzzle suggestions may need checking when the game changes its markup.</p></div>
- <div class="ct-town-card" data-section="display" id="${ID}-town-display" hidden><h4>🗺️ Display & manual controls</h4><label><input type="checkbox" data-pref="wideMap"> Expand map layout</label><label><input type="checkbox" data-pref="clearMapShading"> Clear native map compass, shading and direction letters</label><button type="button" id="${ID}-map-diagnostics">Copy map appearance diagnostics</button><label><input type="checkbox" data-pref="hideFog"> Hide helper fog overlays</label><label><input type="checkbox" data-pref="joystick"> Show touch D-pad</label><label><input type="checkbox" data-pref="dpadLocked"> Lock D-pad position</label><label>D-pad panel style <select data-pref="dpadStyle"><option value="rounded">Rounded square</option><option value="round">Classic circle</option><option value="octagon">Octagon</option><option value="bevel">Bevelled hex</option><option value="shield">Shield</option><option value="arcade">Arcade square</option><option value="wide">Wide controller</option><option value="tall">Tall controller</option><option value="compact">Compact square</option><option value="large">Large controller</option></select></label><label class="ct-dpad-size-setting">D-pad panel size <input type="range" min="25" max="100" step="1" data-pref="dpadSize" aria-label="D-pad panel size"><output id="${ID}-dpad-size-value">100%</output></label><label><input type="checkbox" data-pref="cleanWreath"> Reduce wreath decoration opacity</label><label><input type="checkbox" data-pref="cleanSnowball"> Reduce Snowball Shooter visual clutter</label><label><input type="checkbox" data-pref="showStatus"> Show ornament bonuses if visible</label><div id="${ID}-bonuses" class="ct-town-note"></div><p class="ct-town-note">The D-pad only sends directional key events while physically held. No unattended movement.</p></div>
+ <div class="ct-town-card" data-section="display" id="${ID}-town-display" hidden><h4>🗺️ Display & manual controls</h4><label><input type="checkbox" data-pref="wideMap"> Expand map layout</label><label><input type="checkbox" data-pref="clearMapShading"> Clear native map compass, shading and direction letters</label><button type="button" id="${ID}-map-diagnostics">Copy map appearance diagnostics</button><label><input type="checkbox" data-pref="hideFog"> Hide helper fog overlays</label><label><input type="checkbox" data-pref="joystick"> Show touch D-pad</label><label><input type="checkbox" data-pref="dpadLocked"> Lock D-pad position</label><label>D-pad panel style <select data-pref="dpadStyle"><option value="rounded">Rounded square</option><option value="round">Classic circle</option><option value="octagon">Octagon</option><option value="bevel">Bevelled hex</option><option value="shield">Shield</option><option value="arcade">Arcade square</option><option value="wide">Wide controller</option><option value="tall">Tall controller</option><option value="compact">Compact square</option><option value="large">Large controller</option></select></label><label class="ct-dpad-size-setting">D-pad panel size <input type="range" min="60" max="100" step="1" data-pref="dpadSize" aria-label="D-pad panel size"><output id="${ID}-dpad-size-value">100%</output></label><label class="ct-dpad-size-setting">D-pad panel opacity <input type="range" min="10" max="100" step="1" data-pref="dpadOpacity" aria-label="D-pad panel opacity"><output id="${ID}-dpad-opacity-value">100%</output></label><label><input type="checkbox" data-pref="cleanWreath"> Reduce wreath decoration opacity</label><label><input type="checkbox" data-pref="cleanSnowball"> Reduce Snowball Shooter visual clutter</label><label><input type="checkbox" data-pref="showStatus"> Show ornament bonuses if visible</label><div id="${ID}-bonuses" class="ct-town-note"></div><p class="ct-town-note">The D-pad only sends directional key events while physically held. No unattended movement.</p></div>
  <div class="ct-town-card" data-section="colours" id="${ID}-town-colours" hidden></div>
  </div>`;
  const settingsBody=panel.querySelector('.bftd-body');
@@ -1212,12 +1215,14 @@
  });
  for(const el of town.querySelectorAll('[data-pref]')){
   const key=el.dataset.pref;if(!(key in townPrefs))continue;
-  if(key==='dpadSize'){
-   const output=town.querySelector('#'+ID+'-dpad-size-value');
-   const syncSize=()=>{el.value=String(townPrefs.dpadSize);output.textContent=townPrefs.dpadSize+'%';el.setAttribute('aria-valuetext',townPrefs.dpadSize+'%');};
-   syncSize();
-   const resize=()=>{const next=clampDpadSize(el.value);if(next!==townPrefs.dpadSize){releaseDirection();finishDpadDrag();townPrefs.dpadSize=next;saveTools();refreshDpadPosition();}syncSize();};
-   el.addEventListener('input',resize);el.addEventListener('change',resize);continue;
+  if(key==='dpadSize'||key==='dpadOpacity'){
+   const resizing=key==='dpadSize';
+   const output=town.querySelector('#'+ID+(resizing?'-dpad-size-value':'-dpad-opacity-value'));
+   const clamp=resizing?clampDpadSize:clampDpadOpacity;
+   const syncValue=()=>{el.value=String(townPrefs[key]);output.textContent=townPrefs[key]+'%';el.setAttribute('aria-valuetext',townPrefs[key]+'%');};
+   syncValue();
+   const update=()=>{const next=clamp(el.value);if(next!==townPrefs[key]){if(resizing){releaseDirection();finishDpadDrag();}townPrefs[key]=next;saveTools();refreshDpadPosition();}syncValue();};
+   el.addEventListener('input',update);el.addEventListener('change',update);continue;
   }
   if(el.type==='checkbox')el.checked=!!townPrefs[key];else el.value=townPrefs[key];
   el.addEventListener('change',()=>{if(key==='dpadStyle'){if(!dpadStyles.includes(el.value))return;releaseDirection();finishDpadDrag();}townPrefs[key]=el.type==='checkbox'?el.checked:el.value;saveTools();updateTownAppearance();if(key==='wideMap')updateMapButton();});
@@ -1337,6 +1342,8 @@
   joystick.style.transformOrigin=townPrefs.dpadPosition||dpadDrag&&dpadDrag.pos?'top left':'bottom right';
   joystick.style.transform='scale('+(townPrefs.dpadSize/100)+')';
   joystick.setAttribute('data-dpad-size',String(townPrefs.dpadSize));
+  joystick.style.opacity=String(townPrefs.dpadOpacity/100);
+  joystick.setAttribute('data-dpad-opacity',String(townPrefs.dpadOpacity));
   joystick.setAttribute('data-position-locked',String(!!townPrefs.dpadLocked));
   joystick.querySelector('.ct-dpad-drag-ring').setAttribute('title',townPrefs.dpadLocked?'D-pad position locked':'Drag to reposition D-pad');
   if(townPrefs.dpadLocked&&dpadDrag)finishDpadDrag();
