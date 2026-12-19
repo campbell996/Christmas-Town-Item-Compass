@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Christmas Town Item Compass
 // @namespace    https://www.torn.com/
-// @version      1.2.8
-// @description  Inline Christmas Town settings, eight customizable item-ring colors, per-item alert sounds, item compass, account-locked inventory, and Town Tools, auto-appearing anchored combination chest decoder, Garland, Typocalypse and Santa Clawz guidance. Active page only.
+// @version      1.2.9
+// @description  Inline Christmas Town settings, eight customizable item-ring colors, per-item alert sounds, item compass, account-locked inventory, and Town Tools, in-place three-digit chest decoder and active-page reward capture, Garland, Typocalypse and Santa Clawz guidance. Active page only.
 // @author       BFTD
 // @match        https://www.torn.com/christmas_town.php*
 // @match        https://torn.com/christmas_town.php*
@@ -11,9 +11,9 @@
 // ==/UserScript==
 (function () {
  'use strict';
- const ID='bftd-ct-v128', STORE='bftd-ct-inline-v110';
- if (window.__BFTD_CT_COMPASS_V128__) return;
- window.__BFTD_CT_COMPASS_V128__=true;
+ const ID='bftd-ct-v129', STORE='bftd-ct-inline-v110';
+ if (window.__BFTD_CT_COMPASS_V129__) return;
+ window.__BFTD_CT_COMPASS_V129__=true;
  // Local storage only: no credentials, network calls, background work, auto-movement, auto-pickup or game control.
  const defs={
   gift:['Mystery gift','#06ff00'],bronzeChest:['Bronze chest','#fd7501'],
@@ -315,7 +315,7 @@
  <p class="cti-muted">Records survive browser restarts and are locked to the active Torn account detected from this page. This is an earned-rewards history, not a snapshot of current inventory. Only explicit reward confirmations are auto-recorded; merely seeing an item never counts as collecting it.</p>
  <div class="cti-controls"><strong id="${ID}-account-state" class="cti-muted">Detecting logged-in account…</strong></div>
  <div class="cti-cards" id="${ID}-stats"></div>
- <strong class="cti-heading">Automatically recorded rewards</strong><p class="cti-muted">Monitors newly shown Christmas Town reward confirmations while this tab is visible. If Torn does not display an unambiguous confirmation, the event remains unrecorded. Manual corrections can still be entered below.</p><strong class="cti-heading">Add a missed reward (optional correction)</strong>
+ <strong class="cti-heading">Automatically recorded rewards</strong><p class="cti-muted">Reads visible pickup messages on the left side of Christmas Town (including “You find a…”), chest completion text and reward popups while this tab is active. If Torn does not display an unambiguous confirmation, the event remains unrecorded. Manual corrections can still be entered below.</p><strong class="cti-heading">Add a missed reward (optional correction)</strong>
  <div class="cti-controls"><select id="${ID}-kind" aria-label="Source of reward">${TYPES.map(t=>`<option>${esc(t)}</option>`).join('')}</select><input id="${ID}-reward" placeholder="Item name (optional for key/chest)" maxlength="100" aria-label="Item name"><input id="${ID}-qty" type="number" min="1" max="9999" value="1" aria-label="Quantity"><button id="${ID}-add" type="button">+ Record</button></div>
  <div class="cti-controls"><label>Christmas Bucks spent <input id="${ID}-bucks" type="number" min="0" max="999999" value="0"></label><label>Manual unit value $ <input id="${ID}-manual" type="number" min="0" step="1" placeholder="Optional"></label><button id="${ID}-saveprice" type="button">Save item price</button></div>
  <p class="cti-muted">Example: select “Christmas Bucks purchase,” type “Bottle of Beer,” quantity 3, and total Bucks spent 9. A chest's pickup/opening is recorded separately from its contents. Record the chest once without an item name, then record each reward with its chest type and item name.</p>
@@ -466,7 +466,7 @@
   const gift=t.match(/you (?:found|collected|picked up|obtained|received) (?:a |an )?mystery (?:gift|present)\b/i);
   if(gift)return {type:'Mystery gift',name:'',qty:1,bucks:0};
   // Only explicit reward-verbs, not instructions, item descriptions or shop catalog text.
-  const item=t.match(/(?:you (?:received|won|found|were awarded)|reward(?: received)?:)\s+(?:(\d+)\s*[x×]\s*)?(?:a |an )?(.+?)(?:[.!]|$)/i);
+  const item=t.match(/(?:you (?:receive|received|win|won|find|found|were awarded)|reward(?: received)?:)\s+(?:(\d+)\s*[x×]\s*)?(?:a |an )?(.+?)(?:[.!]|$)/i);
   if(item){let name=item[2].trim();if(!name||name.length>90||/\b(?:click|choose|open|purchase|available|chance|stock)\b/i.test(name))return null;
    return {type:'Other reward',name,qty:Math.min(9999,Number(item[1])||1),bucks:0};}
   return null;
@@ -496,6 +496,55 @@
    const uid=[accountId,Date.now(),signature].join(':');uniqueEntry(result.type,result.name,result.qty,result.bucks,uid);
   }
  }
+ // Active-game reward surface: Torn displays pickups in the left half of the game,
+ // often as plain text rather than notifications. Track transitions rather than
+ // deduplicating by permanent item name, so two separate pickups both count.
+ let visibleRewardSignature='',visibleRewardClearAt=0;
+ function gameLeftPanel(){
+  const root=gameRoot();if(!root)return null;
+  const rr=root.getBoundingClientRect();
+  const nodes=[...root.querySelectorAll('[class*="left" i],[class*="game" i],[class*="screen" i],[class*="panel" i],[class*="stage" i]')].filter(el=>{
+   if(el.closest('#'+ID+'-panel,#'+ID+'-decoder'))return false;
+   const r=el.getBoundingClientRect();return r.width>100&&r.width<Math.min(700,rr.width*.7)&&r.height>200&&r.left<=rr.left+rr.width*.28;
+  });
+  return nodes.sort((a,b)=>b.getBoundingClientRect().height-a.getBoundingClientRect().height)[0]||root;
+ }
+ function visibleGameReward(){
+  const left=gameLeftPanel();if(!left)return null;
+  const gameRect=left.getBoundingClientRect(),rootRect=gameRoot().getBoundingClientRect();
+  const walker=document.createTreeWalker(left,NodeFilter.SHOW_TEXT);
+  const found=[];let node,limit=0;
+  while((node=walker.nextNode())&&limit++<2000){
+   const raw=(node.nodeValue||'').replace(/\s+/g,' ').trim();
+   if(!raw||raw.length>180||!/you\s+(?:find|found|receive|received|win|won|successfully opened)|purchased|christmas bucks/i.test(raw))continue;
+   const el=node.parentElement;if(!el||el.closest('#'+ID+'-panel,#'+ID+'-decoder'))continue;
+   const r=el.getBoundingClientRect();
+   if(r.width===0||r.height===0||r.left>rootRect.left+rootRect.width*.57||r.bottom<rootRect.top||r.top>rootRect.bottom)continue;
+   if(getComputedStyle(el).visibility==='hidden'||getComputedStyle(el).display==='none')continue;
+   const parsed=parseRewardText(raw);
+   if(parsed)found.push({parsed,text:raw});
+   else if(/you successfully opened the chest/i.test(raw))found.push({parsed:{type:'Combination chest',name:'',qty:1,bucks:0},text:raw,open:true});
+  }
+  return found[0]||null;
+ }
+ function scanActiveReward(){
+  if(!accountId||document.hidden||!document.hasFocus())return;
+  const current=visibleGameReward();
+  if(!current){visibleRewardSignature='';visibleRewardClearAt=Date.now();return;}
+  const r=current.parsed,signature=[accountId,r.type,r.name,r.qty,r.bucks,current.text].join('|').toLowerCase();
+  if(signature===visibleRewardSignature)return;
+  visibleRewardSignature=signature;
+  // Never count a reward that was already visible when the script loaded.
+  // The initial scan is seeded below. Subsequently each distinct visible
+  // confirmation transition is recorded exactly once.
+  uniqueEntry(r.type,r.name,r.qty,r.bucks,'visible:'+Date.now()+':'+signature);
+  const left=gameLeftPanel();if(!left)return;
+  const match=/market\s*(?:value|price)\s*[:=]?\s*\$([\d,]+)/i.exec(left.innerText||'');
+  if(match&&r.name){const value=Number(match[1].replace(/,/g,''));if(Number.isSafeInteger(value)&&value>=0){customPrices[r.name.toLowerCase()]=value;try{localStorage.setItem(PRICE_ROOT+accountId,JSON.stringify(customPrices));}catch(_){}renderLedger();}}
+ }
+ // Seed the existing page instead of counting its reward as a new pickup.
+ try{const initial=visibleGameReward();if(initial){const r=initial.parsed;visibleRewardSignature=[accountId,r.type,r.name,r.qty,r.bucks,initial.text].join('|').toLowerCase();}}catch(_){}
+ const activeRewardTimer=setInterval(scanActiveReward,450);
  // Mark initially present messages as already displayed to avoid recording stale history.
  if(document.querySelector('.items-layer'))document.querySelectorAll(validRewardSelector).forEach(el=>{
   const raw=(el.innerText||el.textContent||'').trim();if(raw.length<=280){const result=parseRewardText(raw);if(result)seenMessages.add([accountId,result.type,result.name,result.qty,result.bucks,raw].join('|').toLowerCase());}
@@ -534,7 +583,7 @@
  // Poll only local, active-page DOM; no outside-range network queries, game requests, or off-tab alerts.
  // The native game determines how far away objects enter its loaded map DOM.
  const timer=setInterval(scan,350);
- window.addEventListener('pagehide',()=>{clearInterval(identityTimer);rewardObserver.disconnect();clearInterval(timer);compass.remove();if(compassHost?.dataset.bftdCtPositionOwned==='1'){compassHost.style.position=originalHostPosition;delete compassHost.dataset.bftdCtPositionOwned;}panel.remove();css.remove();},{once:true});
+ window.addEventListener('pagehide',()=>{clearInterval(identityTimer);clearInterval(activeRewardTimer);rewardObserver.disconnect();clearInterval(timer);compass.remove();if(compassHost?.dataset.bftdCtPositionOwned==='1'){compassHost.style.position=originalHostPosition;delete compassHost.dataset.bftdCtPositionOwned;}panel.remove();css.remove();},{once:true});
  // Town Tools (v1.2.5): independent design informed by feature comparison with
  // Christmas Town Helper+ (MIT). No source code from that script is embedded.
  // Active document only, no new fetch/XHR, no automatic game actions.
@@ -675,6 +724,17 @@
  #${ID}-decoder.ct-dec-minimized .ct-dec-content{display:none}
  #${ID}-decoder.ct-dec-minimized{width:230px;padding-bottom:3px}
  @media(max-width:480px){#${ID}-decoder{top:75px;left:8px;width:222px}}
+
+ #${ID}-decoder.ct-dec-inplace{max-width:none;background:transparent;border:0;box-shadow:none;overflow:visible;padding:5px;pointer-events:none;display:flex;flex-direction:column;z-index:99998}
+ #${ID}-decoder.ct-dec-inplace .ct-dec-head,#${ID}-decoder.ct-dec-inplace .ct-dec-suggestion,#${ID}-decoder.ct-dec-inplace .ct-dec-feedback,#${ID}-decoder.ct-dec-inplace .ct-dec-actions,#${ID}-decoder.ct-dec-inplace .ct-dec-history,#${ID}-decoder.ct-dec-inplace .ct-dec-error{pointer-events:auto;background-color:#233442e8;border-radius:5px;padding:4px}
+ #${ID}-decoder.ct-dec-inplace .ct-dec-content{display:flex;flex:1;flex-direction:column;min-height:0}
+ #${ID}-decoder.ct-dec-inplace .ct-dec-lock,#${ID}-decoder.ct-dec-inplace .ct-dec-entry{display:none!important}
+ #${ID}-decoder.ct-dec-inplace .ct-dec-suggestion{align-self:center;max-width:240px}
+ #${ID}-decoder.ct-dec-inplace .ct-dec-feedback{margin-top:auto;align-self:center;width:min(230px,95%)}
+ #${ID}-decoder.ct-dec-inplace .ct-dec-actions{align-self:center;width:min(230px,95%)}
+ #${ID}-decoder.ct-dec-inplace .ct-dec-history{max-height:60px;align-self:stretch;overflow:auto}
+ #${ID}-decoder.ct-dec-inplace .ct-dec-help{display:none}
+ #${ID}-decoder.ct-dec-inplace .ct-dec-head{flex-shrink:0}
  `;document.head.appendChild(decoderCss);
  const decInput=[1,2,3].map(n=>decoder.querySelector('#'+ID+'-digit'+n));
  const decReels=[...decoder.querySelectorAll('.ct-dec-reel')];
@@ -709,7 +769,7 @@
  let autoDecoderShown=false,autoChestNode=null,autoChestSeen=false,manualDecoderPosition=false;
  function showDecoder(options={}){
   const auto=options.auto===true;
-  if(!auto){autoDecoderShown=false;manualDecoderPosition=true;}
+  if(!auto){autoDecoderShown=false;manualDecoderPosition=true;decoder.classList.remove('ct-dec-inplace');decoder.style.width='230px';decoder.style.height='auto';}
   else autoDecoderShown=true;
   decoder.style.display='block';
   if(auto&&decoderState.minimized){decoder.classList.remove('ct-dec-minimized');}
@@ -744,33 +804,108 @@
   }
   return found.sort((a,b)=>b.score-a.score||a.rect.width-b.rect.width);
  }
- function findVisibleComboChest(){return chestPopupCandidates()[0]?.el||null;}
+ function findVisibleComboChest(){
+  const left=gameLeftPanel();
+  if(left){
+   const text=(left.innerText||'').slice(0,1300);
+   const root=gameRoot().getBoundingClientRect(),rect=left.getBoundingClientRect();
+   const comboHeader=/combination\s+chest/i.test(text)||/combination\s+chest/i.test((root?.innerText||'').slice(0,180));
+   const attempts=/attempts?\s+remaining|enter\s+the\s+correct\s+combination|unlock|successfully\s+opened\s+the\s+chest/i.test(text)||/attempts?\s+remaining|enter\s+the\s+correct\s+combination|unlock/i.test((root?.innerText||'').slice(0,500));
+   if(comboHeader&&attempts&&rect.left<=root.left+root.width*.25)return left;
+  }
+  return chestPopupCandidates()[0]?.el||null;
+ }
  function placeNearChest(anchor){
   if(!anchor?.isConnected||decoder.style.display==='none')return;
-  const r=anchor.getBoundingClientRect();
-  const w=decoder.offsetWidth||230,h=decoder.offsetHeight||360,margin=8,pad=8;
-  const leftSpace=r.left-pad,rightSpace=innerWidth-r.right-pad;
-  let x;
-  if(rightSpace>=w+margin)x=r.right+margin;
-  else if(leftSpace>=w+margin)x=r.left-w-margin;
-  else x=Math.max(pad,Math.min(innerWidth-w-pad,r.left+(r.width-w)/2));
-  let y=Math.max(pad,Math.min(innerHeight-h-pad,r.top));
-  decoder.style.left=Math.round(x)+'px';decoder.style.top=Math.round(y)+'px';
+  const game=gameRoot();const gr=game?.getBoundingClientRect();const r=anchor.getBoundingClientRect();
+  const inGame=!!gr&&r.left<=gr.left+gr.width*.3&&r.width>=180;
+  if(inGame){
+   // Inside the red-outlined left gameplay region. Keep the actual Torn chest
+   // and its three number boxes visible in the centre: never copy or replace it.
+   const isWholeRoot=r.width>gr.width*.72;
+   const x=Math.max(0,r.left+5),y=Math.max(0,r.top+(isWholeRoot?39:5));
+   const leftPanelWidth=isWholeRoot?gr.width*.58:r.width;
+   decoder.classList.add('ct-dec-inplace');
+   decoder.style.left=Math.round(x)+'px';decoder.style.top=Math.round(y)+'px';
+   decoder.style.width=Math.round(Math.max(210,leftPanelWidth-10))+'px';
+   decoder.style.height=Math.round(Math.max(300,Math.min(r.height-18,390)))+'px';
+  }else{
+   decoder.classList.remove('ct-dec-inplace');decoder.style.width='230px';decoder.style.height='auto';
+   const w=decoder.offsetWidth||230,h=decoder.offsetHeight||360,margin=8,pad=8;
+   const leftSpace=r.left-pad,rightSpace=innerWidth-r.right-pad;
+   let x=rightSpace>=w+margin?r.right+margin:leftSpace>=w+margin?r.left-w-margin:Math.max(pad,Math.min(innerWidth-w-pad,r.left+(r.width-w)/2));
+   let y=Math.max(pad,Math.min(innerHeight-h-pad,r.top));
+   decoder.style.left=Math.round(x)+'px';decoder.style.top=Math.round(y)+'px';
+  }
+ }
+ // Native code and colour feedback are read only. The helper never sets the
+ // game's digit wheels or clicks its Unlock button.
+ let lastNativeAttempt='',lastNativeResults='',lastNativeDigits='';
+ function nativeDigits(node){
+  if(!node)return null;
+  const inputCandidates=[...node.querySelectorAll('input[maxlength="1"],input[inputmode="numeric"],input[type="number"], [class*="digit" i], [class*="reel" i], [class*="number" i]')].filter(e=>!e.closest('#'+ID+'-decoder'));
+  for(let i=0;i<inputCandidates.length-2;i++){
+   const trip=inputCandidates.slice(i,i+3).map(e=>{
+    const v=e instanceof HTMLInputElement?e.value:(e.textContent||'');return String(v).trim();
+   });
+   if(trip.every(v=>/^[1-9]$/.test(v))&&new Set(trip).size===3)return trip.map(Number);
+  }
+  return null;
+ }
+ function nativeFeedback(node){
+  if(!node)return null;
+  const controls=[...node.querySelectorAll('button,[class*="feedback" i],[class*="result" i],[class*="hint" i]')].filter(e=>!e.closest('#'+ID+'-decoder'));
+  const states=[];
+  for(const el of controls){
+   if(el.children.length>5)continue;
+   const raw=((el.getAttribute('aria-label')||'')+' '+(el.getAttribute('title')||'')+' '+(typeof el.className==='string'?el.className:'')+' '+(el.textContent||'')).toLowerCase();
+   let color=null;
+   if(/correct|green|right.position|\bgreen\b/.test(raw))color='green';
+   else if(/misplaced|orange|yellow|wrong.position/.test(raw))color='orange';
+   else if(/incorrect|absent|red|not.in.code|wrong.number/.test(raw))color='red';
+   if(color)states.push(color);
+  }
+  return states.length===3?states:null;
+ }
+ function applyNativeAttempt(guess,feedback){
+  if(!guess||!feedback||guess.length!==3||feedback.length!==3)return;
+  const signature=guess.join('')+':'+feedback.join('');if(signature===lastNativeResults)return;
+  const filtered=chestCodes.filter(code=>codeFeedback(code,guess).every((f,i)=>f===feedback[i]));
+  if(!filtered.length)return; // unsupported/ambiguous feedback: never guess.
+  lastNativeResults=signature;
+  chestCodes=filtered;guessHistory.push({guess:[...guess],feedback:[...feedback]});
+  updateChest();
+ }
+ function syncNativeChest(node){
+  if(!node||!node.isConnected)return;
+  const digits=nativeDigits(node);
+  if(digits){
+   const str=digits.join('');lastNativeDigits=str;
+   digits.forEach((digit,i)=>{decInput[i].value=String(digit);decReels[i].textContent=String(digit);});
+  }
+  // Only apply feedback once visible result elements explicitly identify
+  // all three colours; partial or ambiguous feedback stays manual.
+  const feedback=nativeFeedback(node);
+  if(feedback&&lastNativeDigits)applyNativeAttempt(lastNativeDigits.split('').map(Number),feedback);
+  if(/you successfully opened the chest/i.test(node.innerText||'')){
+   decoder.querySelector('#'+ID+'-chest-error').textContent='Chest opened successfully.';
+  }
  }
  function updateAutoChest(){
   if(!active())return;
   const current=findVisibleComboChest();
   if(!current){
    if(autoChestSeen){autoChestSeen=false;autoChestNode=null;hideAutoDecoder();}
-   return;
+   lastNativeAttempt='';lastNativeResults='';lastNativeDigits='';return;
   }
   if(current!==autoChestNode){
-   autoChestNode=current;autoChestSeen=true;
-   manualDecoderPosition=false;
+   autoChestNode=current;autoChestSeen=true;manualDecoderPosition=false;
+   lastNativeAttempt='';lastNativeResults='';lastNativeDigits='';
    resetChest();
    if(decoderAutoEnabled){showDecoder({auto:true,anchor:current});}
   }
   if(autoDecoderShown&&!manualDecoderPosition&&current===autoChestNode)placeNearChest(current);
+  syncNativeChest(current);
  }
  // DOM observer is scoped to the active Christmas Town game and debounced to
  // avoid layout thrashing. Scroll/resize updates keep the panel beside the popup.
@@ -792,7 +927,7 @@
  decoder.querySelector('#'+ID+'-decoder-min').addEventListener('click',()=>{decoderState.minimized=!decoderState.minimized;decoder.classList.toggle('ct-dec-minimized',decoderState.minimized);saveDecoderGeometry();});
  let pointerDrag=null;
  decoder.querySelector('.ct-dec-head').addEventListener('pointerdown',e=>{
-  if(e.target.closest('button'))return;const rect=decoder.getBoundingClientRect();
+  if(e.target.closest('button')||decoder.classList.contains('ct-dec-inplace'))return;const rect=decoder.getBoundingClientRect();
   pointerDrag={id:e.pointerId,dx:e.clientX-rect.left,dy:e.clientY-rect.top};manualDecoderPosition=true;autoDecoderShown=false;
   try{e.currentTarget.setPointerCapture(e.pointerId);}catch(_){}
  });
