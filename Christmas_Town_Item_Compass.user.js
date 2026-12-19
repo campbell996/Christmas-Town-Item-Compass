@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town Item Compass
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.4.9
+// @version      1.5.3
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       BFTD
 // @match        https://www.torn.com/*
@@ -16,8 +16,8 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.4.9',ID='bftd-ct-v149',STORE='bftd-ct-inline-v110';
- var runtimeKey='__BFTD_CT_COMPASS_V149__',launcherKey=runtimeKey+'_LAUNCHER';
+ var VERSION='1.5.3',ID='bftd-ct-v153',STORE='bftd-ct-inline-v110';
+ var runtimeKey='__BFTD_CT_COMPASS_V153__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
  function tornPageLocation(){
@@ -970,22 +970,26 @@
  // Active document only, no new fetch/XHR, no automatic game actions.
  runtime.phase='town tools';
  const TOOLS_KEY='ct-compass-town-tools-v125';
- const toolsDefault={autoGameHints:true,garlandHints:true,typoHints:true,clawHints:true,showNearby:true,showNPCs:true,showSanta:true,showGrinch:true,wideMap:false,clearMapShading:true,hideFog:false,joystick:false,wordHints:true,hangmanHints:true,cleanWreath:false,cleanSnowball:false,showStatus:true,gingerbreadHints:true,presentPickHints:true,spinWheelHints:true,couponHints:true,giftShopHints:true,grinchHints:true,npcColor:'#ff7d45',santaColor:'#ffdf60',grinchColor:'#58e26e'};
+ const toolsDefault={autoGameHints:true,garlandHints:true,typoHints:true,clawHints:true,showNPCs:true,showSanta:true,showGrinch:true,wideMap:false,clearMapShading:true,hideFog:false,joystick:false,dpadLocked:false,dpadPosition:null,wordHints:true,hangmanHints:true,cleanWreath:false,cleanSnowball:false,showStatus:true,gingerbreadHints:true,presentPickHints:true,spinWheelHints:true,couponHints:true,giftShopHints:true,grinchHints:true,npcColor:'#ff7d45',santaColor:'#ffdf60',grinchColor:'#58e26e'};
  let toolsStored={};try{toolsStored=JSON.parse(localStorage.getItem(TOOLS_KEY)||'{}')||{};}catch(_){}
  const townPrefs={...toolsDefault,...toolsStored};
  function saveTools(){try{localStorage.setItem(TOOLS_KEY,JSON.stringify(townPrefs));}catch(_){}}
  const toolCss=document.createElement('style');toolCss.id=ID+'-town-css';toolCss.textContent=`
  #${ID}-panel .ct-town{display:none;border-top:1px solid #455d6c;padding:10px;background:#202f3c;color:#e9f3fa}
  #${ID}-panel.ct-town-open .ct-town{display:block}
- #${ID}-panel .ct-town-toolbar{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0}
- #${ID}-panel .ct-town-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
+ #${ID}-panel .ct-town-heading{margin:0 0 8px}
+ #${ID}-panel .ct-town-dropdowns{display:grid;gap:7px;min-width:0}
+ #${ID}-panel .ct-town-dropdown{min-width:0;border:1px solid #526c7b;border-radius:7px;background:#283e4e}
+ #${ID}-panel .ct-town-dropdown>summary{padding:9px 10px;cursor:pointer;font-weight:600;color:#e4f3fa;user-select:none}
+ #${ID}-panel .ct-town-dropdown>summary:focus-visible{outline:2px solid #8bddff;outline-offset:-3px}
+ #${ID}-panel .ct-town-dropdown[open]>summary{border-bottom:1px solid #526c7b}
+ #${ID}-panel .ct-town-dropdown>.ct-town-card{border:0;border-radius:0 0 7px 7px;background:transparent}
+ #${ID}-panel .ct-town-dropdown:not([open])>.ct-town-card{display:none!important}
  #${ID}-panel .ct-town-card{border:1px solid #526c7b;background:#283e4e;padding:10px;border-radius:7px;min-width:0}
  #${ID}-panel .ct-town-card h4{font-size:13px;margin:0 0 7px;color:#d6edf8}
  #${ID}-panel .ct-town-card label{display:flex;align-items:center;gap:5px;margin:5px 0}
  #${ID}-panel .ct-town-card input:not([type=checkbox]),#${ID}-panel .ct-town-card select{width:100%;min-width:0;border-radius:5px;background:#192b38;color:#fff;border:1px solid #607c8d;padding:6px}
  #${ID}-panel .ct-town-card[hidden]{display:none!important}
- #${ID}-panel .ct-town-toolbar{align-items:center}
- #${ID}-panel .ct-town-toolbar button[aria-pressed="true"]{background:#36576b;border-color:#8aaebf;color:#fff}
  #${ID}-panel .ct-town-card .bftd-colour-settings .bftd-grid{grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));margin:0}
  #${ID}-panel .ct-town-card .bftd-colour-settings label.bftd-color{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:0;min-height:33px;overflow-wrap:anywhere}
  #${ID}-panel .ct-town-card .bftd-colour-settings input[type=color]{width:38px;min-width:38px;height:27px;padding:0;background:transparent;border:0}
@@ -1001,17 +1005,25 @@
  #${ID}-panel .ct-town-pills{display:flex;gap:4px;flex-wrap:wrap}
  #${ID}-panel .ct-town-pill{border:1px solid #526f84;padding:3px 6px;border-radius:8px;background:#1e3443;font-size:11px}
  #${ID}-panel .ct-town-result{padding:7px;border-radius:5px;background:#1b3441;min-height:27px;overflow-wrap:anywhere;margin:7px 0}
- #${ID}-panel .ct-town-scroll{max-height:180px;overflow:auto;font-size:12px;line-height:1.55}
  #${ID}-panel .ct-town-note{font-size:11px;color:#b4ccdb}
  #${ID}-panel .ct-town-smallbuttons{display:flex;gap:5px;flex-wrap:wrap}
  #${ID}-panel button[disabled]{opacity:.45;cursor:not-allowed}
- #${ID}-joystick{position:fixed;right:17px;bottom:23px;z-index:9999;width:135px;height:135px;border-radius:50%;background:#142a38df;border:2px solid #7096ad;display:none;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:5px;gap:3px;touch-action:none;user-select:none}
- #${ID}-joystick button{background:#254457;color:white;border:1px solid #89aabd;border-radius:9px;font-size:20px;touch-action:none}
- #${ID}-joystick button[data-dir=up]{grid-column:2;grid-row:1}
- #${ID}-joystick button[data-dir=left]{grid-column:1;grid-row:2}
- #${ID}-joystick button[data-dir=right]{grid-column:3;grid-row:2}
- #${ID}-joystick button[data-dir=down]{grid-column:2;grid-row:3}
- #${ID}-joystick button[data-dir=close]{grid-column:2;grid-row:2;font-size:13px}
+ #${ID}-joystick{position:fixed;right:17px;bottom:23px;z-index:9999;box-sizing:border-box;width:164px;height:164px;border-radius:50%;background:#142a38e8;border:2px solid #7096ad;display:none;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));padding:10px;gap:4px;touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 3px 12px #0008}
+ #${ID}-joystick .ct-dpad-drag-ring{position:absolute;inset:0;border:3px solid #82a4b4;border-radius:50%;box-sizing:border-box;cursor:grab;touch-action:none;z-index:0}
+ #${ID}-joystick[data-position-locked="true"] .ct-dpad-drag-ring{cursor:default;border-color:#526f7e}
+ #${ID}-joystick[data-dragging="true"] .ct-dpad-drag-ring{cursor:grabbing;border-color:#b8e6f6}
+ #${ID}-joystick button{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:0;min-height:0;margin:0;padding:0;background:#254457;color:#f3faff;border:1px solid #89aabd;border-radius:11px;font:bold 20px/1 system-ui,Arial,sans-serif;touch-action:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+ #${ID}-joystick button[data-dir=north-west]{grid-column:1;grid-row:1;border-radius:80% 8px 8px 8px;padding-top:7px;padding-left:7px;font-size:19px;background:#2b4655}
+ #${ID}-joystick button[data-dir=north]{grid-column:2;grid-row:1}
+ #${ID}-joystick button[data-dir=north-east]{grid-column:3;grid-row:1;border-radius:8px 80% 8px 8px;padding-top:7px;padding-right:7px;font-size:19px;background:#2b4655}
+ #${ID}-joystick button[data-dir=west]{grid-column:1;grid-row:2}
+ #${ID}-joystick button[data-dir=close]{grid-column:2;grid-row:2;font-size:17px;background:#213846}
+ #${ID}-joystick button[data-dir=east]{grid-column:3;grid-row:2}
+ #${ID}-joystick button[data-dir=south-west]{grid-column:1;grid-row:3;border-radius:8px 8px 8px 80%;padding-left:7px;padding-bottom:7px;font-size:19px;background:#2b4655}
+ #${ID}-joystick button[data-dir=south]{grid-column:2;grid-row:3}
+ #${ID}-joystick button[data-dir=south-east]{grid-column:3;grid-row:3;border-radius:8px 8px 80% 8px;padding-right:7px;padding-bottom:7px;font-size:19px;background:#2b4655}
+ #${ID}-joystick button[data-dir][aria-pressed="true"]{background:#4b778d;border-color:#d3f4ff;color:#fff;box-shadow:inset 0 0 5px #0005}
+ #${ID}-joystick button:focus-visible{outline:2px solid #8bddff;outline-offset:-3px}
  #christmastownroot .ct-user[data-bftd-npc-type]::after{content:""!important;display:block!important;position:absolute!important;inset:calc(-1 * var(--bftd-ring-offset,5px))!important;box-sizing:border-box!important;border:3px solid var(--bftd-npc-color)!important;border-radius:50%!important;box-shadow:0 0 8px 1px var(--bftd-npc-color),inset 0 0 4px var(--bftd-npc-color)!important;opacity:1!important;pointer-events:none!important;transform:none!important;animation:none!important;transition:none!important;z-index:30!important}
  #christmastownroot.bftd-map-wide :is(#ct-wrap,.ct-wrap){display:flex!important;flex-direction:column!important;max-width:100%!important;width:100%!important}
  @media(min-width:785px){
@@ -1056,13 +1068,11 @@
  `;
  document.head.appendChild(toolCss);
  const town=document.createElement('section');town.className='ct-town';town.id=ID+'-town';
- town.innerHTML=`<div class="ct-town-toolbar"><b>Town Tools</b><button type="button" data-tab="near">Nearby</button><button type="button" data-tab="chest">Chest code</button><button type="button" data-tab="games">Mini-game hints</button><button type="button" data-tab="display">Map & controls</button><button type="button" data-tab="colours">Colours</button></div>
- <div class="ct-town-grid">
- <div class="ct-town-card" data-section="near"><h4>📍 Nearby objects</h4><div id="${ID}-nearby" class="ct-town-scroll">Waiting for Christmas Town map…</div><p class="ct-town-note">Only objects already drawn on the active map. Coordinates are relative to your character.</p><div id="${ID}-bonuses" class="ct-town-note"></div></div>
- <div class="ct-town-card" data-section="chest" hidden><h4>Combination chest hints</h4><p class="ct-town-note">The next suggested combination and all checks appear in the temporary hints panel between the game and map list while a combination chest is open. Change digits and press Torn\u2019s Unlock button yourself.</p></div>
- <div class="ct-town-card" data-section="games" hidden><h4>🎮 Mini-game hints</h4><label><input type="checkbox" data-pref="autoGameHints"> Read visible game details automatically</label><div id="${ID}-game-status" class="ct-town-result" aria-live="polite">No active minigame detected.</div><label><input type="checkbox" data-pref="wordHints"> Word Fixer</label><input id="${ID}-jumble" placeholder="Type scrambled word"><div id="${ID}-word-answer" class="ct-town-result"></div><label><input type="checkbox" data-pref="hangmanHints"> Hangman suggestions</label><input id="${ID}-hang-pattern" placeholder="Pattern e.g. _ A _ _ A"><input id="${ID}-hang-wrong" placeholder="Wrong letters e.g. B C D"><div id="${ID}-hang-answer" class="ct-town-result"></div><h4>⏱️ Typocalypse</h4><label><input type="checkbox" data-pref="typoHints"> Live word queue</label><div id="${ID}-typo" class="ct-town-result"></div><h4>🎁 Santa Clawz</h4><label><input type="checkbox" data-pref="clawHints"> Santa Clawz helper</label><div id="${ID}-claw" class="ct-town-result"></div><h4>🎄 Garland Assemble</h4><label><input type="checkbox" data-pref="garlandHints"> Live 5×5 solver and board guide</label><div id="${ID}-garland" class="ct-town-result"></div><button type="button" id="${ID}-garland-solve">Recalculate visible garland</button><h4>🎯 Other Christmas Town minigames</h4><label><input type="checkbox" data-pref="gingerbreadHints"> Gingerbread Men</label><label><input type="checkbox" data-pref="presentPickHints"> Present Pick / Pick your present</label><label><input type="checkbox" data-pref="spinWheelHints"> Spin The Wheel</label><label><input type="checkbox" data-pref="couponHints"> Coupon Exchange</label><label><input type="checkbox" data-pref="giftShopHints"> Gift Shop</label><p class="ct-town-note">These additional switches reserve separate per-game preferences. Assistive displays for these games are not yet fully implemented.</p><p class="ct-town-note">Read-only assistance from the currently visible game. No automatic play, clicks, answer submissions or extra requests. Puzzle suggestions may need checking when the game changes its markup.</p></div>
- <div class="ct-town-card" data-section="display" hidden><h4>🗺️ Display & manual controls</h4><label><input type="checkbox" data-pref="wideMap"> Expand map layout</label><label><input type="checkbox" data-pref="clearMapShading"> Clear native map compass, shading and direction letters</label><button type="button" id="${ID}-map-diagnostics">Copy map appearance diagnostics</button><label><input type="checkbox" data-pref="hideFog"> Hide helper fog overlays</label><label><input type="checkbox" data-pref="joystick"> Show touch D-pad</label><label><input type="checkbox" data-pref="cleanWreath"> Reduce wreath decoration opacity</label><label><input type="checkbox" data-pref="cleanSnowball"> Reduce Snowball Shooter visual clutter</label><label><input type="checkbox" data-pref="showNearby"> Show nearby object list</label><label><input type="checkbox" data-pref="showStatus"> Show ornament bonuses if visible</label><p class="ct-town-note">The D-pad only sends directional key events while physically held. No unattended movement.</p></div>
- <div class="ct-town-card" data-section="colours" hidden></div>
+ town.innerHTML=`<div class="ct-town-heading"><b>Town Tools</b></div>
+ <div class="ct-town-dropdowns">
+ <details class="ct-town-dropdown" data-dropdown="games"><summary>Mini-game hints</summary><div class="ct-town-card" data-section="games"><h4>Combination chest hints</h4><p class="ct-town-note">The next suggested combination and all checks appear in the temporary hints panel between the game and map list while a combination chest is open. Change digits and press Torn\u2019s Unlock button yourself.</p><h4>🎮 Mini-game hints</h4><label><input type="checkbox" data-pref="autoGameHints"> Read visible game details automatically</label><div id="${ID}-game-status" class="ct-town-result" aria-live="polite">No active minigame detected.</div><label><input type="checkbox" data-pref="wordHints"> Word Fixer</label><input id="${ID}-jumble" placeholder="Type scrambled word"><div id="${ID}-word-answer" class="ct-town-result"></div><label><input type="checkbox" data-pref="hangmanHints"> Hangman suggestions</label><input id="${ID}-hang-pattern" placeholder="Pattern e.g. _ A _ _ A"><input id="${ID}-hang-wrong" placeholder="Wrong letters e.g. B C D"><div id="${ID}-hang-answer" class="ct-town-result"></div><h4>⏱️ Typocalypse</h4><label><input type="checkbox" data-pref="typoHints"> Live word queue</label><div id="${ID}-typo" class="ct-town-result"></div><h4>🎁 Santa Clawz</h4><label><input type="checkbox" data-pref="clawHints"> Santa Clawz helper</label><div id="${ID}-claw" class="ct-town-result"></div><h4>🎄 Garland Assemble</h4><label><input type="checkbox" data-pref="garlandHints"> Live 5×5 solver and board guide</label><div id="${ID}-garland" class="ct-town-result"></div><button type="button" id="${ID}-garland-solve">Recalculate visible garland</button><h4>🎯 Other Christmas Town minigames</h4><label><input type="checkbox" data-pref="gingerbreadHints"> Gingerbread Men</label><label><input type="checkbox" data-pref="presentPickHints"> Present Pick / Pick your present</label><label><input type="checkbox" data-pref="spinWheelHints"> Spin The Wheel</label><label><input type="checkbox" data-pref="couponHints"> Coupon Exchange</label><label><input type="checkbox" data-pref="giftShopHints"> Gift Shop</label><p class="ct-town-note">These additional switches reserve separate per-game preferences. Assistive displays for these games are not yet fully implemented.</p><p class="ct-town-note">Read-only assistance from the currently visible game. No automatic play, clicks, answer submissions or extra requests. Puzzle suggestions may need checking when the game changes its markup.</p></div></details>
+ <details class="ct-town-dropdown" data-dropdown="display" open><summary>Map & controls</summary><div class="ct-town-card" data-section="display"><h4>🗺️ Display & manual controls</h4><label><input type="checkbox" data-pref="wideMap"> Expand map layout</label><label><input type="checkbox" data-pref="clearMapShading"> Clear native map compass, shading and direction letters</label><button type="button" id="${ID}-map-diagnostics">Copy map appearance diagnostics</button><label><input type="checkbox" data-pref="hideFog"> Hide helper fog overlays</label><label><input type="checkbox" data-pref="joystick"> Show touch D-pad</label><label><input type="checkbox" data-pref="dpadLocked"> Lock D-pad position</label><label><input type="checkbox" data-pref="cleanWreath"> Reduce wreath decoration opacity</label><label><input type="checkbox" data-pref="cleanSnowball"> Reduce Snowball Shooter visual clutter</label><label><input type="checkbox" data-pref="showStatus"> Show ornament bonuses if visible</label><div id="${ID}-bonuses" class="ct-town-note"></div><p class="ct-town-note">The D-pad only sends directional key events while physically held. No unattended movement.</p></div></details>
+ <details class="ct-town-dropdown" data-dropdown="colours"><summary>Colours</summary><div class="ct-town-card" data-section="colours"></div></details>
  </div>`;
  const settingsBody=panel.querySelector('.bftd-body');
  const liveHints=document.createElement('div');liveHints.className='ct-live-hints';liveHints.hidden=true;liveHints.setAttribute('role','status');liveHints.innerHTML='<strong></strong><span tabindex="0"></span>';const helperSlot=document.createElement('section');helperSlot.id=ID+'-hints-panel';helperSlot.className='ct-helper-slot';helperSlot.hidden=true;helperSlot.setAttribute('aria-label','Christmas Town live hints');helperSlot.appendChild(liveHints);
@@ -1071,12 +1081,6 @@
  town.querySelector('[data-section="display"]').appendChild(settingsBody.querySelector('.bftd-map-settings'));
  settingsBody.appendChild(town);
  panel.classList.add('ct-town-open');
- function selectTownTab(name){
-  for(const el of town.querySelectorAll('[data-section]'))el.hidden=el.dataset.section!==name;
-  for(const tab of town.querySelectorAll('[data-tab]'))tab.setAttribute('aria-pressed',String(tab.dataset.tab===name));
- }
- for(const tab of town.querySelectorAll('[data-tab]'))tab.addEventListener('click',()=>selectTownTab(tab.dataset.tab));
- selectTownTab('near');
  // All ring colour controls share one settings grid; NPC colours use the Town Tools storage key.
  for(const [pref,label,visible] of [['santaColor','Santa','showSanta'],['grinchColor','Grinch','showGrinch'],['npcColor','Other NPCs','showNPCs']]){
   const box=document.createElement('div');box.className='bftd-item-setting';
@@ -1095,18 +1099,89 @@
   if(el.type==='checkbox')el.checked=!!townPrefs[key];else el.value=townPrefs[key];
   el.addEventListener('change',()=>{townPrefs[key]=el.type==='checkbox'?el.checked:el.value;saveTools();updateTownAppearance();if(key==='wideMap')updateMapButton();});
  }
- const joystick=document.createElement('div');joystick.id=ID+'-joystick';joystick.innerHTML='<button data-dir="up" aria-label="Move up">▲</button><button data-dir="left" aria-label="Move left">◀</button><button data-dir="close" aria-label="Hide D-pad">×</button><button data-dir="right" aria-label="Move right">▶</button><button data-dir="down" aria-label="Move down">▼</button>';
+ const joystick=document.createElement('div');joystick.id=ID+'-joystick';joystick.setAttribute('role','group');joystick.setAttribute('aria-label','Eight-direction movement controls');
+ joystick.innerHTML='<div class="ct-dpad-drag-ring" title="Drag to reposition D-pad"></div><button type="button" data-dir="north-west" aria-label="Move north-west" title="North-west" aria-pressed="false">↖</button><button type="button" data-dir="north" aria-label="Move north" title="North" aria-pressed="false">▲</button><button type="button" data-dir="north-east" aria-label="Move north-east" title="North-east" aria-pressed="false">↗</button><button type="button" data-dir="west" aria-label="Move west" title="West" aria-pressed="false">◀</button><button type="button" data-dir="close" aria-label="Hide D-pad" title="Hide D-pad">×</button><button type="button" data-dir="east" aria-label="Move east" title="East" aria-pressed="false">▶</button><button type="button" data-dir="south-west" aria-label="Move south-west" title="South-west" aria-pressed="false">↙</button><button type="button" data-dir="south" aria-label="Move south" title="South" aria-pressed="false">▼</button><button type="button" data-dir="south-east" aria-label="Move south-east" title="South-east" aria-pressed="false">↘</button>';
  document.body.appendChild(joystick);
- let pressedDir=null,pressedPointer=null;
- const dirKeys={up:'ArrowUp',down:'ArrowDown',left:'ArrowLeft',right:'ArrowRight'};
- function sendKey(name,down){const code=dirKeys[name];if(!code)return;const n={ArrowUp:38,ArrowDown:40,ArrowLeft:37,ArrowRight:39}[code];document.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{key:code,code,keyCode:n,which:n,bubbles:true}));}
- function releaseDirection(){if(pressedDir){sendKey(pressedDir,false);pressedDir=null;pressedPointer=null;}}
- joystick.addEventListener('pointerdown',e=>{const btn=e.target.closest('button[data-dir]');if(!btn)return;e.preventDefault();const dir=btn.dataset.dir;if(dir==='close'){townPrefs.joystick=false;saveTools();for(const el of town.querySelectorAll('[data-pref=joystick]'))el.checked=false;updateTownAppearance();return;}releaseDirection();pressedDir=dir;pressedPointer=e.pointerId;try{btn.setPointerCapture(e.pointerId);}catch(_){}sendKey(dir,true);});
- for(const event of ['pointerup','pointercancel','lostpointercapture','touchend','touchcancel'])joystick.addEventListener(event,releaseDirection);
- if(typeof window.PointerEvent==='undefined'){
-  joystick.addEventListener('touchstart',e=>{if(!e.isTrusted)return;const btn=e.target.closest('button[data-dir]');if(!btn)return;e.preventDefault();const dir=btn.dataset.dir;if(dir==='close'){townPrefs.joystick=false;saveTools();updateTownAppearance();return;}releaseDirection();pressedDir=dir;sendKey(dir,true);},{passive:false});
+ let heldKeys=[],heldButton=null,heldInput=null,heldId=null,dpadDrag=null;
+ const dirKeys={north:['ArrowUp'],'north-east':['ArrowUp','ArrowRight'],east:['ArrowRight'],'south-east':['ArrowDown','ArrowRight'],south:['ArrowDown'],'south-west':['ArrowDown','ArrowLeft'],west:['ArrowLeft'],'north-west':['ArrowUp','ArrowLeft']};
+ const keyNumbers={ArrowUp:38,ArrowDown:40,ArrowLeft:37,ArrowRight:39};
+ function sendKey(code,down){const n=keyNumbers[code];if(!n)return;document.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{key:code,code,keyCode:n,which:n,bubbles:true,repeat:false}));}
+ function releaseDirection(){
+  const keys=heldKeys,btn=heldButton;heldKeys=[];heldButton=null;heldInput=null;heldId=null;
+  if(btn)btn.setAttribute('aria-pressed','false');
+  for(const code of keys)try{sendKey(code,false);}catch(_){}
  }
- window.addEventListener('blur',releaseDirection);document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseDirection();});
+ function dpadViewport(){
+  const w=Number(window.innerWidth)||Number(document.documentElement.clientWidth)||0;
+  const h=Number(window.innerHeight)||Number(document.documentElement.clientHeight)||(typeof innerHeight==='number'?innerHeight:0);
+  const rect=joystick.getBoundingClientRect();
+  return {w:Math.max(0,w-(rect.width||164)-8),h:Math.max(0,h-(rect.height||164)-8)};
+ }
+ function clampDpad(v){return Math.max(0,Math.min(1,Number(v)||0));}
+ function positionDpad(pos){
+  if(!pos||!Number.isFinite(pos.x)||!Number.isFinite(pos.y))return;
+  const space=dpadViewport();joystick.style.left=(4+clampDpad(pos.x)*space.w)+'px';joystick.style.top=(4+clampDpad(pos.y)*space.h)+'px';
+  joystick.style.right='auto';joystick.style.bottom='auto';
+ }
+ function refreshDpadPosition(){
+  joystick.setAttribute('data-position-locked',String(!!townPrefs.dpadLocked));
+  joystick.querySelector('.ct-dpad-drag-ring').setAttribute('title',townPrefs.dpadLocked?'D-pad position locked':'Drag to reposition D-pad');
+  if(townPrefs.dpadLocked&&dpadDrag)finishDpadDrag();
+  if(!dpadDrag)positionDpad(townPrefs.dpadPosition);
+ }
+ function startDpadDrag(input,id,x,y,target){
+  if(townPrefs.dpadLocked||!townPrefs.joystick||!onRoute()||document.hidden||!active()||heldInput!==null||dpadDrag||!Number.isFinite(x)||!Number.isFinite(y))return false;
+  const rect=joystick.getBoundingClientRect();
+  dpadDrag={input,id,x,y,left:rect.left,top:rect.top,pos:null};
+  joystick.setAttribute('data-dragging','true');
+  if(input==='pointer')try{target.setPointerCapture(id);}catch(_){}
+  return true;
+ }
+ function moveDpadDrag(input,id,x,y){
+  if(!dpadDrag||dpadDrag.input!==input||dpadDrag.id!==id||!Number.isFinite(x)||!Number.isFinite(y))return false;
+  if(townPrefs.dpadLocked||!townPrefs.joystick||!onRoute()||document.hidden||!active()){finishDpadDrag();return false;}
+  const space=dpadViewport(),left=dpadDrag.left+x-dpadDrag.x,top=dpadDrag.top+y-dpadDrag.y;
+  dpadDrag.pos={x:space.w?clampDpad((left-4)/space.w):0,y:space.h?clampDpad((top-4)/space.h):0};
+  positionDpad(dpadDrag.pos);return true;
+ }
+ function finishDpadDrag(){
+  if(!dpadDrag)return;const pos=dpadDrag.pos;dpadDrag=null;joystick.setAttribute('data-dragging','false');
+  if(pos){townPrefs.dpadPosition=pos;saveTools();}
+ }
+ function hideJoystick(){releaseDirection();finishDpadDrag();townPrefs.joystick=false;saveTools();for(const el of town.querySelectorAll('[data-pref=joystick]'))el.checked=false;updateTownAppearance();}
+ function pressDirection(btn,input,id){
+  if(!townPrefs.joystick||!onRoute()||document.hidden||!active()||heldInput!==null||dpadDrag)return;
+  const dir=btn.dataset.dir;if(dir==='close'){hideJoystick();return;}
+  const keys=dirKeys[dir];if(!keys)return;
+  heldButton=btn;heldInput=input;heldId=id;btn.setAttribute('aria-pressed','true');
+  // No movement timer, repeating synthetic keydown, or direct game request.
+  // Diagonals hold the two native keys together until this physical input ends.
+  for(const code of keys){heldKeys.push(code);try{sendKey(code,true);}catch(_){releaseDirection();break;}}
+ }
+ joystick.addEventListener('pointerdown',e=>{
+  if(!e.isTrusted||e.isPrimary===false||e.button!==undefined&&e.button!==0)return;
+  const btn=e.target.closest('button[data-dir]');
+  if(!btn){if(e.target===joystick||e.target===joystick.querySelector('.ct-dpad-drag-ring')){if(startDpadDrag('pointer',e.pointerId,e.clientX,e.clientY,e.target))e.preventDefault();}return;}
+  e.preventDefault();pressDirection(btn,'pointer',e.pointerId);
+  if(heldInput==='pointer'&&heldId===e.pointerId)try{btn.setPointerCapture(e.pointerId);}catch(_){}
+ });
+ function endPointer(e){if(heldInput==='pointer'&&e.pointerId===heldId)releaseDirection();if(dpadDrag&&dpadDrag.input==='pointer'&&dpadDrag.id===e.pointerId)finishDpadDrag();}
+ window.addEventListener('pointermove',e=>{if(e.isTrusted&&moveDpadDrag('pointer',e.pointerId,e.clientX,e.clientY))e.preventDefault();},{capture:true,passive:false});
+ for(const event of ['pointerup','pointercancel'])window.addEventListener(event,endPointer,true);
+ joystick.addEventListener('lostpointercapture',endPointer);
+ if(typeof window.PointerEvent==='undefined'){
+  joystick.addEventListener('touchstart',e=>{
+   if(!e.isTrusted)return;const btn=e.target.closest('button[data-dir]'),touch=e.changedTouches&&e.changedTouches[0];if(!touch)return;
+   if(!btn){if(e.target===joystick||e.target===joystick.querySelector('.ct-dpad-drag-ring')){if(startDpadDrag('touch',touch.identifier,touch.clientX,touch.clientY,e.target))e.preventDefault();}return;}
+   e.preventDefault();pressDirection(btn,'touch',touch.identifier);
+  },{passive:false});
+  window.addEventListener('touchmove',e=>{if(!e.isTrusted||!dpadDrag||dpadDrag.input!=='touch')return;for(const touch of e.changedTouches||[])if(moveDpadDrag('touch',touch.identifier,touch.clientX,touch.clientY)){e.preventDefault();break;}},{capture:true,passive:false});
+  const endTouch=e=>{for(const touch of e.changedTouches||[]){if(heldInput==='touch'&&touch.identifier===heldId)releaseDirection();if(dpadDrag&&dpadDrag.input==='touch'&&touch.identifier===dpadDrag.id)finishDpadDrag();}};
+  for(const event of ['touchend','touchcancel'])window.addEventListener(event,endTouch,true);
+ }
+ for(const event of ['blur','pagehide','popstate','hashchange'])window.addEventListener(event,()=>{releaseDirection();finishDpadDrag();});
+ window.addEventListener('resize',()=>{finishDpadDrag();refreshDpadPosition();});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){releaseDirection();finishDpadDrag();}});
  // Match viewport-sized decorative compass overlays without changing game visibility,
  // map loading, loaded tiles, movement targets or item detection.
  function mapShadeImage(bg){return /radial-gradient\(|(?:compass|vignette|map[-_]?overlay|map[-_]?mask|map[-_]?shade|map[-_]?navigation)[^/]*\.(?:png|svg|webp|gif)/i.test(String(bg||''));}
@@ -1209,23 +1284,13 @@
   catch(_){const box=document.createElement('textarea');box.readOnly=true;box.value=mapAppearanceDiagnostics();btn.after(box);box.focus();box.select();}
  });
  function updateTownAppearance(){const root=gameRoot();if(root){updateMapShading(root);root.classList.toggle('bftd-map-wide',townPrefs.wideMap);root.classList.toggle('bftd-map-fogless',townPrefs.hideFog);root.classList.toggle('bftd-clean-wreath',townPrefs.cleanWreath);root.classList.toggle('bftd-clean-snowball',townPrefs.cleanSnowball);}
-  joystick.style.display=townPrefs.joystick?'grid':'none';
+  if(!townPrefs.joystick||!onRoute()||document.hidden){releaseDirection();finishDpadDrag();joystick.style.display='none';}else{joystick.style.display='grid';refreshDpadPosition();}
  }
  function markNPCs(){const root=gameRoot();if(!root)return;root.style.setProperty('--bftd-ring-offset',settings.ringSize+'px');for(const npc of root.querySelectorAll('.ct-user.npc')){
   const svg=npc.querySelector('svg');const colors=[svg?.getAttribute('fill'),svg?.querySelector('[fill]')?.getAttribute('fill')].filter(Boolean).map(x=>x.toLowerCase());
   const santa=colors.some(x=>x==='#fa5b27');const identity=(npc.getAttribute('data-name')||npc.getAttribute('title')||npc.getAttribute('aria-label')||npc.textContent||'').toLowerCase();const grinch=!santa&&(/grinch/.test(identity)||npc.className.toString().toLowerCase().includes('grinch'));const enabled=santa?townPrefs.showSanta:grinch?townPrefs.showGrinch:townPrefs.showNPCs;
   if(enabled){npc.dataset.bftdNpcType=santa?'santa':grinch?'grinch':'npc';npc.style.setProperty('--bftd-npc-color',santa?townPrefs.santaColor:grinch?townPrefs.grinchColor:townPrefs.npcColor);}else{delete npc.dataset.bftdNpcType;npc.style.removeProperty('--bftd-npc-color');}
  }}
- function nearestObjects(){const root=gameRoot();if(!root||!townPrefs.showNearby)return;
-  const list=town.querySelector('#'+ID+'-nearby');const layer=root.querySelector('.items-layer');const pos=playerPosition(layer);
-  const items=[];for(const node of root.querySelectorAll('.items-layer .ct-item')){
-   const k=itemType(node);if(!k)continue;const pt=center(node);const dist=pos?Math.hypot(pt.x-pos.x,pt.y-pos.y):NaN;
-   items.push({k,dist,x:pt.x,y:pt.y});
-  }
-  items.sort((a,b)=>(a.dist||Infinity)-(b.dist||Infinity));clearChildren(list);
-  if(!items.length){list.textContent='No items loaded in the active map.';return;}
-  for(const rec of items.slice(0,30)){const row=document.createElement('div');row.className='ct-town-pill';row.style.marginBottom='4px';row.style.borderLeft='3px solid '+settings.colors[rec.k];row.textContent=defs[rec.k][0]+(Number.isFinite(rec.dist)?' · '+Math.round(rec.dist)+'px from character':' · currently loaded');list.append(row);}
- }
  function syncOrnaments(){const node=town.querySelector('#'+ID+'-bonuses');if(!townPrefs.showStatus){node.textContent='';return;}const text=[...document.querySelectorAll('.rateBonus')].map(x=>x.textContent.trim()).filter(Boolean)[0];node.textContent=text||'Bonus indicators will appear when Torn exposes them.';}
  // Inline chest assistance shares the same location as minigame answers.
  runtime.phase='chest helper';
@@ -2382,12 +2447,11 @@
  installResponseObserver();
  function refreshTownFeatures(){
   safeTask('Hints placement',syncHelperSlot);
-  if(!active())return;
+  if(!active()){releaseDirection();finishDpadDrag();if(!onRoute()||document.hidden)joystick.style.display='none';return;}
   safeTask('Map appearance',updateTownAppearance);
   safeTask('Minigames',refreshMiniGame);
   safeTask('NPC rings',markNPCs);
   if(panel.classList.contains('ct-town-open')){
-   safeTask('Nearby items',nearestObjects);
    safeTask('Bonus indicators',syncOrnaments);
   }
  }
