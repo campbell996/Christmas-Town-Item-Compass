@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
-// @namespace    BFTD.ChristmasTownItemCompass
+// @namespace    EVIL.ChristmasTownNorthStar
 // @version      1.6.0
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
@@ -9,8 +9,6 @@
 // @grant        GM_xmlhttpRequest
 // @connect      script.google.com
 // @connect      script.googleusercontent.com
-// @downloadURL  https://raw.githubusercontent.com/campbell996/Christmas-Town-Item-Compass/refs/heads/main/Christmas_Town_Item_Compass.user.js
-// @updateURL    https://raw.githubusercontent.com/campbell996/Christmas-Town-Item-Compass/refs/heads/main/Christmas_Town_Item_Compass.user.js
 // ==/UserScript==
 (function christmasTownLauncher() {
  'use strict';
