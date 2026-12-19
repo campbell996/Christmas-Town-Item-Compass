@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town Item Compass
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.5.3
+// @version      1.5.6
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       BFTD
 // @match        https://www.torn.com/*
@@ -16,8 +16,8 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.5.3',ID='bftd-ct-v153',STORE='bftd-ct-inline-v110';
- var runtimeKey='__BFTD_CT_COMPASS_V153__',launcherKey=runtimeKey+'_LAUNCHER';
+ var VERSION='1.5.6',ID='bftd-ct-v156',STORE='bftd-ct-inline-v110';
+ var runtimeKey='__BFTD_CT_COMPASS_V156__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
  function tornPageLocation(){
@@ -256,27 +256,27 @@
  try{localStorage.setItem(STORE,JSON.stringify(settings));}catch(_){}
  function persist(){try{localStorage.setItem(STORE,JSON.stringify(settings));}catch(_){ }}
  const css=document.createElement('style');css.id=ID+'-style';css.textContent=`
- #${ID}-panel{box-sizing:border-box;width:100%;margin:6px 0 9px;background:var(--ct-panel-bg,#1b2630);color:#e8f4fb;border:1px solid #536d7c;border-radius:7px;font:12px Arial,system-ui,sans-serif;overflow:hidden;clear:both}
+ #${ID}-panel{box-sizing:border-box;width:100%;margin:6px 0 9px;background:var(--ct-theme-panel,var(--ct-panel-bg,#1b2630));color:var(--ct-theme-text,#e8f4fb);border:1px solid var(--ct-theme-border,#536d7c);border-radius:7px;font:12px Arial,system-ui,sans-serif;overflow:hidden;clear:both}
  #${ID}-panel[hidden]{display:none!important}
  #${ID}-panel[data-pda-mount]:not([hidden]){display:block!important;visibility:visible!important;opacity:1!important;position:relative!important;inset:auto!important;float:none!important;min-width:0!important;max-width:100%!important;flex:0 0 auto;order:0}
  #${ID}-panel *{box-sizing:border-box}
  @media(max-width:600px){#${ID}-panel{min-width:0;max-width:100%}#${ID}-panel .bftd-top{gap:5px;padding:7px;flex-wrap:wrap}#${ID}-panel .bftd-top strong{white-space:normal;width:100%}#${ID}-panel .cti-table-wrap{max-width:100%;-webkit-overflow-scrolling:touch}#${ID}-panel .cti-controls{max-width:100%;overflow-wrap:anywhere}#${ID}-panel button{min-height:32px}}
- #${ID}-panel button{font:inherit;cursor:pointer;border:1px solid #547187;border-radius:5px;color:#ecf7ff;background:#2b4456;padding:5px 9px}
- #${ID}-panel button:focus-visible,#${ID}-panel input:focus-visible,#${ID}-panel select:focus-visible{outline:2px solid #8bddff;outline-offset:1px}
+ #${ID}-panel button{font:inherit;cursor:pointer;border:1px solid var(--ct-theme-border,#547187);border-radius:5px;color:var(--ct-theme-text,#ecf7ff);background:var(--ct-theme-button,#2b4456);padding:5px 9px}
+ #${ID}-panel button:focus-visible,#${ID}-panel input:focus-visible,#${ID}-panel select:focus-visible{outline:2px solid var(--ct-theme-accent,#8bddff);outline-offset:1px}
  #${ID}-panel .bftd-top{display:flex;align-items:center;gap:8px;padding:8px 10px;min-height:34px;flex-wrap:wrap}
  #${ID}-panel .bftd-top strong{font-size:13px;white-space:nowrap;flex:1 1 auto}
- #${ID}-panel .bftd-body{border-top:1px solid #445b69;padding:10px;display:none}
+ #${ID}-panel .bftd-body{border-top:1px solid var(--ct-theme-border,#445b69);padding:10px;display:none}
  #${ID}-panel.bftd-open .bftd-body{display:block}
  #${ID}-panel .bftd-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin:8px 0 12px}
- #${ID}-panel label.bftd-color{background:#263a49;border:1px solid #3e5263;border-radius:5px;padding:5px 7px;display:flex;align-items:center;justify-content:space-between;gap:7px;min-height:33px}
+ #${ID}-panel label.bftd-color{background:var(--ct-theme-surface,#263a49);border:1px solid var(--ct-theme-border,#3e5263);border-radius:5px;padding:5px 7px;display:flex;align-items:center;justify-content:space-between;gap:7px;min-height:33px}
  #${ID}-panel input[type=color]{appearance:auto;border:0;background:transparent;padding:0;width:38px;height:27px;cursor:pointer;flex-shrink:0}
- #${ID}-panel .bftd-item-setting{background:#223340;border:1px solid #3e5263;border-radius:6px;padding:5px;min-width:0}
+ #${ID}-panel .bftd-item-setting{background:var(--ct-theme-surface,#223340);border:1px solid var(--ct-theme-border,#3e5263);border-radius:6px;padding:5px;min-width:0}
  #${ID}-panel .bftd-item-setting label.bftd-color{border:0;background:transparent;padding:3px 3px 6px}
  #${ID}-panel .bftd-item-sound{display:block;width:100%;padding:7px 5px!important;text-align:left;font-weight:600}
  #${ID}-panel .bftd-sound-list{display:none;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px;padding:7px 2px 3px}
  #${ID}-panel .bftd-item-setting.bftd-sound-open{grid-column:1/-1}
  #${ID}-panel .bftd-item-setting.bftd-sound-open .bftd-sound-list{display:grid}
- #${ID}-panel .bftd-sound-card{min-width:0;background:#294152;border:1px solid #45647a;border-radius:5px;display:flex;align-items:center;gap:5px;padding:5px}
+ #${ID}-panel .bftd-sound-card{min-width:0;background:var(--ct-theme-surface,#294152);border:1px solid var(--ct-theme-border,#45647a);border-radius:5px;display:flex;align-items:center;gap:5px;padding:5px}
  #${ID}-panel .bftd-sound-card.bftd-selected{border-color:#83d9a2;background:#254b47}
  #${ID}-panel .bftd-sound-title{flex:1;min-width:0;overflow-wrap:anywhere;font-size:11px}
  #${ID}-panel .bftd-sound-card button{min-width:30px;min-height:30px;padding:4px!important;font-size:16px;font-weight:700}
@@ -284,30 +284,30 @@
  #${ID}-panel .bftd-filters{display:flex;gap:7px;flex-wrap:wrap}
  #${ID}-panel .bftd-filters label{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
  #${ID}-panel .bftd-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
- #${ID}-panel select{background:#263a49;color:#e8f4fb;border:1px solid #547187;border-radius:5px;padding:6px;max-width:220px}
- #${ID}-panel .cti-drawer{display:none;border-top:1px solid #445b69;padding:11px;background:#1c2a35;line-height:1.5}
+ #${ID}-panel select{background:var(--ct-theme-surface,#263a49);color:var(--ct-theme-text,#e8f4fb);border:1px solid var(--ct-theme-border,#547187);border-radius:5px;padding:6px;max-width:220px}
+ #${ID}-panel .cti-drawer{display:none;border-top:1px solid var(--ct-theme-border,#445b69);padding:11px;background:var(--ct-theme-panel,#1c2a35);line-height:1.5}
  #${ID}-panel.cti-open .cti-drawer{display:block}
  #${ID}-panel .cti-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:7px;margin:9px 0}
- #${ID}-panel .cti-card{border:1px solid #466378;border-radius:6px;background:#263b49;padding:9px}
+ #${ID}-panel .cti-card{border:1px solid var(--ct-theme-border,#466378);border-radius:6px;background:var(--ct-theme-surface,#263b49);padding:9px}
  #${ID}-panel .cti-card b{font-size:17px;display:block;margin-top:4px}
  #${ID}-panel .cti-controls{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
- #${ID}-panel .cti-controls input,#${ID}-panel .cti-controls select{max-width:230px;min-width:75px;background:#253c4b;color:#eff;border:1px solid #547187;padding:6px;border-radius:5px}
+ #${ID}-panel .cti-controls input,#${ID}-panel .cti-controls select{max-width:230px;min-width:75px;background:var(--ct-theme-field,#253c4b);color:var(--ct-theme-text,#eff);border:1px solid var(--ct-theme-border,#547187);padding:6px;border-radius:5px}
  #${ID}-panel .cti-controls input[type=number]{width:95px}
- #${ID}-panel .cti-table-wrap{overflow:auto;max-height:320px;border:1px solid #425c6c;border-radius:5px}
+ #${ID}-panel .cti-table-wrap{overflow:auto;max-height:320px;border:1px solid var(--ct-theme-border,#425c6c);border-radius:5px}
  #${ID}-panel .cti-table{border-collapse:collapse;width:100%;min-width:600px;font-size:12px}
- #${ID}-panel .cti-table th,#${ID}-panel .cti-table td{padding:7px 8px;text-align:left;border-bottom:1px solid #405463;color:#e6f0f5}
- #${ID}-panel .cti-table th{position:sticky;top:0;background:#263b49}
- #${ID}-panel .cti-muted{color:#b7d0dc;font-size:11px;line-height:1.5}
+ #${ID}-panel .cti-table th,#${ID}-panel .cti-table td{padding:7px 8px;text-align:left;border-bottom:1px solid var(--ct-theme-border,#405463);color:var(--ct-theme-text,#e6f0f5)}
+ #${ID}-panel .cti-table th{position:sticky;top:0;background:var(--ct-theme-surface,#263b49)}
+ #${ID}-panel .cti-muted{color:var(--ct-theme-muted,#b7d0dc);font-size:11px;line-height:1.5}
  #${ID}-panel .cti-alert{margin:7px 0;font-size:12px;color:#bfe7bf}
  #${ID}-panel .cti-alert[data-error=true]{color:#ffc6c6}
  #${ID}-panel .cti-heading{display:block;margin:12px 0 5px}
- #${ID}-panel .cti-clear-zone{border-top:1px solid #445b69;padding-top:12px;margin-top:12px;display:flex;flex-direction:column;align-items:flex-start;gap:9px}
+ #${ID}-panel .cti-clear-zone{border-top:1px solid var(--ct-theme-border,#445b69);padding-top:12px;margin-top:12px;display:flex;flex-direction:column;align-items:flex-start;gap:9px}
  #${ID}-panel .cti-clear-zone .cti-danger{border-color:#d47b7b;background:#5a2730;color:#fff}
  #${ID}-panel .cti-confirm{border:1px solid #b66b6b;border-radius:6px;padding:10px;background:#422832;width:100%}
  #${ID}-panel .cti-confirm[hidden]{display:none}
  #${ID}-panel .cti-confirm-actions{display:flex;gap:8px;margin-top:8px}
- #${ID}-panel .bftd-note{color:#afc4cf;margin:9px 0 0;line-height:1.4}
- #${ID}-compass{position:absolute;left:5px;top:4px;z-index:10002;pointer-events:none;width:43px;height:43px;display:none;align-items:center;justify-content:center;border:2px solid var(--bftd-compass-color,#ffffff);border-radius:50%;background:#101b27e8;box-shadow:0 2px 8px #0009;color:var(--bftd-compass-color,#ffffff)}
+ #${ID}-panel .bftd-note{color:var(--ct-theme-muted,#afc4cf);margin:9px 0 0;line-height:1.4}
+ #${ID}-compass{position:absolute;left:5px;top:4px;z-index:10002;pointer-events:none;width:43px;height:43px;display:none;align-items:center;justify-content:center;border:2px solid var(--bftd-compass-color,#ffffff);border-radius:50%;background:var(--ct-theme-panel,#101b27e8);box-shadow:0 2px 8px #0009;color:var(--bftd-compass-color,#ffffff)}
  #${ID}-compass .bftd-needle{display:block;width:28px;height:28px;transform:rotate(0deg);transition:transform .09s linear}
  #${ID}-compass svg{display:block;width:100%;height:100%}
  .items-layer .ct-item[data-bftd-ct-type]{--bftd-item-color:#ff63c3;--bftd-ring-offset:5px;}
@@ -317,7 +317,8 @@
  (document.head||document.documentElement).appendChild(css);
  const panel=ensureLauncher();if(!panel)throw Error('Native page anchor missing');panel.style.cssText='';
  panel.innerHTML=`<div class="bftd-top"><strong>🎄 Christmas Town Item Compass</strong><button type="button" id="${ID}-inventory-toggle" aria-expanded="false">📦 Inventory ▾</button><button type="button" id="${ID}-map-shortcut" title="Toggle bigger map" aria-label="Toggle bigger map">🏞️ Bigger Map</button><button type="button" id="${ID}-toggle" aria-expanded="false">⚙ Settings ▾</button></div><div class="bftd-body"><div class="bftd-colour-settings"><h4>Highlight colours</h4><div class="bftd-grid" id="${ID}-colors"></div></div><div class="bftd-map-settings"><h4>Show item types</h4><div class="bftd-filters" id="${ID}-filters"></div><div class="bftd-actions"><label>Ring spacing <input type="range" min="2" max="12" step="1" id="${ID}-ringsize"> <span id="${ID}-sizevalue"></span>px</label><label><input type="checkbox" id="${ID}-enabled"> Show compass and rings</label><label><input type="checkbox" id="${ID}-sound"> Alert on new target</label><label>Sound volume <input type="range" min="0" max="100" step="5" id="${ID}-volume"> <span id="${ID}-volumevalue"></span>%</label><button type="button" id="${ID}-reset">Reset colours</button></div><p class="bftd-note">Scans all item layers already loaded on the active map, including off-screen elements. Does not reveal hidden or unloaded objects, make extra requests, or move/collect for you.</p></div></div>`;
- const compass=document.createElement('div');compass.id=ID+'-compass';compass.innerHTML='<div class="bftd-needle"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M 25 16 L 7 7 L 12 16 L 7 25 Z" fill="currentColor" stroke="#06141a" stroke-width="1.3"/></svg></div>';
+ const compassArrowMarkup='<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M 25 16 L 7 7 L 12 16 L 7 25 Z" fill="currentColor" stroke="#06141a" stroke-width="1.3"/></svg>';
+ const compass=document.createElement('div');compass.id=ID+'-compass';compass.innerHTML='<div class="bftd-needle">'+compassArrowMarkup+'</div>';
  document.body.appendChild(compass);
  safeTask('Panel',mountPanel);
  const colorsBox=panel.querySelector('#'+ID+'-colors'),filtersBox=panel.querySelector('#'+ID+'-filters');
@@ -970,60 +971,94 @@
  // Active document only, no new fetch/XHR, no automatic game actions.
  runtime.phase='town tools';
  const TOOLS_KEY='ct-compass-town-tools-v125';
- const toolsDefault={autoGameHints:true,garlandHints:true,typoHints:true,clawHints:true,showNPCs:true,showSanta:true,showGrinch:true,wideMap:false,clearMapShading:true,hideFog:false,joystick:false,dpadLocked:false,dpadPosition:null,wordHints:true,hangmanHints:true,cleanWreath:false,cleanSnowball:false,showStatus:true,gingerbreadHints:true,presentPickHints:true,spinWheelHints:true,couponHints:true,giftShopHints:true,grinchHints:true,npcColor:'#ff7d45',santaColor:'#ffdf60',grinchColor:'#58e26e'};
+ const toolsDefault={autoGameHints:true,garlandHints:true,typoHints:true,clawHints:true,showNPCs:true,showSanta:true,showGrinch:true,wideMap:false,clearMapShading:true,hideFog:false,joystick:false,dpadLocked:false,dpadPosition:null,dpadStyle:"rounded",wordHints:true,hangmanHints:true,cleanWreath:false,cleanSnowball:false,showStatus:true,gingerbreadHints:true,presentPickHints:true,spinWheelHints:true,couponHints:true,giftShopHints:true,grinchHints:true,npcColor:'#ff7d45',santaColor:'#ffdf60',grinchColor:'#58e26e'};
  let toolsStored={};try{toolsStored=JSON.parse(localStorage.getItem(TOOLS_KEY)||'{}')||{};}catch(_){}
  const townPrefs={...toolsDefault,...toolsStored};
+ const dpadStyles=['rounded','round','octagon','bevel','shield','arcade','wide','tall','compact','large'];
+ if(!dpadStyles.includes(townPrefs.dpadStyle))townPrefs.dpadStyle='rounded';
  function saveTools(){try{localStorage.setItem(TOOLS_KEY,JSON.stringify(townPrefs));}catch(_){}}
  const toolCss=document.createElement('style');toolCss.id=ID+'-town-css';toolCss.textContent=`
- #${ID}-panel .ct-town{display:none;border-top:1px solid #455d6c;padding:10px;background:#202f3c;color:#e9f3fa}
+ #${ID}-panel .ct-town{display:none;border-top:1px solid var(--ct-theme-border,#455d6c);padding:10px;background:var(--ct-theme-panel,#202f3c);color:var(--ct-theme-text,#e9f3fa)}
  #${ID}-panel.ct-town-open .ct-town{display:block}
- #${ID}-panel .ct-town-heading{margin:0 0 8px}
- #${ID}-panel .ct-town-dropdowns{display:grid;gap:7px;min-width:0}
- #${ID}-panel .ct-town-dropdown{min-width:0;border:1px solid #526c7b;border-radius:7px;background:#283e4e}
- #${ID}-panel .ct-town-dropdown>summary{padding:9px 10px;cursor:pointer;font-weight:600;color:#e4f3fa;user-select:none}
- #${ID}-panel .ct-town-dropdown>summary:focus-visible{outline:2px solid #8bddff;outline-offset:-3px}
- #${ID}-panel .ct-town-dropdown[open]>summary{border-bottom:1px solid #526c7b}
- #${ID}-panel .ct-town-dropdown>.ct-town-card{border:0;border-radius:0 0 7px 7px;background:transparent}
- #${ID}-panel .ct-town-dropdown:not([open])>.ct-town-card{display:none!important}
- #${ID}-panel .ct-town-card{border:1px solid #526c7b;background:#283e4e;padding:10px;border-radius:7px;min-width:0}
- #${ID}-panel .ct-town-card h4{font-size:13px;margin:0 0 7px;color:#d6edf8}
+ #${ID}-panel .ct-town-dropdowns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;gap:5px;min-width:0}
+ #${ID}-panel .ct-town-dropdown{min-width:0;border:1px solid var(--ct-theme-border,#526c7b);border-radius:6px;background:var(--ct-theme-surface,#283e4e)}
+ #${ID}-panel .ct-town-dropdown>summary{display:flex;align-items:center;justify-content:center;gap:4px;min-height:34px;height:100%;padding:6px 4px;cursor:pointer;font-weight:600;color:var(--ct-theme-text,#e4f3fa);user-select:none;list-style:none;text-align:center;overflow-wrap:anywhere}
+ #${ID}-panel .ct-town-dropdown>summary::-webkit-details-marker{display:none}
+ #${ID}-panel .ct-town-dropdown>summary::before{content:"▸";flex:none}
+ #${ID}-panel .ct-town-dropdown[open]>summary::before{content:"▾"}
+ #${ID}-panel .ct-town-dropdown>summary:focus-visible{outline:2px solid var(--ct-theme-accent,#8bddff);outline-offset:-3px}
+ #${ID}-panel .ct-town-dropdown[open]{border-color:var(--ct-theme-accent,#8aaebf);background:var(--ct-theme-active,#36576b)}
+ #${ID}-panel .ct-town-panels>.ct-town-card{margin-top:7px}
+ @media(max-width:480px){#${ID}-panel .ct-town-dropdowns{gap:3px}#${ID}-panel .ct-town-dropdown>summary{font-size:11px;padding:6px 2px;gap:2px}}
+ #${ID}-panel .ct-town-card{border:1px solid var(--ct-theme-border,#526c7b);background:var(--ct-theme-surface,#283e4e);padding:10px;border-radius:7px;min-width:0}
+ #${ID}-panel .ct-town-card h4{font-size:13px;margin:0 0 7px;color:var(--ct-theme-text,#d6edf8)}
  #${ID}-panel .ct-town-card label{display:flex;align-items:center;gap:5px;margin:5px 0}
- #${ID}-panel .ct-town-card input:not([type=checkbox]),#${ID}-panel .ct-town-card select{width:100%;min-width:0;border-radius:5px;background:#192b38;color:#fff;border:1px solid #607c8d;padding:6px}
+ #${ID}-panel .ct-town-card input:not([type=checkbox]),#${ID}-panel .ct-town-card select{width:100%;min-width:0;border-radius:5px;background:var(--ct-theme-field,#192b38);color:var(--ct-theme-text,#fff);border:1px solid var(--ct-theme-border,#607c8d);padding:6px}
+ #${ID}-panel textarea{background:var(--ct-theme-field,#192b38);color:var(--ct-theme-text,#fff);border-color:var(--ct-theme-border,#607c8d)}
+ #${ID}-panel input[type=checkbox],#${ID}-panel input[type=range]{accent-color:var(--ct-theme-accent,auto)}
  #${ID}-panel .ct-town-card[hidden]{display:none!important}
+ #${ID}-panel .ct-theme-box{padding-bottom:11px;margin-bottom:12px;border-bottom:1px solid var(--ct-theme-border,#526c7b)}
+ #${ID}-panel .ct-theme-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:8px;margin-bottom:8px}
+ #${ID}-panel .ct-theme-editor{padding:8px;border:1px solid var(--ct-theme-border,#526c7b);border-radius:6px;background:var(--ct-theme-surface,#223340);min-width:0}
+ #${ID}-panel .ct-theme-editor>label{display:flex;flex-wrap:wrap;margin:0;gap:5px;font-weight:600}
+ #${ID}-panel .ct-theme-editor select{width:100%;max-width:100%;background:var(--ct-theme-field,#192b38);border-color:var(--ct-theme-border,#607c8d);color:var(--ct-theme-text,#fff)}
+ #${ID}-panel .ct-theme-colours{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr));gap:5px;margin-top:8px}
+ #${ID}-panel .ct-theme-colours[hidden]{display:none!important}
+ #${ID}-panel .ct-theme-colours label{display:flex;justify-content:space-between;gap:4px;margin:0;font-size:11px;overflow-wrap:anywhere}
+ #${ID}-panel .ct-theme-colours input[type=color]{width:36px;min-width:36px;height:26px;padding:0;background:transparent;border:0}
  #${ID}-panel .ct-town-card .bftd-colour-settings .bftd-grid{grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));margin:0}
  #${ID}-panel .ct-town-card .bftd-colour-settings label.bftd-color{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:0;min-height:33px;overflow-wrap:anywhere}
  #${ID}-panel .ct-town-card .bftd-colour-settings input[type=color]{width:38px;min-width:38px;height:27px;padding:0;background:transparent;border:0}
  #${ID}-panel .ct-town-card .bftd-colour-settings .bftd-sound-list{grid-template-columns:repeat(auto-fill,minmax(min(170px,100%),1fr))}
- #${ID}-panel .ct-town-card .bftd-map-settings{border-top:1px solid #526c7b;margin-top:12px;padding-top:12px}
+ #${ID}-panel .ct-town-card .bftd-map-settings{border-top:1px solid var(--ct-theme-border,#526c7b);margin-top:12px;padding-top:12px}
  #${ID}-panel .ct-town-card .bftd-map-settings .bftd-filters,#${ID}-panel .ct-town-card .bftd-map-settings .bftd-actions{display:flex;flex-direction:column;align-items:flex-start;gap:0}
+ #${ID}-panel .ct-town-card [data-pref=dpadStyle]{max-width:210px}
  #${ID}-panel .ct-town-card .bftd-map-settings label{white-space:normal;flex-wrap:wrap}
  #${ID}-panel .ct-town-card .bftd-map-settings input[type=range]{width:130px;max-width:100%;padding:0;border:0;background:transparent}
  #${ID}-panel .ct-town-card .bftd-map-settings .bftd-actions button{margin-top:6px}
- #${ID}-panel .ct-town-card .bftd-map-settings .bftd-note{font-size:11px;color:#b4ccdb}
+ #${ID}-panel .ct-town-card .bftd-map-settings .bftd-note{font-size:11px;color:var(--ct-theme-muted,#b4ccdb)}
  #${ID}-panel .ct-town-solver{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
  #${ID}-panel .ct-town-solver select{font-size:12px}
  #${ID}-panel .ct-town-pills{display:flex;gap:4px;flex-wrap:wrap}
- #${ID}-panel .ct-town-pill{border:1px solid #526f84;padding:3px 6px;border-radius:8px;background:#1e3443;font-size:11px}
- #${ID}-panel .ct-town-result{padding:7px;border-radius:5px;background:#1b3441;min-height:27px;overflow-wrap:anywhere;margin:7px 0}
- #${ID}-panel .ct-town-note{font-size:11px;color:#b4ccdb}
+ #${ID}-panel .ct-town-pill{border:1px solid var(--ct-theme-border,#526f84);padding:3px 6px;border-radius:8px;background:var(--ct-theme-surface,#1e3443);font-size:11px}
+ #${ID}-panel .ct-town-result{padding:7px;border-radius:5px;background:var(--ct-theme-surface,#1b3441);min-height:27px;overflow-wrap:anywhere;margin:7px 0}
+ #${ID}-panel .ct-town-note{font-size:11px;color:var(--ct-theme-muted,#b4ccdb)}
  #${ID}-panel .ct-town-smallbuttons{display:flex;gap:5px;flex-wrap:wrap}
  #${ID}-panel button[disabled]{opacity:.45;cursor:not-allowed}
- #${ID}-joystick{position:fixed;right:17px;bottom:23px;z-index:9999;box-sizing:border-box;width:164px;height:164px;border-radius:50%;background:#142a38e8;border:2px solid #7096ad;display:none;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));padding:10px;gap:4px;touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 3px 12px #0008}
- #${ID}-joystick .ct-dpad-drag-ring{position:absolute;inset:0;border:3px solid #82a4b4;border-radius:50%;box-sizing:border-box;cursor:grab;touch-action:none;z-index:0}
- #${ID}-joystick[data-position-locked="true"] .ct-dpad-drag-ring{cursor:default;border-color:#526f7e}
- #${ID}-joystick[data-dragging="true"] .ct-dpad-drag-ring{cursor:grabbing;border-color:#b8e6f6}
- #${ID}-joystick button{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:0;min-height:0;margin:0;padding:0;background:#254457;color:#f3faff;border:1px solid #89aabd;border-radius:11px;font:bold 20px/1 system-ui,Arial,sans-serif;touch-action:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
- #${ID}-joystick button[data-dir=north-west]{grid-column:1;grid-row:1;border-radius:80% 8px 8px 8px;padding-top:7px;padding-left:7px;font-size:19px;background:#2b4655}
- #${ID}-joystick button[data-dir=north]{grid-column:2;grid-row:1}
- #${ID}-joystick button[data-dir=north-east]{grid-column:3;grid-row:1;border-radius:8px 80% 8px 8px;padding-top:7px;padding-right:7px;font-size:19px;background:#2b4655}
- #${ID}-joystick button[data-dir=west]{grid-column:1;grid-row:2}
- #${ID}-joystick button[data-dir=close]{grid-column:2;grid-row:2;font-size:17px;background:#213846}
- #${ID}-joystick button[data-dir=east]{grid-column:3;grid-row:2}
- #${ID}-joystick button[data-dir=south-west]{grid-column:1;grid-row:3;border-radius:8px 8px 8px 80%;padding-left:7px;padding-bottom:7px;font-size:19px;background:#2b4655}
- #${ID}-joystick button[data-dir=south]{grid-column:2;grid-row:3}
- #${ID}-joystick button[data-dir=south-east]{grid-column:3;grid-row:3;border-radius:8px 8px 80% 8px;padding-right:7px;padding-bottom:7px;font-size:19px;background:#2b4655}
- #${ID}-joystick button[data-dir][aria-pressed="true"]{background:#4b778d;border-color:#d3f4ff;color:#fff;box-shadow:inset 0 0 5px #0005}
- #${ID}-joystick button:focus-visible{outline:2px solid #8bddff;outline-offset:-3px}
+ #${ID}-joystick{position:fixed;right:17px;bottom:23px;z-index:9999;box-sizing:border-box;width:164px;height:164px;max-width:calc(100vw - 8px);max-height:calc(100vh - 8px);border-radius:28px;background:var(--ct-theme-panel,#142a38e8);border:2px solid var(--ct-theme-border,#7096ad);display:none;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));padding:10px;gap:4px;touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 3px 12px #0008}
+ #${ID}-joystick .ct-dpad-drag-ring{position:absolute;inset:0;border:3px solid var(--ct-theme-border,#82a4b4);border-radius:inherit;box-sizing:border-box;cursor:grab;touch-action:none;z-index:0}
+ #${ID}-joystick[data-position-locked="true"] .ct-dpad-drag-ring{cursor:default;border-color:var(--ct-theme-border,#526f7e)}
+ #${ID}-joystick[data-dragging="true"] .ct-dpad-drag-ring{cursor:grabbing;border-color:var(--ct-theme-accent,#b8e6f6)}
+ #${ID}-joystick button{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:0;min-height:0;margin:0;padding:0;background:var(--ct-theme-button,#254457);color:var(--ct-theme-text,#f3faff);border:1px solid var(--ct-theme-border,#89aabd);border-radius:11px;font:bold 20px/1 system-ui,Arial,sans-serif;touch-action:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+ #${ID}-joystick button[data-dir=north-west]{--dpad-arrow-angle:-135deg;grid-column:1;grid-row:1;border-radius:11px;font-size:19px;background:var(--ct-theme-surface,#2b4655)}
+ #${ID}-joystick button[data-dir=north]{--dpad-arrow-angle:-90deg;grid-column:2;grid-row:1}
+ #${ID}-joystick button[data-dir=north-east]{--dpad-arrow-angle:-45deg;grid-column:3;grid-row:1;border-radius:11px;font-size:19px;background:var(--ct-theme-surface,#2b4655)}
+ #${ID}-joystick button[data-dir=west]{--dpad-arrow-angle:180deg;grid-column:1;grid-row:2}
+ #${ID}-joystick button[data-dir=close]{grid-column:2;grid-row:2;font-size:17px;background:var(--ct-theme-surface,#213846)}
+ #${ID}-joystick button[data-dir=east]{--dpad-arrow-angle:0deg;grid-column:3;grid-row:2}
+ #${ID}-joystick button[data-dir=south-west]{--dpad-arrow-angle:135deg;grid-column:1;grid-row:3;border-radius:11px;font-size:19px;background:var(--ct-theme-surface,#2b4655)}
+ #${ID}-joystick button[data-dir=south]{--dpad-arrow-angle:90deg;grid-column:2;grid-row:3}
+ #${ID}-joystick button[data-dir=south-east]{--dpad-arrow-angle:45deg;grid-column:3;grid-row:3;border-radius:11px;font-size:19px;background:var(--ct-theme-surface,#2b4655)}
+ #${ID}-joystick[data-dpad-style="rounded"]{border-radius:28px}
+ #${ID}-joystick[data-dpad-style="round"]{border-radius:50%}
+ #${ID}-joystick[data-dpad-style="round"] button[data-dir=north-west]{border-radius:80% 8px 8px 8px;padding-top:7px;padding-left:7px}
+ #${ID}-joystick[data-dpad-style="round"] button[data-dir=north-east]{border-radius:8px 80% 8px 8px;padding-top:7px;padding-right:7px}
+ #${ID}-joystick[data-dpad-style="round"] button[data-dir=south-west]{border-radius:8px 8px 8px 80%;padding-left:7px;padding-bottom:7px}
+ #${ID}-joystick[data-dpad-style="round"] button[data-dir=south-east]{border-radius:8px 8px 80% 8px;padding-right:7px;padding-bottom:7px}
+ #${ID}-joystick[data-dpad-style="octagon"]{border-radius:0;clip-path:polygon(12% 0,88% 0,100% 12%,100% 88%,88% 100%,12% 100%,0 88%,0 12%);padding:12px}
+ #${ID}-joystick[data-dpad-style="bevel"]{border-radius:0;clip-path:polygon(10% 0,90% 0,100% 50%,90% 100%,10% 100%,0 50%);padding:12px}
+ #${ID}-joystick[data-dpad-style="shield"]{border-radius:22px 22px 0 0;clip-path:polygon(0 0,100% 0,100% 85%,87% 100%,13% 100%,0 85%);padding:11px}
+ #${ID}-joystick[data-dpad-style="arcade"]{border-radius:7px;box-shadow:0 5px 0 var(--ct-theme-border,#526f7e),0 8px 14px #0008}
+ #${ID}-joystick[data-dpad-style="arcade"] button{border-radius:5px}
+ #${ID}-joystick[data-dpad-style="wide"]{width:204px;height:150px;border-radius:32px}
+ #${ID}-joystick[data-dpad-style="tall"]{width:150px;height:204px;border-radius:32px}
+ #${ID}-joystick[data-dpad-style="compact"]{width:148px;height:148px;border-radius:18px;padding:8px;gap:3px}
+ #${ID}-joystick[data-dpad-style="compact"] button svg{width:24px;height:24px}
+ #${ID}-joystick[data-dpad-style="large"]{width:192px;height:192px;border-radius:32px;padding:11px;gap:5px}
+ #${ID}-joystick[data-dpad-style="large"] button svg{width:32px;height:32px}
+ #${ID}-joystick button svg{display:block;width:28px;height:28px;flex:none;pointer-events:none;transform:rotate(var(--dpad-arrow-angle,0deg))}
+ #${ID}-joystick button[data-dir][aria-pressed="true"]{background:var(--ct-theme-active,#4b778d);border-color:var(--ct-theme-accent,#d3f4ff);color:var(--ct-theme-text,#fff);box-shadow:inset 0 0 5px #0005}
+ #${ID}-joystick button:focus-visible{outline:2px solid var(--ct-theme-accent,#8bddff);outline-offset:-3px}
  #christmastownroot .ct-user[data-bftd-npc-type]::after{content:""!important;display:block!important;position:absolute!important;inset:calc(-1 * var(--bftd-ring-offset,5px))!important;box-sizing:border-box!important;border:3px solid var(--bftd-npc-color)!important;border-radius:50%!important;box-shadow:0 0 8px 1px var(--bftd-npc-color),inset 0 0 4px var(--bftd-npc-color)!important;opacity:1!important;pointer-events:none!important;transform:none!important;animation:none!important;transition:none!important;z-index:30!important}
  #christmastownroot.bftd-map-wide :is(#ct-wrap,.ct-wrap){display:flex!important;flex-direction:column!important;max-width:100%!important;width:100%!important}
  @media(min-width:785px){
@@ -1035,25 +1070,25 @@
  #christmastownroot.bftd-map-wide .map-overview{width:384px!important;max-width:100%!important;height:385px!important;top:-27px}
  #christmastownroot.bftd-map-wide .map-overview #world{top:122px;left:122px;zoom:67%}
  }
- #${ID}-hints-panel{display:block;position:static;box-sizing:border-box;width:100%;max-width:100%;min-width:0;flex:0 0 auto;clear:both;margin:3px 0;background:var(--ct-panel-bg,#1b2630);color:#e8f4fb;border:1px solid #536d7c;border-radius:7px;font:12px Arial,system-ui,sans-serif;overflow:hidden}
+ #${ID}-hints-panel{display:block;position:static;box-sizing:border-box;width:100%;max-width:100%;min-width:0;flex:0 0 auto;clear:both;margin:3px 0;background:var(--ct-theme-panel,var(--ct-panel-bg,#1b2630));color:var(--ct-theme-text,#e8f4fb);border:1px solid var(--ct-theme-border,#536d7c);border-radius:7px;font:12px Arial,system-ui,sans-serif;overflow:hidden}
  #${ID}-hints-panel[hidden]{display:none!important}
- #${ID}-hints-panel .ct-live-hints{display:flex;align-items:center;gap:8px;white-space:nowrap;border-top:1px solid #445b69;padding:7px 10px;background:#1b3441;color:#d8f5e1;min-width:0}
+ #${ID}-hints-panel .ct-live-hints{display:flex;align-items:center;gap:8px;white-space:nowrap;border-top:1px solid var(--ct-theme-border,#445b69);padding:7px 10px;background:var(--ct-theme-surface,#1b3441);color:var(--ct-theme-text,#d8f5e1);min-width:0}
  #${ID}-hints-panel .ct-live-hints[hidden]{display:none!important}
  #${ID}-hints-panel .ct-live-hints span{overflow-x:auto;white-space:nowrap;flex:1;min-width:0;scrollbar-width:thin}
  #${ID}-hints-panel .ct-live-hints strong{flex-shrink:0}
  /* Suppress obsolete floating panels from an accidentally retained older Compass copy. */
  [id^="bftd-ct-v"][id$="-decoder"]{display:none!important}
- #${ID}-chest-inline{border-top:1px solid #445b69;padding:7px 10px;background:#1b3441;color:#d8f5e1}
+ #${ID}-chest-inline{border-top:1px solid var(--ct-theme-border,#445b69);padding:7px 10px;background:var(--ct-theme-surface,#1b3441);color:var(--ct-theme-text,#d8f5e1)}
  #${ID}-chest-inline[hidden]{display:none!important}
  #${ID}-chest-inline .ct-chest-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
- #${ID}-chest-inline .ct-next-code{font-weight:800;color:#bbf8b7;font-size:15px}
- #${ID}-chest-inline .ct-chest-count{margin-left:auto;color:#acc4d4}
+ #${ID}-chest-inline .ct-next-code{font-weight:800;color:var(--ct-theme-accent,#bbf8b7);font-size:15px}
+ #${ID}-chest-inline .ct-chest-count{margin-left:auto;color:var(--ct-theme-muted,#acc4d4)}
  #${ID}-chest-inline .ct-chest-checks{display:grid;gap:3px;max-height:180px;overflow-y:auto}
  #${ID}-chest-inline .ct-check-row{display:flex;align-items:center;gap:5px;padding-top:4px}
  #${ID}-chest-inline .ct-check-row span{min-width:60px}
  #${ID}-chest-inline .ct-check-row .ct-native-number-copy{flex:none;display:inline-flex;align-items:center;justify-content:center;pointer-events:none}
- #${ID}-chest-inline .ct-check-row .ct-number-unavailable{width:25px;height:24px;background:transparent;border:1px solid #647481;border-radius:4px;color:inherit}
- #${ID}-chest-inline .ct-check-row small,#${ID}-chest-inline .ct-chest-note{font-size:11px;color:#bed0dc}
+ #${ID}-chest-inline .ct-check-row .ct-number-unavailable{width:25px;height:24px;background:transparent;border:1px solid var(--ct-theme-border,#647481);border-radius:4px;color:inherit}
+ #${ID}-chest-inline .ct-check-row small,#${ID}-chest-inline .ct-chest-note{font-size:11px;color:var(--ct-theme-muted,#bed0dc)}
  /* Only native map decoration; keep the item-finder compass and hit areas. */
  #christmastownroot.bftd-map-clear .ct-user-wrap .user-map::before{display:none!important}
  #christmastownroot.bftd-map-clear [data-bftd-map-shade="overlay"]{opacity:0!important}
@@ -1068,11 +1103,14 @@
  `;
  document.head.appendChild(toolCss);
  const town=document.createElement('section');town.className='ct-town';town.id=ID+'-town';
- town.innerHTML=`<div class="ct-town-heading"><b>Town Tools</b></div>
- <div class="ct-town-dropdowns">
- <details class="ct-town-dropdown" data-dropdown="games"><summary>Mini-game hints</summary><div class="ct-town-card" data-section="games"><h4>Combination chest hints</h4><p class="ct-town-note">The next suggested combination and all checks appear in the temporary hints panel between the game and map list while a combination chest is open. Change digits and press Torn\u2019s Unlock button yourself.</p><h4>🎮 Mini-game hints</h4><label><input type="checkbox" data-pref="autoGameHints"> Read visible game details automatically</label><div id="${ID}-game-status" class="ct-town-result" aria-live="polite">No active minigame detected.</div><label><input type="checkbox" data-pref="wordHints"> Word Fixer</label><input id="${ID}-jumble" placeholder="Type scrambled word"><div id="${ID}-word-answer" class="ct-town-result"></div><label><input type="checkbox" data-pref="hangmanHints"> Hangman suggestions</label><input id="${ID}-hang-pattern" placeholder="Pattern e.g. _ A _ _ A"><input id="${ID}-hang-wrong" placeholder="Wrong letters e.g. B C D"><div id="${ID}-hang-answer" class="ct-town-result"></div><h4>⏱️ Typocalypse</h4><label><input type="checkbox" data-pref="typoHints"> Live word queue</label><div id="${ID}-typo" class="ct-town-result"></div><h4>🎁 Santa Clawz</h4><label><input type="checkbox" data-pref="clawHints"> Santa Clawz helper</label><div id="${ID}-claw" class="ct-town-result"></div><h4>🎄 Garland Assemble</h4><label><input type="checkbox" data-pref="garlandHints"> Live 5×5 solver and board guide</label><div id="${ID}-garland" class="ct-town-result"></div><button type="button" id="${ID}-garland-solve">Recalculate visible garland</button><h4>🎯 Other Christmas Town minigames</h4><label><input type="checkbox" data-pref="gingerbreadHints"> Gingerbread Men</label><label><input type="checkbox" data-pref="presentPickHints"> Present Pick / Pick your present</label><label><input type="checkbox" data-pref="spinWheelHints"> Spin The Wheel</label><label><input type="checkbox" data-pref="couponHints"> Coupon Exchange</label><label><input type="checkbox" data-pref="giftShopHints"> Gift Shop</label><p class="ct-town-note">These additional switches reserve separate per-game preferences. Assistive displays for these games are not yet fully implemented.</p><p class="ct-town-note">Read-only assistance from the currently visible game. No automatic play, clicks, answer submissions or extra requests. Puzzle suggestions may need checking when the game changes its markup.</p></div></details>
- <details class="ct-town-dropdown" data-dropdown="display" open><summary>Map & controls</summary><div class="ct-town-card" data-section="display"><h4>🗺️ Display & manual controls</h4><label><input type="checkbox" data-pref="wideMap"> Expand map layout</label><label><input type="checkbox" data-pref="clearMapShading"> Clear native map compass, shading and direction letters</label><button type="button" id="${ID}-map-diagnostics">Copy map appearance diagnostics</button><label><input type="checkbox" data-pref="hideFog"> Hide helper fog overlays</label><label><input type="checkbox" data-pref="joystick"> Show touch D-pad</label><label><input type="checkbox" data-pref="dpadLocked"> Lock D-pad position</label><label><input type="checkbox" data-pref="cleanWreath"> Reduce wreath decoration opacity</label><label><input type="checkbox" data-pref="cleanSnowball"> Reduce Snowball Shooter visual clutter</label><label><input type="checkbox" data-pref="showStatus"> Show ornament bonuses if visible</label><div id="${ID}-bonuses" class="ct-town-note"></div><p class="ct-town-note">The D-pad only sends directional key events while physically held. No unattended movement.</p></div></details>
- <details class="ct-town-dropdown" data-dropdown="colours"><summary>Colours</summary><div class="ct-town-card" data-section="colours"></div></details>
+ town.innerHTML=`<div class="ct-town-dropdowns">
+ <details class="ct-town-dropdown" data-dropdown="games" name="${ID}-town-group"><summary aria-controls="${ID}-town-games" aria-expanded="false">Mini-game hints</summary></details>
+ <details class="ct-town-dropdown" data-dropdown="display" name="${ID}-town-group"><summary aria-controls="${ID}-town-display" aria-expanded="false">Map & controls</summary></details>
+ <details class="ct-town-dropdown" data-dropdown="colours" name="${ID}-town-group"><summary aria-controls="${ID}-town-colours" aria-expanded="false">Colours</summary></details>
+ </div><div class="ct-town-panels">
+ <div class="ct-town-card" data-section="games" id="${ID}-town-games" hidden><h4>Combination chest hints</h4><p class="ct-town-note">The next suggested combination and all checks appear in the temporary hints panel between the game and map list while a combination chest is open. Change digits and press Torn\u2019s Unlock button yourself.</p><h4>🎮 Mini-game hints</h4><label><input type="checkbox" data-pref="autoGameHints"> Read visible game details automatically</label><div id="${ID}-game-status" class="ct-town-result" aria-live="polite">No active minigame detected.</div><label><input type="checkbox" data-pref="wordHints"> Word Fixer</label><input id="${ID}-jumble" placeholder="Type scrambled word"><div id="${ID}-word-answer" class="ct-town-result"></div><label><input type="checkbox" data-pref="hangmanHints"> Hangman suggestions</label><input id="${ID}-hang-pattern" placeholder="Pattern e.g. _ A _ _ A"><input id="${ID}-hang-wrong" placeholder="Wrong letters e.g. B C D"><div id="${ID}-hang-answer" class="ct-town-result"></div><h4>⏱️ Typocalypse</h4><label><input type="checkbox" data-pref="typoHints"> Live word queue</label><div id="${ID}-typo" class="ct-town-result"></div><h4>🎁 Santa Clawz</h4><label><input type="checkbox" data-pref="clawHints"> Santa Clawz helper</label><div id="${ID}-claw" class="ct-town-result"></div><h4>🎄 Garland Assemble</h4><label><input type="checkbox" data-pref="garlandHints"> Live 5×5 solver and board guide</label><div id="${ID}-garland" class="ct-town-result"></div><button type="button" id="${ID}-garland-solve">Recalculate visible garland</button><h4>🎯 Other Christmas Town minigames</h4><label><input type="checkbox" data-pref="gingerbreadHints"> Gingerbread Men</label><label><input type="checkbox" data-pref="presentPickHints"> Present Pick / Pick your present</label><label><input type="checkbox" data-pref="spinWheelHints"> Spin The Wheel</label><label><input type="checkbox" data-pref="couponHints"> Coupon Exchange</label><label><input type="checkbox" data-pref="giftShopHints"> Gift Shop</label><p class="ct-town-note">These additional switches reserve separate per-game preferences. Assistive displays for these games are not yet fully implemented.</p><p class="ct-town-note">Read-only assistance from the currently visible game. No automatic play, clicks, answer submissions or extra requests. Puzzle suggestions may need checking when the game changes its markup.</p></div>
+ <div class="ct-town-card" data-section="display" id="${ID}-town-display" hidden><h4>🗺️ Display & manual controls</h4><label><input type="checkbox" data-pref="wideMap"> Expand map layout</label><label><input type="checkbox" data-pref="clearMapShading"> Clear native map compass, shading and direction letters</label><button type="button" id="${ID}-map-diagnostics">Copy map appearance diagnostics</button><label><input type="checkbox" data-pref="hideFog"> Hide helper fog overlays</label><label><input type="checkbox" data-pref="joystick"> Show touch D-pad</label><label><input type="checkbox" data-pref="dpadLocked"> Lock D-pad position</label><label>D-pad panel style <select data-pref="dpadStyle"><option value="rounded">Rounded square</option><option value="round">Classic circle</option><option value="octagon">Octagon</option><option value="bevel">Bevelled hex</option><option value="shield">Shield</option><option value="arcade">Arcade square</option><option value="wide">Wide controller</option><option value="tall">Tall controller</option><option value="compact">Compact square</option><option value="large">Large controller</option></select></label><label><input type="checkbox" data-pref="cleanWreath"> Reduce wreath decoration opacity</label><label><input type="checkbox" data-pref="cleanSnowball"> Reduce Snowball Shooter visual clutter</label><label><input type="checkbox" data-pref="showStatus"> Show ornament bonuses if visible</label><div id="${ID}-bonuses" class="ct-town-note"></div><p class="ct-town-note">The D-pad only sends directional key events while physically held. No unattended movement.</p></div>
+ <div class="ct-town-card" data-section="colours" id="${ID}-town-colours" hidden></div>
  </div>`;
  const settingsBody=panel.querySelector('.bftd-body');
  const liveHints=document.createElement('div');liveHints.className='ct-live-hints';liveHints.hidden=true;liveHints.setAttribute('role','status');liveHints.innerHTML='<strong></strong><span tabindex="0"></span>';const helperSlot=document.createElement('section');helperSlot.id=ID+'-hints-panel';helperSlot.className='ct-helper-slot';helperSlot.hidden=true;helperSlot.setAttribute('aria-label','Christmas Town live hints');helperSlot.appendChild(liveHints);
@@ -1081,6 +1119,28 @@
  town.querySelector('[data-section="display"]').appendChild(settingsBody.querySelector('.bftd-map-settings'));
  settingsBody.appendChild(town);
  panel.classList.add('ct-town-open');
+ const dropdowns=[...town.querySelectorAll('[data-dropdown]')],townSections=[...town.querySelectorAll('[data-section]')];
+ let activeDropdown=null;
+ function setTownDropdown(name){
+  activeDropdown=name;
+  for(const dropdown of dropdowns){
+   const open=dropdown.dataset.dropdown===name;
+   if(open&&!dropdown.hasAttribute('open'))dropdown.setAttribute('open','');
+   else if(!open&&dropdown.hasAttribute('open'))dropdown.removeAttribute('open');
+   dropdown.querySelector('summary').setAttribute('aria-expanded',String(open));
+  }
+  for(const section of townSections)section.hidden=section.dataset.section!==name;
+ }
+ for(const dropdown of dropdowns){
+  dropdown.querySelector('summary').addEventListener('click',e=>{e.preventDefault();setTownDropdown(activeDropdown===dropdown.dataset.dropdown?null:dropdown.dataset.dropdown);});
+  // Native details grouping plus an explicit fallback for older PDA WebViews.
+  dropdown.addEventListener('toggle',()=>{
+   if(dropdown.hasAttribute('open')&&activeDropdown!==dropdown.dataset.dropdown)setTownDropdown(dropdown.dataset.dropdown);
+   else if(!dropdown.hasAttribute('open')&&activeDropdown===dropdown.dataset.dropdown)setTownDropdown(null);
+  });
+ }
+ setTownDropdown(null);
+ toggle.addEventListener('click',()=>{if(!settings.open)setTownDropdown(null);});
  // All ring colour controls share one settings grid; NPC colours use the Town Tools storage key.
  for(const [pref,label,visible] of [['santaColor','Santa','showSanta'],['grinchColor','Grinch','showGrinch'],['npcColor','Other NPCs','showNPCs']]){
   const box=document.createElement('div');box.className='bftd-item-setting';
@@ -1097,11 +1157,72 @@
  for(const el of town.querySelectorAll('[data-pref]')){
   const key=el.dataset.pref;if(!(key in townPrefs))continue;
   if(el.type==='checkbox')el.checked=!!townPrefs[key];else el.value=townPrefs[key];
-  el.addEventListener('change',()=>{townPrefs[key]=el.type==='checkbox'?el.checked:el.value;saveTools();updateTownAppearance();if(key==='wideMap')updateMapButton();});
+  el.addEventListener('change',()=>{if(key==='dpadStyle'){if(!dpadStyles.includes(el.value))return;releaseDirection();finishDpadDrag();}townPrefs[key]=el.type==='checkbox'?el.checked:el.value;saveTools();updateTownAppearance();if(key==='wideMap')updateMapButton();});
  }
  const joystick=document.createElement('div');joystick.id=ID+'-joystick';joystick.setAttribute('role','group');joystick.setAttribute('aria-label','Eight-direction movement controls');
- joystick.innerHTML='<div class="ct-dpad-drag-ring" title="Drag to reposition D-pad"></div><button type="button" data-dir="north-west" aria-label="Move north-west" title="North-west" aria-pressed="false">↖</button><button type="button" data-dir="north" aria-label="Move north" title="North" aria-pressed="false">▲</button><button type="button" data-dir="north-east" aria-label="Move north-east" title="North-east" aria-pressed="false">↗</button><button type="button" data-dir="west" aria-label="Move west" title="West" aria-pressed="false">◀</button><button type="button" data-dir="close" aria-label="Hide D-pad" title="Hide D-pad">×</button><button type="button" data-dir="east" aria-label="Move east" title="East" aria-pressed="false">▶</button><button type="button" data-dir="south-west" aria-label="Move south-west" title="South-west" aria-pressed="false">↙</button><button type="button" data-dir="south" aria-label="Move south" title="South" aria-pressed="false">▼</button><button type="button" data-dir="south-east" aria-label="Move south-east" title="South-east" aria-pressed="false">↘</button>';
+ joystick.innerHTML=`<div class="ct-dpad-drag-ring" title="Drag to reposition D-pad"></div><button type="button" data-dir="north-west" aria-label="Move north-west" title="North-west" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="north" aria-label="Move north" title="North" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="north-east" aria-label="Move north-east" title="North-east" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="west" aria-label="Move west" title="West" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="close" aria-label="Hide D-pad" title="Hide D-pad">×</button><button type="button" data-dir="east" aria-label="Move east" title="East" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="south-west" aria-label="Move south-west" title="South-west" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="south" aria-label="Move south" title="South" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="south-east" aria-label="Move south-east" title="South-east" aria-pressed="false">${compassArrowMarkup}</button>`;
  document.body.appendChild(joystick);
+ // Independent local appearance presets, scoped exclusively to owned panels.
+ const paletteFields=[['panel','Panel background'],['surface','Card background'],['button','Button background'],['field','Input background'],['border','Borders'],['text','Text and icons'],['muted','Secondary text'],['accent','Accent']];
+ const themePresets={
+  classic:{label:'Classic (original)',colors:['#1b2630','#283e4e','#2b4456','#192b38','#536d7c','#e8f4fb','#b4ccdb','#8bddff']},
+  torn:{label:'Torn dark',colors:['#242424','#343434','#424242','#202020','#646464','#eeeeee','#b9b9b9','#c7dfaa']},
+  evergreen:{label:'Evergreen',colors:['#14271f','#203c30','#2c5040','#172c23','#547b66','#e8f5eb','#b6d3bf','#8cdda4']},
+  crimson:{label:'Crimson',colors:['#2e1b21','#482933','#623d47','#291a1f','#91626d','#fff0f2','#e4bdc3','#ffb3b7']},
+  frost:{label:'Arctic blue',colors:['#142635','#223c54','#2c516c','#172d40','#5d829d','#e9f8ff','#b5d4e9','#9bdfff']},
+  violet:{label:'Midnight violet',colors:['#221d32','#392e50','#4c3d66','#241d36','#7e6ca3','#f4efff','#d0c2e8','#cbb1ff']},
+  amber:{label:'Warm amber',colors:['#30251b','#493729','#60472f','#2c231b','#8a7151','#fff4e2','#e3c9a6','#ffd080']}
+ };
+ const classicPalette=fromEntries(paletteFields.map(([key],i)=>[key,themePresets.classic.colors[i]]));
+ const validHex=value=>typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value);
+ function cleanPalette(raw){return fromEntries(paletteFields.map(([key])=>[key,validHex(raw&&raw[key])?raw[key]:classicPalette[key]]));}
+ function validTheme(id,floating){return id==='custom'||floating&&id==='match'||Object.prototype.hasOwnProperty.call(themePresets,id);}
+ const storedTheme=settings.panelAppearance&&typeof settings.panelAppearance==='object'?settings.panelAppearance:{};
+ const appearance={inline:validTheme(storedTheme.inline,false)?storedTheme.inline:'classic',floating:validTheme(storedTheme.floating,true)?storedTheme.floating:'match',inlineCustom:cleanPalette(storedTheme.inlineCustom),floatingCustom:cleanPalette(storedTheme.floatingCustom)};
+ settings.panelAppearance=appearance;
+ function resolvePalette(target){
+  const selected=appearance[target];if(selected==='match')return resolvePalette('inline');
+  if(selected==='classic')return null; // preserve exact original CSS fallbacks
+  if(selected==='custom')return appearance[target+'Custom'];
+  return fromEntries(paletteFields.map(([key],i)=>[key,themePresets[selected].colors[i]]));
+ }
+ function blendHex(a,b){return '#'+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*.72+parseInt(b.slice(i,i+2),16)*.28).toString(16).padStart(2,'0')).join('');}
+ function applyThemeTo(el,palette){
+  for(const [key] of paletteFields){if(palette)el.style.setProperty('--ct-theme-'+key,palette[key]);else el.style.removeProperty('--ct-theme-'+key);}
+  if(palette)el.style.setProperty('--ct-theme-active',blendHex(palette.button,palette.accent));else el.style.removeProperty('--ct-theme-active');
+ }
+ function applyAppearance(){const inline=resolvePalette('inline'),floating=resolvePalette('floating');for(const el of [panel,helperSlot])applyThemeTo(el,inline);for(const el of [joystick,compass])applyThemeTo(el,floating);}
+ const themeBox=document.createElement('section');themeBox.className='ct-theme-box';
+ themeBox.innerHTML='<h4>Panel appearance</h4><div class="ct-theme-controls"></div><button type="button" class="ct-theme-reset">Reset panel themes</button>';
+ const themeControls=themeBox.querySelector('.ct-theme-controls');
+ const editors=[];
+ for(const [target,label] of [['inline','Inline panels'],['floating','Floating D-pad and compass']]){
+  const row=document.createElement('div');row.className='ct-theme-editor';
+  const name=document.createElement('label');name.textContent=label;
+  const select=document.createElement('select');select.setAttribute('aria-label',label+' theme');select.dataset.themeTarget=target;
+  const options=target==='floating'?[['match','Match inline theme']]:[];
+  for(const [id,entry] of Object.entries(themePresets))options.push([id,entry.label]);
+  options.push(['custom','Custom colours']);
+  for(const [id,title] of options){const option=document.createElement('option');option.value=id;option.textContent=title;select.appendChild(option);}
+  name.appendChild(select);row.appendChild(name);
+  const fields=document.createElement('div');fields.className='ct-theme-colours';
+  for(const [key,title] of paletteFields){
+   if(target==='floating'&&['field','muted'].includes(key))continue;
+   const label=document.createElement('label');label.textContent=title;
+   const picker=document.createElement('input');picker.type='color';picker.dataset.themeColour=target+'-'+key;picker.setAttribute('aria-label',target+' '+title);
+   picker.addEventListener('input',()=>{if(!validHex(picker.value))return;appearance[target+'Custom'][key]=picker.value;persist();applyAppearance();});
+   label.appendChild(picker);fields.appendChild(label);
+  }
+  row.appendChild(fields);themeControls.appendChild(row);
+  const refresh=()=>{select.value=appearance[target];fields.hidden=appearance[target]!=='custom';for(const picker of fields.querySelectorAll('[data-theme-colour]'))picker.value=appearance[target+'Custom'][picker.dataset.themeColour.slice(target.length+1)];};
+  editors.push(refresh);
+  select.addEventListener('change',()=>{if(!validTheme(select.value,target==='floating'))return;appearance[target]=select.value;refresh();persist();applyAppearance();});
+  refresh();
+ }
+ themeBox.querySelector('.ct-theme-reset').addEventListener('click',()=>{appearance.inline='classic';appearance.floating='match';appearance.inlineCustom=cleanPalette(null);appearance.floatingCustom=cleanPalette(null);for(const refresh of editors)refresh();persist();applyAppearance();});
+ const colourSettings=town.querySelector('.bftd-colour-settings');colourSettings.parentElement.insertBefore(themeBox,colourSettings);
+ applyAppearance();
+
  let heldKeys=[],heldButton=null,heldInput=null,heldId=null,dpadDrag=null;
  const dirKeys={north:['ArrowUp'],'north-east':['ArrowUp','ArrowRight'],east:['ArrowRight'],'south-east':['ArrowDown','ArrowRight'],south:['ArrowDown'],'south-west':['ArrowDown','ArrowLeft'],west:['ArrowLeft'],'north-west':['ArrowUp','ArrowLeft']};
  const keyNumbers={ArrowUp:38,ArrowDown:40,ArrowLeft:37,ArrowRight:39};
@@ -1124,6 +1245,7 @@
   joystick.style.right='auto';joystick.style.bottom='auto';
  }
  function refreshDpadPosition(){
+  joystick.setAttribute('data-dpad-style',dpadStyles.includes(townPrefs.dpadStyle)?townPrefs.dpadStyle:'rounded');
   joystick.setAttribute('data-position-locked',String(!!townPrefs.dpadLocked));
   joystick.querySelector('.ct-dpad-drag-ring').setAttribute('title',townPrefs.dpadLocked?'D-pad position locked':'Drag to reposition D-pad');
   if(townPrefs.dpadLocked&&dpadDrag)finishDpadDrag();
@@ -1284,7 +1406,7 @@
   catch(_){const box=document.createElement('textarea');box.readOnly=true;box.value=mapAppearanceDiagnostics();btn.after(box);box.focus();box.select();}
  });
  function updateTownAppearance(){const root=gameRoot();if(root){updateMapShading(root);root.classList.toggle('bftd-map-wide',townPrefs.wideMap);root.classList.toggle('bftd-map-fogless',townPrefs.hideFog);root.classList.toggle('bftd-clean-wreath',townPrefs.cleanWreath);root.classList.toggle('bftd-clean-snowball',townPrefs.cleanSnowball);}
-  if(!townPrefs.joystick||!onRoute()||document.hidden){releaseDirection();finishDpadDrag();joystick.style.display='none';}else{joystick.style.display='grid';refreshDpadPosition();}
+  if(!townPrefs.joystick||!onRoute()||document.hidden){releaseDirection();finishDpadDrag();joystick.style.display='none';refreshDpadPosition();}else{joystick.style.display='grid';refreshDpadPosition();}
  }
  function markNPCs(){const root=gameRoot();if(!root)return;root.style.setProperty('--bftd-ring-offset',settings.ringSize+'px');for(const npc of root.querySelectorAll('.ct-user.npc')){
   const svg=npc.querySelector('svg');const colors=[svg?.getAttribute('fill'),svg?.querySelector('[fill]')?.getAttribute('fill')].filter(Boolean).map(x=>x.toLowerCase());
