@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town Item Compass
 // @namespace    https://www.torn.com/
-// @version      1.3.5
+// @version      1.3.6
 // @description  Inline Christmas Town settings, eight customizable item-ring colors, per-item alert sounds, item compass, account-locked inventory, and Town Tools, inline combination chest hints and active-page reward capture, Garland, Typocalypse and Santa Clawz guidance. Active page only.
 // @author       BFTD
 // @match        https://www.torn.com/*
@@ -13,9 +13,9 @@
  'use strict';
  const offSeasonTest=new URLSearchParams(location.search).get('ct_compass_test')==='1';
  if(!location.pathname.endsWith('/christmas_town.php')&&!offSeasonTest)return;
- const ID='bftd-ct-v135', STORE='bftd-ct-inline-v110';
- if (window.__BFTD_CT_COMPASS_V135__) return;
- window.__BFTD_CT_COMPASS_V135__=true;
+ const ID='bftd-ct-v136', STORE='bftd-ct-inline-v110';
+ if (window.__BFTD_CT_COMPASS_V136__) return;
+ window.__BFTD_CT_COMPASS_V136__=true;
  // Inventory stored per-account locally; optional user-clicked public catalog lookup. No Torn game requests or game automation.
  const defs={
   gift:['Mystery gift','#06ff00'],bronzeChest:['Bronze chest','#fd7501'],
@@ -235,16 +235,34 @@
  }
  function center(el){const r=el.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2,w:r.width,h:r.height};}
  function isDrawn(el){const r=el.getBoundingClientRect();const style=getComputedStyle(el);return r.width>1&&r.height>1&&style.display!=='none'&&style.visibility!=='hidden'&&Number(style.opacity)!==0;}
- function playerPosition(layer){const scope=layer?.parentElement?.parentElement||gameRoot();if(!scope)return null;
-  const selectors=['.ct-user.player','.ct-user.self','.ct-user.me','.ct-user.current','.ct-user:not(.npc):not([npctype])','[class*="playerMarker" i]','[class*="playerIcon" i]','[data-player="true"]'];
-  for(const selector of selectors){for(const el of scope.querySelectorAll(selector)){if(!isDrawn(el))continue;if(el.closest('.items-layer')||el.closest('#'+ID+'-panel'))continue;const p=center(el);if(p.w>100||p.h>100)continue;return p;}}
-  return null;
+ function itemViewport(layer){
+  if(!layer)return null;
+  const selector='.map-overview,.ct-user-wrap .user-map,.user-map-container,[class*="mapViewport" i],[class*="mapOverview" i]';
+  const direct=layer.closest(selector);if(direct&&isDrawn(direct))return direct;
+  const root=gameRoot();if(!root)return null;
+  const candidates=[...root.querySelectorAll(selector)].filter(el=>isDrawn(el)&&!el.closest('[data-bftd-map-shade="overlay"]'));
+  return candidates.find(el=>el.contains(layer))||candidates.find(el=>el.parentElement?.contains(layer))||null;
  }
- function minimapAnchor(layer){const root=gameRoot();if(!root)return null;
-  const mapSelectors=['.map-overview','[class*="miniMap" i]','[class*="mini-map" i]','[class*="radar" i]'];
-  for(const sel of mapSelectors){for(const el of root.querySelectorAll(sel)){if(el.id===ID+'-compass'||el.closest('#'+ID+'-panel,[data-bftd-map-shade="overlay"]'))continue;const r=el.getBoundingClientRect();if(r.width>200&&r.width<=1200&&r.height>190&&r.height<=900&&(!el.matches('.map-overview')||el.contains(layer)||el.parentElement?.contains(layer)))return el;}}
-  // The Torn CT minimap contains the items-layer; use a local square-ish map container.
-  if(layer){let el=layer;for(let i=0;i<5&&el;i++,el=el.parentElement){const r=el.getBoundingClientRect();if(r.width>220&&r.width<700&&r.height>220&&r.height<700&&Math.abs(r.width-r.height)<110)return el;}}
+ function playerPosition(layer){
+  const root=gameRoot();if(!root)return null;
+  const host=itemViewport(layer),origin=host?center(host):null;
+  const scopes=[host,layer?.parentElement?.parentElement,root].filter(Boolean);
+  const selectors=['.ct-user.player,.ct-user.self,.ct-user.me,.ct-user.current,.ct-user[data-self="true"],[data-player="true"],[class*="playerMarker" i],[class*="playerIcon" i],[class*="currentPlayer" i]','.ct-user:not(.npc):not([npctype]),.ct-user[npctype=""],.ct-user[npctype="player"]'];
+  for(const [index,selector] of selectors.entries())for(const scope of new Set(scopes)){
+   if(index===1&&host&&scope===root&&scope!==host)continue;
+   const players=[...scope.querySelectorAll(selector)].filter(el=>isDrawn(el)&&!el.closest('.items-layer,#'+ID+'-panel,[data-bftd-map-shade="overlay"]')&&!el.matches('.npc,[npctype]:not([npctype=""]):not([npctype="player"])')).map(center).filter(p=>p.w<=100&&p.h<=100);
+   if(players.length){if(origin)players.sort((a,b)=>Math.hypot(a.x-origin.x,a.y-origin.y)-Math.hypot(b.x-origin.x,b.y-origin.y));return players[0];}
+  }
+  // Torn's native player map is centered on the local character. This fallback
+  // uses its visible viewport only, not hidden world coordinates or server data.
+  const centered=host?.matches('.map-overview,.ct-user-wrap .user-map,[class*="mapViewport" i],[class*="mapOverview" i]')?host:host?.querySelector('.map-overview,.ct-user-wrap .user-map');
+  return centered&&isDrawn(centered)?center(centered):null;
+ }
+ function minimapAnchor(layer){
+  const host=itemViewport(layer);if(host&&!host.closest('[data-bftd-map-shade="overlay"]'))return host;
+  const root=gameRoot();if(!root)return null;
+  const selector='.map-overview,.ct-user-wrap .user-map,[class*="miniMap" i],[class*="mini-map" i],[class*="radar" i]';
+  for(const el of root.querySelectorAll(selector)){if(el.id!==ID+'-compass'&&!el.closest('#'+ID+'-panel,[data-bftd-map-shade="overlay"]')&&isDrawn(el)&&el.getBoundingClientRect().width>140)return el;}
   return null;
  }
  // Keep the compass in the minimap's own coordinate system. No viewport coordinates,
@@ -253,7 +271,7 @@
  function placeCompass(layer){
   const host=minimapAnchor(layer);
   if(!host){compass.style.display='none';return false;}
-  if(host!==compassHost){
+  if(host!==compassHost||compass.parentElement!==host){
    if(compassHost?.isConnected && compassHost.dataset.bftdCtPositionOwned==='1'){
     compassHost.style.position=originalHostPosition;
     delete compassHost.dataset.bftdCtPositionOwned;
@@ -285,13 +303,20 @@
    if(isDrawn(el)){const p=center(el);candidates.push({el,type,...p});}
   }
   if(!settings.enabled){status.textContent='Highlights paused';compass.style.display='none';priorTarget=null;return;}
-  const position=playerPosition(layer);
-  let nearest=null;
-  if(position){let best=Infinity;for(const item of candidates){const d=Math.hypot(item.x-position.x,item.y-position.y);if(d<best){best=d;nearest=item;}}}
+  let nearest=null,best=Infinity,position=null;
+  const origins=new Map();
+  for(const item of candidates){
+   const ownLayer=item.el.closest('.items-layer')||layer;
+   if(!origins.has(ownLayer))origins.set(ownLayer,playerPosition(ownLayer));
+   const origin=origins.get(ownLayer);if(!origin)continue;
+   const d=Math.hypot(item.x-origin.x,item.y-origin.y);
+   if(d<best){best=d;nearest=item;position=origin;}
+  }
+  if(!position)position=playerPosition(layer);
   status.textContent=counts+' loaded item'+(counts===1?'':'s')+' across '+layers.length+' map layer'+(layers.length===1?'':'s')+(position?'':' · player not detected');
-  const placed=placeCompass(layer);compass.style.display=placed?'flex':'none';
+  const placed=placeCompass(nearest?.el.closest('.items-layer')||layer);compass.style.display=placed?'flex':'none';
   if(nearest){if(nearest.el!==priorTarget)ding(nearest.type);priorTarget=nearest.el;nearest.el.dataset.bftdCtNearest='true';const deg=Math.atan2(nearest.y-position.y,nearest.x-position.x)*180/Math.PI;compass.querySelector('.bftd-needle').style.transform=`rotate(${deg}deg)`;compass.style.setProperty('--bftd-compass-color',settings.colors[nearest.type]||'#ffffff');compass.style.opacity='1';compass.title='';}
-  else{priorTarget=null;compass.style.setProperty('--bftd-compass-color','#ffffff');compass.style.opacity='.85';}
+  else{priorTarget=null;compass.querySelector('.bftd-needle').style.transform='rotate(0deg)';compass.style.setProperty('--bftd-compass-color','#ffffff');compass.style.opacity='.85';}
  }
  // Ledger v1.2.4: page-verified identity, passive explicit reward confirmations and local backup.
  // No gameplay actions or network requests.
@@ -747,9 +772,11 @@
  #${ID}-chest-inline .ct-chest-checks{display:grid;gap:3px;max-height:180px;overflow-y:auto}
  #${ID}-chest-inline .ct-check-row{display:flex;align-items:center;gap:5px;padding-top:4px}
  #${ID}-chest-inline .ct-check-row span{min-width:60px}
- #${ID}-chest-inline .ct-check-row b{width:25px;height:24px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #ffffff25;border-radius:4px;color:white}
+ #${ID}-chest-inline .ct-check-row .ct-native-number-copy{flex:none;display:inline-flex;align-items:center;justify-content:center;pointer-events:none}
+ #${ID}-chest-inline .ct-check-row .ct-number-unavailable{width:25px;height:24px;background:transparent;border:1px solid #647481;border-radius:4px;color:inherit}
  #${ID}-chest-inline .ct-check-row small,#${ID}-chest-inline .ct-chest-note{font-size:11px;color:#bed0dc}
  /* Only native map decoration; keep the item-finder compass and hit areas. */
+ #christmastownroot.bftd-map-clear .ct-user-wrap .user-map::before{display:none!important}
  #christmastownroot.bftd-map-clear [data-bftd-map-shade="overlay"]{opacity:0!important}
  #christmastownroot.bftd-map-clear [data-bftd-map-shade="surface"]{background-image:none!important;background-color:transparent!important;box-shadow:none!important;border-color:transparent!important}
  #christmastownroot.bftd-map-clear [data-bftd-map-direction]{opacity:0!important}
@@ -819,7 +846,7 @@
  }
  function mapNodeName(el){return [el.id,el.getAttribute('class'),el.getAttribute('src'),el.getAttribute('aria-label')].filter(Boolean).join(' ');}
  function mapDirection(el){return /^(?:N|E|S|W)$/i.test((el.textContent||'').trim())||/^(?:north|east|south|west)$/i.test(el.getAttribute('aria-label')||'');}
- function mapShadeRoots(root){return [...new Set(root.querySelectorAll('.map-overview,.user-map-container,[class*="mapOverview" i],[class*="mapViewport" i]'))];}
+ function mapShadeRoots(root){return [...new Set(root.querySelectorAll('.map-overview,.ct-user-wrap .user-map,.user-map-container,[class*="mapOverview" i],[class*="mapViewport" i]'))];}
  function updateMapShading(root){
   root.classList.toggle('bftd-map-clear',!!townPrefs.clearMapShading);
   if(!townPrefs.clearMapShading){
@@ -829,7 +856,7 @@
    }
    return;
   }
-  const protectedSelector='#world,.items-layer,.ct-item,.ct-user,[class*="tileLayer" i],[class*="terrain" i],[class*="objectLayer" i],[class*="playerMarker" i]';
+  const protectedSelector='#world,.items-layer,.ct-item,.ct-user,.ct-user-wrap,.user-map,[class*="tileLayer" i],[class*="terrain" i],[class*="objectLayer" i],[class*="playerMarker" i]';
   for(const map of mapShadeRoots(root)){
    const mr=map.getBoundingClientRect();if(mr.width<140||mr.height<140)continue;
    const candidates=[map,...map.querySelectorAll(':scope > *, :scope > * > *, :scope > * > * > *, [class*="compass" i], [id*="compass" i], [class*="vignette" i], [class*="overlay" i], [class*="mask" i], [class*="direction" i], [class*="gradient" i], img, svg, svg text, span')];
@@ -857,6 +884,7 @@
      const fills=(pw>=mr.width*.6&&ph>=mr.height*.6)||((pseudo.top==='0px'||pseudo.inset==='0px')&&(pseudo.left==='0px'||pseudo.inset==='0px')&&(pseudo.right==='0px'||pseudo.inset==='0px')&&(pseudo.bottom==='0px'||pseudo.inset==='0px'));
      if(mapShadeStyle(pseudo)||mapShadeImage(pseudo.content)||named||((el===map||host)&&/absolute|fixed/.test(pseudo.position)&&fills&&pseudoFill))el.setAttribute(attr,'');
     }
+    if(host&&el.getAttribute('data-bftd-map-shade')==='overlay')el.removeAttribute('data-bftd-map-shade');
     if(el.hasAttribute('data-bftd-map-shade'))continue;
     if(host){
      if((el===map&&mapShadeImage(style.backgroundImage))||(String(style.boxShadow).includes('inset')&&mapShadeStyle(style))){
@@ -895,7 +923,7 @@
     const sty=getComputedStyle(el),ps={};for(const p of ['before','after']){const x=getComputedStyle(el,'::'+p);ps[p]={content:x.content==='none'||x.content==='normal'?x.content:'present',background:x.backgroundImage,shadow:x.boxShadow,position:x.position,width:x.width,height:x.height};}
     entries.push({tag:el.tagName,classes:el.getAttribute('class'),size:[Math.round(r.width),Math.round(r.height)],position:sty.position,background:sty.backgroundImage,shadow:sty.boxShadow,pointerEvents:sty.pointerEvents,opacity:sty.opacity,marked:el.getAttribute('data-bftd-map-shade'),pseudo:ps});
    }out.push({viewport:[Math.round(rr.width),Math.round(rr.height)],entries});
-  }return JSON.stringify({version:'1.3.5',maps:out},null,2);
+  }return JSON.stringify({version:'1.3.6',maps:out},null,2);
  }
  town.querySelector('#'+ID+'-map-diagnostics').addEventListener('click',async e=>{const btn=e.currentTarget;
   try{await navigator.clipboard.writeText(mapAppearanceDiagnostics());btn.textContent='Copied map diagnostics';}
@@ -926,6 +954,7 @@
  chestInline.innerHTML='<div class="ct-chest-line"><strong>Combination chest:</strong><span class="ct-next-code"></span><small class="ct-chest-count"></small></div><div class="ct-chest-checks" role="log" aria-live="polite"></div><div class="ct-chest-note" role="status"></div>';
  helperSlot.appendChild(chestInline);
  const decColors={red:'#8c4140',orange:'#b47a25',green:'#308754'};
+ const validChestCode=digits=>Array.isArray(digits)&&digits.length===3&&digits.every(d=>Number.isInteger(d)&&d>=1&&d<=9)&&new Set(digits).size===3;
  const allChestCodes=()=>{const out=[];for(let a=1;a<=9;a++)for(let b=1;b<=9;b++)for(let c=1;c<=9;c++)if(a!==b&&a!==c&&b!==c)out.push([a,b,c]);return out;};
  function codeFeedback(answer,guess){return guess.map((digit,i)=>answer[i]===digit?'green':answer.includes(digit)?'orange':'red');}
  let chestCodes=allChestCodes(),guessHistory=[],autoChestNode=null,autoChestSeen=false;
@@ -933,7 +962,7 @@
  function chooseChestGuess(){
   if(!chestCodes.length)return null;
   const confirmed=guessHistory.filter(g=>g.feedback.every(Boolean));
-  if(!confirmed.length)return [1,5,9];
+  if(!confirmed.length&&!guessHistory.some(g=>g.guess.join('')==='159'&&!g.pending))return [1,5,9];
   if(chestCodes.length===1)return [...chestCodes[0]];
   const used=new Set(guessHistory.filter(g=>g.guess.every(Number.isInteger)).map(g=>g.guess.join('')));
   const possible=new Set(chestCodes.map(c=>c.join('')));
@@ -949,16 +978,26 @@
   return best||chestCodes[0];
  }
  function setChestNote(text){chestInline.querySelector('.ct-chest-note').textContent=text||'';}
+ let chestHintCacheKey=null,chestHintCache=null;
  function updateChest(){
-  const suggestion=chooseChestGuess(),n=chestCodes.length;const opened=guessHistory.some(g=>g.feedback.every(f=>f==='green'));
+  const hintKey=guessHistory.map(g=>g.guess.join('')+':'+g.feedback.join(',')+':'+g.pending).join('|')+'/'+chestCodes.length;
+  if(chestHintCacheKey!==hintKey){chestHintCacheKey=hintKey;chestHintCache=chooseChestGuess();}
+  const proposed=chestHintCache,suggestion=validChestCode(proposed)?proposed:null,n=chestCodes.length;const opened=guessHistory.some(g=>g.unlocked||g.feedback.every(f=>f==='green'));
   chestInline.querySelector('.ct-next-code').textContent=opened?'Chest unlocked':suggestion?(n===1?'Code: ':'Next best numbers: ')+suggestion.join(' · '):'No consistent code';
   chestInline.querySelector('.ct-chest-count').textContent=n+' possible';
   const log=chestInline.querySelector('.ct-chest-checks');log.replaceChildren();
   for(const [i,rec] of guessHistory.entries()){
    const row=document.createElement('div');row.className='ct-check-row';
    const label=document.createElement('span');label.textContent='Check '+(i+1)+':';row.append(label);
-   for(let j=0;j<3;j++){const b=document.createElement('b');b.textContent=rec.guess[j]??'–';b.style.background=rec.colors?.[j]||decColors[rec.feedback[j]]||'#556371';b.title=rec.feedback[j]||'Unconfirmed';row.append(b);}
-   const status=document.createElement('small');status.textContent=rec.pending?'Waiting for result…':rec.feedback.every(Boolean)?'':'Result unconfirmed';row.append(status);log.append(row);
+   for(let j=0;j<3;j++){
+    const b=document.createElement('div'),visual=rec.visuals?.[j];
+    b.className=(visual?.className||'number___UcBnj')+' ct-native-number-copy'+(visual?'':' ct-number-unavailable');
+    b.textContent=rec.guess[j]??'–';
+    if(visual)for(const [key,value] of Object.entries(visual.styles||{}))b.style.setProperty(key,value,'important');
+    b.title=rec.feedback[j]||'Native result not yet confirmed';b.setAttribute('aria-label',String(rec.guess[j]??'Unknown')+', '+(rec.feedback[j]||'unconfirmed'));
+    row.append(b);
+   }
+   const status=document.createElement('small');status.textContent=rec.unlocked?'Unlocked':rec.pending?'Waiting for result…':rec.feedback.every(Boolean)?'':'Result unconfirmed';row.append(status);log.append(row);
   }
  }
  function resetChest(){chestCodes=allChestCodes();guessHistory=[];nativePending=null;setChestNote('');updateChest();}
@@ -1010,12 +1049,19 @@
  // Native code and colour feedback are read only. The helper never sets the
  // game's digit wheels or clicks its Unlock button.
  let nativePending=null,chestMissingAt=0;
+ const NATIVE_DIGIT_SELECTOR='div.number___UcBnj,div[class^="number___"],div[class*=" number___"]';
  function nodeDigit(el){
   const value=el.matches('input,select')?el.value:el.getAttribute('aria-valuenow')??(el.innerText||el.textContent||'');
   return /^[0-9]$/.test(String(value).trim())?Number(value):null;
  }
  function nativeDigitNodes(node){
   if(!node)return [];
+  const native=[...node.querySelectorAll(NATIVE_DIGIT_SELECTOR)].filter(el=>!el.closest('#'+ID+'-panel,.ct-native-number-copy,.items-layer')&&isDrawn(el)&&nodeDigit(el)!==null);
+  if(native.length===3)return native;
+  if(native.length>3){
+   const sameRow=native.filter(el=>el.parentElement===native[0].parentElement);
+   if(sameRow.length===3)return sameRow;
+  }
   const query='input,select,[role="spinbutton"],[aria-valuenow],button,span,div,b,strong';
   const btn=unlockControl(node),br=btn?.getBoundingClientRect();
   const eligible=[...node.querySelectorAll(query)].filter(el=>{
@@ -1049,12 +1095,19 @@
   if(r>=g*.9&&g>=r*.7&&b<Math.min(r,g)*.65)return 'orange';
   return null;
  }
+ function captureNumberVisual(el){
+  const style=getComputedStyle(el),rect=el.getBoundingClientRect();
+  const props=['background-color','background-image','background-position','background-size','background-repeat','background-origin','background-clip','color','font-family','font-size','font-weight','font-style','line-height','letter-spacing','text-align','text-shadow','border-top-color','border-right-color','border-bottom-color','border-left-color','border-top-style','border-right-style','border-bottom-style','border-left-style','border-top-width','border-right-width','border-bottom-width','border-left-width','border-radius','box-shadow','box-sizing','padding-top','padding-right','padding-bottom','padding-left','opacity'];
+  const styles={};for(const key of props){const value=style.getPropertyValue(key);if(value)styles[key]=value;}
+  styles.width=rect.width+'px';styles.height=rect.height+'px';styles['box-sizing']='border-box';
+  return {className:typeof el.className==='string'?el.className:'number___UcBnj',styles};
+ }
  function digitFeedback(el,scope){
   let e=el;
   for(let i=0;e&&e!==scope&&i<3;i++,e=e.parentElement){
-   if(e!==el&&nativeDigitNodesShallow(e)>1)break;
+   if(e!==el&&(el.matches(NATIVE_DIGIT_SELECTOR)||nativeDigitNodesShallow(e)>1))break;
    const style=getComputedStyle(e),bg=style.backgroundColor;
-   const gradient=style.backgroundImage||'';const actual=classifyNativeColor(bg)||classifyNativeColor(gradient)||classifyNativeColor(style.color)||classifyNativeColor(style.borderTopColor);
+   const gradient=style.backgroundImage||'';const exact=el.matches(NATIVE_DIGIT_SELECTOR);const actual=classifyNativeColor(bg)||classifyNativeColor(gradient)||(!exact&&(classifyNativeColor(style.color)||classifyNativeColor(style.borderTopColor)))||null;
    const raw=[e.getAttribute('data-state'),e.getAttribute('data-feedback'),e.getAttribute('aria-label'),e.title,String(e.className)].filter(Boolean).join(' ').toLowerCase();
    const state=/incorrect|not.in.code|wrong.number|absent|\bred\b|red___/.test(raw)?'red':/misplaced|wrong.position|orange|yellow/.test(raw)?'orange':/\bcorrect\b|correct___|green|right.position/.test(raw)?'green':null;
    if(actual||state)return {state:state||actual,color:actual?(classifyNativeColor(bg)?bg:classifyNativeColor(gradient)?gradient:classifyNativeColor(style.color)?style.color:style.borderTopColor):decColors[state]};
@@ -1064,8 +1117,8 @@
  function nativeDigitNodesShallow(el){return [...el.querySelectorAll('input,select,button,span,div,[role="spinbutton"]')].filter(x=>nodeDigit(x)!==null&&!x.children.length&&isDrawn(x)).length;}
  function chestSnapshot(node){
   const els=nativeDigitNodes(node);
-  let digits,colors;
-  if(els.length===3){digits=els.map(nodeDigit);colors=els.map(e=>digitFeedback(e,node));}
+  let digits,colors,visuals=[];
+  if(els.length===3){digits=els.map(nodeDigit);colors=els.map(e=>digitFeedback(e,node));visuals=els.map(captureNumberVisual);}
   else {
    const full=[...node.querySelectorAll('input')].find(e=>isDrawn(e)&&/^\d{3}$/.test(e.value||''));
    if(!full)return null;
@@ -1075,7 +1128,7 @@
   const rootTxt=(gameRoot()?.innerText||'').replace(/\s+/g,' ').slice(0,1800);
   const attempt=(txt+' '+rootTxt).match(/(\d+)\s*attempts?\s*(?:remaining|left)|attempts?\s*(?:remaining|left)\s*:?\s*(\d+)/i);
   const btn=unlockControl(node);
-  return {digits,colors,count:attempt?Number(attempt[1]??attempt[2]):null,disabled:!!(btn&&(btn.disabled||btn.getAttribute('aria-disabled')==='true')),key:colors.map(c=>c.state+':'+c.color).join('|')};
+  return {digits,colors,visuals,count:attempt?Number(attempt[1]??attempt[2]):null,disabled:!!(btn&&(btn.disabled||btn.getAttribute('aria-disabled')==='true')),key:colors.map((c,i)=>[c.state,c.color,visuals[i]?.styles['background-color'],visuals[i]?.styles['background-image'],visuals[i]?.className].join(':')).join('|')};
  }
  function beginChest(node){
   if(!autoChestSeen){autoChestSeen=true;resetChest();}
@@ -1089,9 +1142,9 @@
   beginChest(node);
   const snap=chestSnapshot(node);
   if(nativePending){nativePending.record.pending=false;nativePending=null;}
-  const record={guess:snap?[...snap.digits]:[null,null,null],feedback:[null,null,null],colors:[],pending:true};
+  const record={guess:snap?[...snap.digits]:[null,null,null],feedback:[null,null,null],colors:[],visuals:snap?.visuals||[],pending:true};
   guessHistory.push(record);
-  nativePending={record,before:snap,time:performance.now(),sawDisabled:false,changedAt:0};
+  nativePending={record,before:snap,time:performance.now(),sawDisabled:false,resultObserved:false,lastVisualKey:snap?.key||''};
   setChestNote(snap?'':'Could not identify all three native digits. No values guessed.');
   updateChest();
  }
@@ -1101,17 +1154,28 @@
   if(!data||typeof data!=='object')return null;
   for(const field of ['combination','code','digits','numbers','guess']){
    const raw=data[field];const values=Array.isArray(raw)?raw:String(raw??'').split('');const digits=values.map(Number);
-   if(digits.length===3&&values.every(v=>/^[1-9]$/.test(String(v))))return digits;
+   if(validChestCode(digits)&&values.every(v=>/^[1-9]$/.test(String(v))))return digits;
   }
   return null;
  }
- function commitChestResult(p,colors){
-  if(!p||nativePending!==p||!p.record.guess.every(Number.isInteger))return;
-  p.record.feedback=colors.map(c=>c.state);p.record.colors=colors.map(c=>c.color||decColors[c.state]);p.record.pending=false;
-  const filtered=chestCodes.filter(code=>codeFeedback(code,p.record.guess).every((f,i)=>f===p.record.feedback[i]));
-  if(filtered.length){chestCodes=filtered;setChestNote('');}
-  else {chestCodes=[];setChestNote('The observed clues conflict; no code can be recommended reliably.');}
-  nativePending=null;updateChest();
+ function recomputeChestCodes(){
+  chestCodes=allChestCodes().filter(code=>guessHistory.every(rec=>!validChestCode(rec.guess)||!rec.feedback.every(Boolean)||codeFeedback(code,rec.guess).every((f,i)=>f===rec.feedback[i])));
+  setChestNote(chestCodes.length?'':'The observed clues conflict; no code can be recommended reliably.');
+ }
+ function commitChestResult(p,colors,visuals){
+  if(!p||nativePending!==p||!validChestCode(p.record.guess))return;
+  p.record.feedback=colors.map(c=>c.state);p.record.colors=colors.map(c=>c.color||'');
+  if(visuals?.length===3)p.record.visuals=visuals;
+  p.record.pending=false;p.resultObserved=true;recomputeChestCodes();updateChest();
+ }
+ function markChestUnlocked(p){
+  if(!p||nativePending!==p||p.record.unlocked)return;
+  const current=findVisibleComboChest(),snap=current&&chestSnapshot(current);
+  if(snap&&snap.digits.every((d,i)=>d===p.record.guess[i])&&snap.visuals?.length===3){
+   p.record.visuals=snap.visuals;
+   if(snap.colors.every(c=>c.state)&&snap.key!==p.before?.key)commitChestResult(p,snap.colors,snap.visuals);
+  }
+  p.record.pending=false;p.record.unlocked=true;updateChest();
  }
  function syncNativeChest(node){
   const p=nativePending;if(!p)return;
@@ -1119,11 +1183,20 @@
   if(snap){
    if(snap.disabled)p.sawDisabled=true;
    const same=snap.digits.every((d,i)=>d===p.record.guess[i]);
-   const changed=!!p.before&&(snap.key!==p.before.key||(snap.count!==null&&p.before.count!==null&&snap.count<p.before.count));
-   if(changed&&!p.changedAt)p.changedAt=now;
-   if(same&&changed&&!snap.disabled&&snap.colors.every(c=>c.state)&&now-p.changedAt>=120){commitChestResult(p,snap.colors);return;}
+   const changed=!!p.before&&(snap.key!==p.before.key||(snap.count!==null&&p.before.count!==null&&snap.count<p.before.count)||(p.sawDisabled&&!snap.disabled));
+   if(same&&(changed||p.resultObserved)){
+    if(snap.visuals?.length===3&&p.lastVisualKey!==snap.key){
+     p.record.visuals=snap.visuals;p.lastVisualKey=snap.key;updateChest();
+    }
+    if(snap.colors.every(c=>c.state)&&!snap.disabled&&(!p.resultObserved||snap.colors.some((c,i)=>c.state!==p.record.feedback[i]))){
+     commitChestResult(p,snap.colors,snap.visuals);return;
+    }
+   }else if(!same&&p.resultObserved){nativePending=null;return;}
   }
-  if(now-p.time>8000){p.record.pending=false;nativePending=null;setChestNote('Result not confirmed by Torn’s visible feedback.');updateChest();}
+  if(now-p.time>8000){
+   if(p.record.pending){p.record.pending=false;setChestNote('Result not confirmed by Torn’s visible feedback.');updateChest();}
+   nativePending=null;
+  }
  }
  function updateAutoChest(){
   if(!active())return;
@@ -1132,23 +1205,31 @@
   if(current){beginChest(current);syncNativeChest(current);return;}
   if(!autoChestSeen){showInlineChest(false);return;}
   if(!chestMissingAt)chestMissingAt=performance.now();
-  if(nativePending&&/you successfully opened the chest/i.test(gameRoot()?.innerText||''))commitChestResult(nativePending,[1,2,3].map(()=>({state:'green',color:decColors.green})));
+  if(nativePending&&/you successfully opened the chest/i.test(gameRoot()?.innerText||''))markChestUnlocked(nativePending);
   if(performance.now()-chestMissingAt>700){showInlineChest(false);autoChestSeen=false;autoChestNode=null;nativePending=null;}
  }
  document.addEventListener('input',scheduleChestScan,true);
  document.addEventListener('change',scheduleChestScan,true);
  document.addEventListener('keyup',scheduleChestScan,true);
- // DOM observer is scoped to the active Christmas Town game and debounced to
- // avoid layout thrashing. Scroll/resize updates keep the panel beside the popup.
+ // Process native mutation batches immediately. No fixed result delay or polling
+ // is needed for ordinary React updates; the timer is only a recovery fallback.
  let chestScanPending=false;
- function scheduleChestScan(){if(chestScanPending)return;chestScanPending=true;requestAnimationFrame(()=>{chestScanPending=false;updateAutoChest();});}
+ function scheduleChestScan(){if(chestScanPending)return;chestScanPending=true;queueMicrotask(()=>{chestScanPending=false;updateAutoChest();});}
  let chestObsRoot=null,chestObserver=null;
- function watchChestRoot(){const root=gameRoot();if(root===chestObsRoot)return;
+ function watchChestRoot(){const root=document.body;if(root===chestObsRoot)return;
   if(chestObserver)chestObserver.disconnect();chestObserver=null;chestObsRoot=root;
-  if(root){chestObserver=new MutationObserver(changes=>{if(changes.some(m=>!(m.target.nodeType===1?m.target:m.target.parentElement)?.closest('#'+ID+'-panel,#'+ID+'-decoder,.items-layer')))scheduleChestScan();});chestObserver.observe(root,{subtree:true,childList:true,attributes:true,characterData:true,attributeFilter:['class','style','aria-hidden','open','disabled','aria-disabled','aria-valuenow','value','data-state','data-feedback']});}
+  if(root){chestObserver=new MutationObserver(changes=>{
+   const relevant=changes.some(m=>{
+    const el=m.target.nodeType===1?m.target:m.target.parentElement;
+    if(!el||el.closest('#'+ID+'-panel,#'+ID+'-compass,.items-layer,.ct-item,.ct-user'))return false;
+    return !!(autoChestNode?.contains(el)||el.closest(NATIVE_DIGIT_SELECTOR)||el.closest('#christmastownroot')||el.closest('[role="dialog"],[aria-modal="true"],[class*="chest" i]')||[...(m.addedNodes||[])].some(n=>n.nodeType===1&&(n.matches?.(NATIVE_DIGIT_SELECTOR)||n.querySelector?.(NATIVE_DIGIT_SELECTOR))));
+   });
+   if(relevant)scheduleChestScan();
+  });chestObserver.observe(root,{subtree:true,childList:true,attributes:true,characterData:true,attributeFilter:['class','style','aria-hidden','open','disabled','aria-disabled','aria-valuenow','value','data-state','data-feedback']});}
  }
- const chestWatchTimer=setInterval(()=>{watchChestRoot();if(autoChestSeen||active())scheduleChestScan();},250);
+ const chestWatchTimer=setInterval(()=>{watchChestRoot();if(autoChestSeen||active())scheduleChestScan();},150);
  watchChestRoot();scheduleChestScan();
+ document.addEventListener('transitionend',e=>{if(e.target.closest?.(NATIVE_DIGIT_SELECTOR)&&!e.target.closest('#'+ID+'-panel'))scheduleChestScan();},true);
  window.addEventListener('scroll',scheduleChestScan,{passive:true,capture:true});
  window.addEventListener('resize',scheduleChestScan,{passive:true});
 
@@ -2007,7 +2088,7 @@
      }
      if(active()&&/christmas_town\.php\?q=(?:miniGameAction|move|initMap|openChest|.*)/.test(requestUrl)){
       responsePromise.then(response=>{
-       if(active()&&response?.ok){response.clone().json().then(data=>{if(active()){if(submittedChest&&data?.status==='success')commitChestResult(submittedChest,[1,2,3].map(()=>({state:'green',color:decColors.green})));acceptGameResponse(requestUrl,data,args[1]);capturePrizeResponse(requestUrl,data);}}).catch(()=>{});}
+       if(active()&&response?.ok){response.clone().json().then(data=>{if(active()){if(submittedChest&&data?.status==='success')markChestUnlocked(submittedChest);acceptGameResponse(requestUrl,data,args[1]);capturePrizeResponse(requestUrl,data);}}).catch(()=>{});}
       }).catch(()=>{});
      }
     }catch(_){}
