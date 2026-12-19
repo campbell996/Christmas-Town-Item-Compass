@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town Item Compass
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.5.6
+// @version      1.5.7
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       BFTD
 // @match        https://www.torn.com/*
@@ -16,8 +16,8 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.5.6',ID='bftd-ct-v156',STORE='bftd-ct-inline-v110';
- var runtimeKey='__BFTD_CT_COMPASS_V156__',launcherKey=runtimeKey+'_LAUNCHER';
+ var VERSION='1.5.7',ID='bftd-ct-v157',STORE='bftd-ct-inline-v110';
+ var runtimeKey='__BFTD_CT_COMPASS_V157__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
  function tornPageLocation(){
@@ -240,10 +240,10 @@
  window.addEventListener('pagehide',()=>{lastPDAInteraction=0;runtime.suspended=true;});
  window.addEventListener('pageshow',()=>{runtime.suspended=false;if(runtime.ready){safeTask('Panel',mountPanel);safeTask('Compass',scan);}});
  const defs={
-  gift:['Mystery gift','#06ff00'],bronzeChest:['Bronze chest','#fd7501'],
-  silverChest:['Silver chest','#393738'],goldChest:['Gold chest','#fed600'],
-  comboChest:['Combination chest','#fd00ae'],bronzeKey:['Bronze key','#fe9601'],
-  silverKey:['Silver key','#7a7778'],goldKey:['Gold key','#faff01']
+  gift:['Mystery gift','#05ff00'],bronzeChest:['Bronze chest','#fb7601'],
+  silverChest:['Silver chest','#383838'],goldChest:['Gold chest','#fbd700'],
+  comboChest:['Combination chest','#fc01ac'],bronzeKey:['Bronze key','#f99901'],
+  silverKey:['Silver key','#7a7776'],goldKey:['Gold key','#f9ff01']
  };
  const keys=Object.keys(defs);
  const defaults={colors:fromEntries(keys.map(k=>[k,defs[k][1]])),filters:{gift:true,bronzeChest:true,silverChest:true,goldChest:true,comboChest:true,bronzeKey:true,silverKey:true,goldKey:true},ringSize:5,enabled:true,soundEnabled:true,soundVolume:100,soundPreset:"classic",itemSounds:{},open:false};
@@ -251,8 +251,10 @@
  const oldDefaultColors={gift:'#ff63c3',bronzeChest:'#d68b46',silverChest:'#d7e3f3',goldChest:'#ffd044',comboChest:'#a578ff',bronzeKey:'#ff965b',silverKey:'#7ec4ef',goldKey:'#ffef72'};
  const migratedColors={...stored.colors};
  if(!stored.screenshotColorDefaultsApplied){for(const key of keys){if(!migratedColors[key]||migratedColors[key].toLowerCase()===oldDefaultColors[key])migratedColors[key]=defs[key][1];}}
+ const previousScreenshotColors={"gift": "#06ff00", "bronzeChest": "#fd7501", "silverChest": "#393738", "goldChest": "#fed600", "comboChest": "#fd00ae", "bronzeKey": "#fe9601", "silverKey": "#7a7778", "goldKey": "#faff01"};
+ if(!stored.highlightDefaults157){for(const key of keys){if(typeof migratedColors[key]==='string'&&migratedColors[key].toLowerCase()===previousScreenshotColors[key])migratedColors[key]=defs[key][1];}}
  delete migratedColors.compass;
- const settings={...defaults,...stored,colors:{...defaults.colors,...migratedColors},filters:{...defaults.filters,...(stored.filters||{})},itemSounds:fromEntries(keys.map(k=>[k,(stored.itemSounds&&stored.itemSounds[k])||stored.soundPreset||"classic"])),screenshotColorDefaultsApplied:true};
+ const settings={...defaults,...stored,colors:{...defaults.colors,...migratedColors},filters:{...defaults.filters,...(stored.filters||{})},itemSounds:fromEntries(keys.map(k=>[k,(stored.itemSounds&&stored.itemSounds[k])||stored.soundPreset||"classic"])),screenshotColorDefaultsApplied:true,highlightDefaults157:true};
  try{localStorage.setItem(STORE,JSON.stringify(settings));}catch(_){}
  function persist(){try{localStorage.setItem(STORE,JSON.stringify(settings));}catch(_){ }}
  const css=document.createElement('style');css.id=ID+'-style';css.textContent=`
@@ -971,11 +973,16 @@
  // Active document only, no new fetch/XHR, no automatic game actions.
  runtime.phase='town tools';
  const TOOLS_KEY='ct-compass-town-tools-v125';
- const toolsDefault={autoGameHints:true,garlandHints:true,typoHints:true,clawHints:true,showNPCs:true,showSanta:true,showGrinch:true,wideMap:false,clearMapShading:true,hideFog:false,joystick:false,dpadLocked:false,dpadPosition:null,dpadStyle:"rounded",wordHints:true,hangmanHints:true,cleanWreath:false,cleanSnowball:false,showStatus:true,gingerbreadHints:true,presentPickHints:true,spinWheelHints:true,couponHints:true,giftShopHints:true,grinchHints:true,npcColor:'#ff7d45',santaColor:'#ffdf60',grinchColor:'#58e26e'};
+ const toolsDefault={autoGameHints:true,garlandHints:true,typoHints:true,clawHints:true,showNPCs:true,showSanta:true,showGrinch:true,wideMap:false,clearMapShading:true,hideFog:false,joystick:false,dpadLocked:false,dpadPosition:null,dpadStyle:"rounded",wordHints:true,hangmanHints:true,cleanWreath:false,cleanSnowball:false,showStatus:true,gingerbreadHints:true,presentPickHints:true,spinWheelHints:true,couponHints:true,giftShopHints:true,grinchHints:true,npcColor:'#03b1ff',santaColor:'#ff0100',grinchColor:'#58e16f'};
  let toolsStored={};try{toolsStored=JSON.parse(localStorage.getItem(TOOLS_KEY)||'{}')||{};}catch(_){}
  const townPrefs={...toolsDefault,...toolsStored};
  const dpadStyles=['rounded','round','octagon','bevel','shield','arcade','wide','tall','compact','large'];
  if(!dpadStyles.includes(townPrefs.dpadStyle))townPrefs.dpadStyle='rounded';
+ if(!toolsStored.highlightDefaults157){
+  const previous={npcColor:'#ff7d45',santaColor:'#ffdf60',grinchColor:'#58e26e'};
+  for(const key of Object.keys(previous))if(typeof townPrefs[key]==='string'&&townPrefs[key].toLowerCase()===previous[key])townPrefs[key]=toolsDefault[key];
+  townPrefs.highlightDefaults157=true;saveTools();
+ }
  function saveTools(){try{localStorage.setItem(TOOLS_KEY,JSON.stringify(townPrefs));}catch(_){}}
  const toolCss=document.createElement('style');toolCss.id=ID+'-town-css';toolCss.textContent=`
  #${ID}-panel .ct-town{display:none;border-top:1px solid var(--ct-theme-border,#455d6c);padding:10px;background:var(--ct-theme-panel,#202f3c);color:var(--ct-theme-text,#e9f3fa)}
@@ -1039,25 +1046,52 @@
  #${ID}-joystick button[data-dir=south-west]{--dpad-arrow-angle:135deg;grid-column:1;grid-row:3;border-radius:11px;font-size:19px;background:var(--ct-theme-surface,#2b4655)}
  #${ID}-joystick button[data-dir=south]{--dpad-arrow-angle:90deg;grid-column:2;grid-row:3}
  #${ID}-joystick button[data-dir=south-east]{--dpad-arrow-angle:45deg;grid-column:3;grid-row:3;border-radius:11px;font-size:19px;background:var(--ct-theme-surface,#2b4655)}
- #${ID}-joystick[data-dpad-style="rounded"]{border-radius:28px}
- #${ID}-joystick[data-dpad-style="round"]{border-radius:50%}
- #${ID}-joystick[data-dpad-style="round"] button[data-dir=north-west]{border-radius:80% 8px 8px 8px;padding-top:7px;padding-left:7px}
- #${ID}-joystick[data-dpad-style="round"] button[data-dir=north-east]{border-radius:8px 80% 8px 8px;padding-top:7px;padding-right:7px}
- #${ID}-joystick[data-dpad-style="round"] button[data-dir=south-west]{border-radius:8px 8px 8px 80%;padding-left:7px;padding-bottom:7px}
- #${ID}-joystick[data-dpad-style="round"] button[data-dir=south-east]{border-radius:8px 8px 80% 8px;padding-right:7px;padding-bottom:7px}
- #${ID}-joystick[data-dpad-style="octagon"]{border-radius:0;clip-path:polygon(12% 0,88% 0,100% 12%,100% 88%,88% 100%,12% 100%,0 88%,0 12%);padding:12px}
- #${ID}-joystick[data-dpad-style="bevel"]{border-radius:0;clip-path:polygon(10% 0,90% 0,100% 50%,90% 100%,10% 100%,0 50%);padding:12px}
- #${ID}-joystick[data-dpad-style="shield"]{border-radius:22px 22px 0 0;clip-path:polygon(0 0,100% 0,100% 85%,87% 100%,13% 100%,0 85%);padding:11px}
- #${ID}-joystick[data-dpad-style="arcade"]{border-radius:7px;box-shadow:0 5px 0 var(--ct-theme-border,#526f7e),0 8px 14px #0008}
- #${ID}-joystick[data-dpad-style="arcade"] button{border-radius:5px}
- #${ID}-joystick[data-dpad-style="wide"]{width:204px;height:150px;border-radius:32px}
- #${ID}-joystick[data-dpad-style="tall"]{width:150px;height:204px;border-radius:32px}
- #${ID}-joystick[data-dpad-style="compact"]{width:148px;height:148px;border-radius:18px;padding:8px;gap:3px}
- #${ID}-joystick[data-dpad-style="compact"] button svg{width:24px;height:24px}
- #${ID}-joystick[data-dpad-style="large"]{width:192px;height:192px;border-radius:32px;padding:11px;gap:5px}
- #${ID}-joystick[data-dpad-style="large"] button svg{width:32px;height:32px}
- #${ID}-joystick button svg{display:block;width:28px;height:28px;flex:none;pointer-events:none;transform:rotate(var(--dpad-arrow-angle,0deg))}
- #${ID}-joystick button[data-dir][aria-pressed="true"]{background:var(--ct-theme-active,#4b778d);border-color:var(--ct-theme-accent,#d3f4ff);color:var(--ct-theme-text,#fff);box-shadow:inset 0 0 5px #0005}
+ #${ID}-joystick .ct-dpad-drag-ring{background:linear-gradient(135deg,#ffffff13,transparent 42%,#00000022);box-shadow:inset 0 0 0 1px #0007}
+ #${ID}-joystick .ct-dpad-drag-ring::after{content:"";position:absolute;inset:5px;border:1px solid var(--ct-theme-border,#82a4b4);border-radius:inherit;opacity:.45;pointer-events:none}
+ #${ID}-joystick button{box-shadow:inset 0 1px 0 #ffffff22,0 2px 2px #0005}
+ #${ID}-joystick button[data-dir=close]{border-radius:50%;width:76%;height:76%;align-self:center;justify-self:center;font-size:19px;box-shadow:inset 0 1px 4px #0008}
+ #${ID}-joystick[data-dpad-style="rounded"]{width:176px;height:176px;border-radius:27px;gap:5px;padding:12px}
+ #${ID}-joystick[data-dpad-style="rounded"] button{border-radius:12px}
+ #${ID}-joystick[data-dpad-style="rounded"] button[data-dir=close]{border-radius:50%}
+ #${ID}-joystick[data-dpad-style="round"]{width:184px;height:184px;border-radius:50%;padding:13px;gap:4px;grid-template-columns:1fr 1.12fr 1fr;grid-template-rows:1fr 1.12fr 1fr}
+ #${ID}-joystick[data-dpad-style="round"] button{border-radius:18px}
+ #${ID}-joystick[data-dpad-style="round"] button[data-dir=north-west]{border-radius:90% 10px 10px 10px;padding-top:6px;padding-left:6px}
+ #${ID}-joystick[data-dpad-style="round"] button[data-dir=north-east]{border-radius:10px 90% 10px 10px;padding-top:6px;padding-right:6px}
+ #${ID}-joystick[data-dpad-style="round"] button[data-dir=south-west]{border-radius:10px 10px 10px 90%;padding-left:6px;padding-bottom:6px}
+ #${ID}-joystick[data-dpad-style="round"] button[data-dir=south-east]{border-radius:10px 10px 90% 10px;padding-right:6px;padding-bottom:6px}
+ #${ID}-joystick[data-dpad-style="round"] button[data-dir=close]{border-radius:50%}
+ #${ID}-joystick[data-dpad-style="octagon"]{width:184px;height:184px;border-radius:0;clip-path:polygon(12% 0,88% 0,100% 12%,100% 88%,88% 100%,12% 100%,0 88%,0 12%);padding:14px;gap:5px}
+ #${ID}-joystick[data-dpad-style="octagon"] button{border-radius:0;clip-path:polygon(12% 0,88% 0,100% 12%,100% 88%,88% 100%,12% 100%,0 88%,0 12%);box-shadow:inset 0 0 0 2px #ffffff17}
+ #${ID}-joystick[data-dpad-style="octagon"] .ct-dpad-drag-ring::after{clip-path:polygon(12% 0,88% 0,100% 12%,100% 88%,88% 100%,12% 100%,0 88%,0 12%);background:linear-gradient(45deg,transparent 48%,var(--ct-theme-border,#82a4b4) 49%,transparent 51%);opacity:.24}
+ #${ID}-joystick[data-dpad-style="bevel"]{width:200px;height:170px;border-radius:0;clip-path:polygon(10% 0,90% 0,100% 50%,90% 100%,10% 100%,0 50%);padding:13px 20px;gap:5px;grid-template-columns:1fr 1.15fr 1fr}
+ #${ID}-joystick[data-dpad-style="bevel"] button{border-radius:0;clip-path:polygon(10% 0,90% 0,100% 50%,90% 100%,10% 100%,0 50%);box-shadow:inset 0 2px 0 #ffffff22,inset 0 -3px 0 #0004}
+ #${ID}-joystick[data-dpad-style="shield"]{width:184px;height:196px;border-radius:24px 24px 0 0;clip-path:polygon(0 0,100% 0,100% 80%,85% 94%,50% 100%,15% 94%,0 80%);padding:12px 12px 20px;gap:5px;grid-template-rows:1fr 1fr 1.06fr}
+ #${ID}-joystick[data-dpad-style="shield"] button{border-radius:9px 9px 15px 15px}
+ #${ID}-joystick[data-dpad-style="shield"] button[data-dir=south-west]{border-radius:9px 9px 6px 24px;padding-bottom:4px}
+ #${ID}-joystick[data-dpad-style="shield"] button[data-dir=south-east]{border-radius:9px 9px 24px 6px;padding-bottom:4px}
+ #${ID}-joystick[data-dpad-style="shield"] button[data-dir=south]{border-radius:8px 8px 35% 35%}
+ #${ID}-joystick[data-dpad-style="shield"] button[data-dir=close]{border-radius:50%}
+ #${ID}-joystick[data-dpad-style="arcade"]{width:186px;height:186px;border-radius:9px;box-shadow:0 5px 0 var(--ct-theme-border,#526f7e),0 8px 14px #0008;padding:12px;gap:7px}
+ #${ID}-joystick[data-dpad-style="arcade"] button{border-radius:7px;border:2px solid var(--ct-theme-border,#89aabd);box-shadow:0 3px 0 #0009,inset 0 3px 0 #ffffff22,inset 0 -2px 0 #0003}
+ #${ID}-joystick[data-dpad-style="arcade"] button[data-dir=close]{border-radius:50%}
+ #${ID}-joystick[data-dpad-style="wide"]{width:238px;height:158px;border-radius:34px;padding:12px 16px;gap:5px;grid-template-columns:1.2fr 1fr 1.2fr}
+ #${ID}-joystick[data-dpad-style="wide"] button{border-radius:18px}
+ #${ID}-joystick[data-dpad-style="wide"] button[data-dir=west],#${ID}-joystick[data-dpad-style="wide"] button[data-dir=east]{border-radius:24px}
+ #${ID}-joystick[data-dpad-style="wide"] button[data-dir=close]{width:40px;max-width:100%;border-radius:50%}
+ #${ID}-joystick[data-dpad-style="tall"]{width:158px;height:238px;border-radius:34px;padding:16px 12px;gap:5px;grid-template-rows:1.2fr 1fr 1.2fr}
+ #${ID}-joystick[data-dpad-style="tall"] button{border-radius:18px}
+ #${ID}-joystick[data-dpad-style="tall"] button[data-dir=north],#${ID}-joystick[data-dpad-style="tall"] button[data-dir=south]{border-radius:24px}
+ #${ID}-joystick[data-dpad-style="tall"] button[data-dir=close]{height:40px;max-height:100%;border-radius:50%}
+ #${ID}-joystick[data-dpad-style="compact"]{width:148px;height:148px;border-radius:16px;padding:8px;gap:3px}
+ #${ID}-joystick[data-dpad-style="compact"] button{border-radius:5px;box-shadow:none}
+ #${ID}-joystick[data-dpad-style="compact"] button[data-dir=close]{width:85%;height:85%;border-radius:8px}
+ #${ID}-joystick[data-dpad-style="compact"] button svg{width:23px;height:23px}
+ #${ID}-joystick[data-dpad-style="large"]{width:218px;height:218px;border-radius:38px;padding:14px;gap:7px}
+ #${ID}-joystick[data-dpad-style="large"] button{border-radius:18px;border-width:2px}
+ #${ID}-joystick[data-dpad-style="large"] button[data-dir=close]{border-radius:50%}
+ #${ID}-joystick[data-dpad-style="large"] button svg{width:36px;height:36px}
+ #${ID}-joystick button svg{display:block;width:28px;height:28px;max-width:90%;max-height:90%;flex:none;pointer-events:none;transform:rotate(var(--dpad-arrow-angle,0deg))}
+ #${ID}-joystick button[data-dir][aria-pressed="true"]{background:var(--ct-theme-active,#4b778d);border-color:var(--ct-theme-accent,#d3f4ff);color:var(--ct-theme-text,#fff);box-shadow:inset 0 0 5px #0005!important;transform:translateY(1px)}
  #${ID}-joystick button:focus-visible{outline:2px solid var(--ct-theme-accent,#8bddff);outline-offset:-3px}
  #christmastownroot .ct-user[data-bftd-npc-type]::after{content:""!important;display:block!important;position:absolute!important;inset:calc(-1 * var(--bftd-ring-offset,5px))!important;box-sizing:border-box!important;border:3px solid var(--bftd-npc-color)!important;border-radius:50%!important;box-shadow:0 0 8px 1px var(--bftd-npc-color),inset 0 0 4px var(--bftd-npc-color)!important;opacity:1!important;pointer-events:none!important;transform:none!important;animation:none!important;transition:none!important;z-index:30!important}
  #christmastownroot.bftd-map-wide :is(#ct-wrap,.ct-wrap){display:flex!important;flex-direction:column!important;max-width:100%!important;width:100%!important}
@@ -1154,6 +1188,10 @@
   checkbox.addEventListener('change',()=>{townPrefs[visible]=checkbox.checked;saveTools();markNPCs();});
   filtersBox.append(labelToggle);
  }
+ panel.querySelector('#'+ID+'-reset').addEventListener('click',()=>{
+  for(const key of ['santaColor','grinchColor','npcColor']){townPrefs[key]=toolsDefault[key];const input=colorsBox.querySelector('[data-npc-color="'+key+'"]');if(input)input.value=townPrefs[key];}
+  saveTools();markNPCs();
+ });
  for(const el of town.querySelectorAll('[data-pref]')){
   const key=el.dataset.pref;if(!(key in townPrefs))continue;
   if(el.type==='checkbox')el.checked=!!townPrefs[key];else el.value=townPrefs[key];
@@ -1165,28 +1203,52 @@
  // Independent local appearance presets, scoped exclusively to owned panels.
  const paletteFields=[['panel','Panel background'],['surface','Card background'],['button','Button background'],['field','Input background'],['border','Borders'],['text','Text and icons'],['muted','Secondary text'],['accent','Accent']];
  const themePresets={
-  classic:{label:'Classic (original)',colors:['#1b2630','#283e4e','#2b4456','#192b38','#536d7c','#e8f4fb','#b4ccdb','#8bddff']},
   torn:{label:'Torn dark',colors:['#242424','#343434','#424242','#202020','#646464','#eeeeee','#b9b9b9','#c7dfaa']},
   evergreen:{label:'Evergreen',colors:['#14271f','#203c30','#2c5040','#172c23','#547b66','#e8f5eb','#b6d3bf','#8cdda4']},
   crimson:{label:'Crimson',colors:['#2e1b21','#482933','#623d47','#291a1f','#91626d','#fff0f2','#e4bdc3','#ffb3b7']},
   frost:{label:'Arctic blue',colors:['#142635','#223c54','#2c516c','#172d40','#5d829d','#e9f8ff','#b5d4e9','#9bdfff']},
   violet:{label:'Midnight violet',colors:['#221d32','#392e50','#4c3d66','#241d36','#7e6ca3','#f4efff','#d0c2e8','#cbb1ff']},
   amber:{label:'Warm amber',colors:['#30251b','#493729','#60472f','#2c231b','#8a7151','#fff4e2','#e3c9a6','#ffd080']}
+,
+  obsidian:{label:'Obsidian',colors:['#141418','#212128','#303039','#111116','#555561','#f4f4fa','#c3c3d0','#c2c2d9']},
+  graphite:{label:'Graphite',colors:['#202329','#30343b','#3b4149','#191d22','#69747f','#f1f5f9','#c4ced8','#a7c4dc']},
+  slate:{label:'Steel blue',colors:['#1c2731','#2a3b49','#344959','#17212a','#638298','#eaf5ff','#c4d9e8','#a5d5f3']},
+  navy:{label:'Deep ocean',colors:['#101e32','#1b304b','#25405e','#101a2c','#5278a6','#eaf3ff','#b8cee9','#88bdff']},
+  teal:{label:'Deep teal',colors:['#102a2b','#173c3d','#225152','#102324','#528484','#e9fffc','#b7dcd8','#83eadb']},
+  mint:{label:'Mint night',colors:['#172b25','#263d33','#355044','#14241e','#648c79','#f0fcf4','#c6decb','#a2edbc']},
+  forest:{label:'Pine forest',colors:['#1b2719','#2a3b25','#3b4c32','#172216','#6b825c','#f0f9e9','#c8d9bc','#b8df9b']},
+  olive:{label:'Military olive',colors:['#25281b','#363b27','#444b30','#1c2016','#777d51','#f6f6e5','#d6d7bc','#d5df91']},
+  gold:{label:'Black and gold',colors:['#201b12','#332b1c','#443721','#17140e','#987a3d','#fff5d8','#e6d4a7','#f6d16f']},
+  copper:{label:'Copper forge',colors:['#291d17','#413026','#523b2c','#201711','#987255','#fff0e3','#e4c7b3','#efb388']},
+  espresso:{label:'Espresso',colors:['#261d19','#3b2e27','#4a3b32','#1c1512','#846b5b','#fff4ed','#ddc8ba','#f0c6a8']},
+  sand:{label:'Desert night',colors:['#2a241c','#3d3428','#4b4030','#201c15','#8c7c63','#fff5e7','#ded0b8','#e9c68c']},
+  rose:{label:'Rose quartz',colors:['#2a2029','#40303d','#54404f','#231921','#936e86','#fff0f8','#e8cada','#f4b7db']},
+  burgundy:{label:'Burgundy',colors:['#291923','#442637','#583347','#24151e','#8d5a73','#fff0f5','#e9becf','#f5aabb']},
+  plum:{label:'Dark plum',colors:['#251a2b','#3b2844','#4d3558','#201523','#8b6799','#fff1ff','#e3c7ed','#dda9f3']},
+  lavender:{label:'Lavender dusk',colors:['#25243a','#3a3650','#494461','#201e31','#8178a4','#f6f2ff','#d5cdea','#c7b6ff']},
+  indigo:{label:'Indigo',colors:['#1b203b','#292f52','#363e67','#15192e','#6876ad','#f1f2ff','#c8cdee','#a9b9ff']},
+  royal:{label:'Royal blue',colors:['#15233d','#213655','#2c466c','#101c31','#5c83bc','#f0f6ff','#c0d4f2','#94c5ff']},
+  cyan:{label:'Cyber cyan',colors:['#13252c','#1b3945','#254a57','#101d23','#508999','#e6fcff','#b2dce3','#63e7f5']},
+  neon:{label:'Neon lime',colors:['#1a2314','#2b3b1d','#3c4b26','#141b10','#68874b','#f4ffe6','#cdddaf','#b9f36a']},
+  sunset:{label:'Sunset ember',colors:['#2c201d','#442e29','#583b32','#231916','#986c55','#fff0e4','#ecc9b7','#ffb17d']},
+  ice:{label:'Glacier',colors:['#1c303a','#294350','#345360','#172630','#72939e','#f1fbff','#c3dce2','#a6e1ed']},
+  festive:{label:'Christmas lights',colors:['#1a261f','#2a3830','#3e4a36','#141d18','#748966','#fff5dd','#d6d9ba','#f4c36f']},
+  mono:{label:'High contrast',colors:['#101010','#212121','#303030','#080808','#8e8e8e','#ffffff','#e2e2e2','#ffffff']}
  };
- const classicPalette=fromEntries(paletteFields.map(([key],i)=>[key,themePresets.classic.colors[i]]));
+ const defaultPalette=fromEntries(paletteFields.map(([key],i)=>[key,themePresets.torn.colors[i]]));
  const validHex=value=>typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value);
- function cleanPalette(raw){return fromEntries(paletteFields.map(([key])=>[key,validHex(raw&&raw[key])?raw[key]:classicPalette[key]]));}
+ function cleanPalette(raw){return fromEntries(paletteFields.map(([key])=>[key,validHex(raw&&raw[key])?raw[key]:defaultPalette[key]]));}
  function validTheme(id,floating){return id==='custom'||floating&&id==='match'||Object.prototype.hasOwnProperty.call(themePresets,id);}
  const storedTheme=settings.panelAppearance&&typeof settings.panelAppearance==='object'?settings.panelAppearance:{};
- const appearance={inline:validTheme(storedTheme.inline,false)?storedTheme.inline:'classic',floating:validTheme(storedTheme.floating,true)?storedTheme.floating:'match',inlineCustom:cleanPalette(storedTheme.inlineCustom),floatingCustom:cleanPalette(storedTheme.floatingCustom)};
+ const appearance={inline:validTheme(storedTheme.inline,false)?storedTheme.inline:'torn',floating:validTheme(storedTheme.floating,true)?storedTheme.floating:storedTheme.floating==='classic'?'torn':'match',inlineCustom:cleanPalette(storedTheme.inlineCustom),floatingCustom:cleanPalette(storedTheme.floatingCustom)};
  settings.panelAppearance=appearance;
+ if(storedTheme!==appearance&&JSON.stringify(storedTheme)!==JSON.stringify(appearance))persist();
  function resolvePalette(target){
   const selected=appearance[target];if(selected==='match')return resolvePalette('inline');
-  if(selected==='classic')return null; // preserve exact original CSS fallbacks
   if(selected==='custom')return appearance[target+'Custom'];
   return fromEntries(paletteFields.map(([key],i)=>[key,themePresets[selected].colors[i]]));
  }
- function blendHex(a,b){return '#'+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*.72+parseInt(b.slice(i,i+2),16)*.28).toString(16).padStart(2,'0')).join('');}
+ function blendHex(a,b){return '#'+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*.80+parseInt(b.slice(i,i+2),16)*.20).toString(16).padStart(2,'0')).join('');}
  function applyThemeTo(el,palette){
   for(const [key] of paletteFields){if(palette)el.style.setProperty('--ct-theme-'+key,palette[key]);else el.style.removeProperty('--ct-theme-'+key);}
   if(palette)el.style.setProperty('--ct-theme-active',blendHex(palette.button,palette.accent));else el.style.removeProperty('--ct-theme-active');
@@ -1219,7 +1281,7 @@
   select.addEventListener('change',()=>{if(!validTheme(select.value,target==='floating'))return;appearance[target]=select.value;refresh();persist();applyAppearance();});
   refresh();
  }
- themeBox.querySelector('.ct-theme-reset').addEventListener('click',()=>{appearance.inline='classic';appearance.floating='match';appearance.inlineCustom=cleanPalette(null);appearance.floatingCustom=cleanPalette(null);for(const refresh of editors)refresh();persist();applyAppearance();});
+ themeBox.querySelector('.ct-theme-reset').addEventListener('click',()=>{appearance.inline='torn';appearance.floating='match';appearance.inlineCustom=cleanPalette(null);appearance.floatingCustom=cleanPalette(null);for(const refresh of editors)refresh();persist();applyAppearance();});
  const colourSettings=town.querySelector('.bftd-colour-settings');colourSettings.parentElement.insertBefore(themeBox,colourSettings);
  applyAppearance();
 
