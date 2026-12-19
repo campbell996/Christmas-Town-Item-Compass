@@ -3,5 +3,5 @@
     <img src="https://img.shields.io/badge/Download%20Here-Install%20%2F%20Update%20CTIC-00ff66?style=for-the-badge&labelColor=06111f&color=00ff66" alt="Download / Update CTIC">
   </a>
 </p>
-<p
+<p align="center"><strong>for pda paste this in your script configure url. https://github.com/campbell996/RWPH/raw/refs/heads/main/rwph-inline.user.js</strong></p>
   
