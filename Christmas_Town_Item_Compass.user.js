@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Christmas Town Item Compass
 // @namespace    https://www.torn.com/
-// @version      1.2.6
-// @description  Inline Christmas Town settings, eight customizable item-ring colors, per-item alert sounds, item compass, account-locked inventory, and Town Tools with active-page puzzle recognition, guidance for Garland, Typocalypse and Santa Clawz. Active page only.
+// @version      1.2.8
+// @description  Inline Christmas Town settings, eight customizable item-ring colors, per-item alert sounds, item compass, account-locked inventory, and Town Tools, auto-appearing anchored combination chest decoder, Garland, Typocalypse and Santa Clawz guidance. Active page only.
 // @author       BFTD
 // @match        https://www.torn.com/christmas_town.php*
 // @match        https://torn.com/christmas_town.php*
@@ -11,9 +11,9 @@
 // ==/UserScript==
 (function () {
  'use strict';
- const ID='bftd-ct-v126', STORE='bftd-ct-inline-v110';
- if (window.__BFTD_CT_COMPASS_V126__) return;
- window.__BFTD_CT_COMPASS_V126__=true;
+ const ID='bftd-ct-v128', STORE='bftd-ct-inline-v110';
+ if (window.__BFTD_CT_COMPASS_V128__) return;
+ window.__BFTD_CT_COMPASS_V128__=true;
  // Local storage only: no credentials, network calls, background work, auto-movement, auto-pickup or game control.
  const defs={
   gift:['Mystery gift','#06ff00'],bronzeChest:['Bronze chest','#fd7501'],
@@ -581,7 +581,7 @@
  town.innerHTML=`<div class="ct-town-toolbar"><b>Town Tools</b><button type="button" data-tab="near">Nearby</button><button type="button" data-tab="chest">Chest code</button><button type="button" data-tab="games">Mini-game hints</button><button type="button" data-tab="display">Map & controls</button></div>
  <div class="ct-town-grid">
  <div class="ct-town-card" data-section="near"><h4>📍 Nearby objects</h4><div id="${ID}-nearby" class="ct-town-scroll">Waiting for Christmas Town map…</div><p class="ct-town-note">Only objects already drawn on the active map. Coordinates are relative to your character.</p><h4>🎅 NPC highlights</h4><label><input data-pref="showSanta" type="checkbox"> Santa <input type="color" data-pref="santaColor"></label><label><input data-pref="showNPCs" type="checkbox"> Other NPCs <input type="color" data-pref="npcColor"></label><div id="${ID}-bonuses" class="ct-town-note"></div></div>
- <div class="ct-town-card" data-section="chest" hidden><h4>🧩 Combination chest assistant</h4><p class="ct-town-note">You enter guesses and Torn's red/orange/green feedback. The solver never enters or submits a code.</p><div id="${ID}-candidate-count" class="ct-town-result">504 possible codes</div><div class="ct-town-solver"><input id="${ID}-digit1" inputmode="numeric" maxlength="1" placeholder="Digit 1"><input id="${ID}-digit2" inputmode="numeric" maxlength="1" placeholder="Digit 2"><input id="${ID}-digit3" inputmode="numeric" maxlength="1" placeholder="Digit 3"><select id="${ID}-fb1"><option value="red">Red: absent</option><option value="orange">Orange: misplaced</option><option value="green">Green: correct</option></select><select id="${ID}-fb2"><option value="red">Red: absent</option><option value="orange">Orange: misplaced</option><option value="green">Green: correct</option></select><select id="${ID}-fb3"><option value="red">Red: absent</option><option value="orange">Orange: misplaced</option><option value="green">Green: correct</option></select></div><div class="ct-town-smallbuttons" style="margin-top:8px"><button type="button" id="${ID}-check-guess">Apply feedback</button><button type="button" id="${ID}-reset-guess">Reset</button></div><div id="${ID}-chest-hint" class="ct-town-result"></div><div id="${ID}-guess-log" class="ct-town-scroll"></div></div>
+ <div class="ct-town-card" data-section="chest" hidden><h4>🗃️ Combination Chest Decoder</h4><p class="ct-town-note">The decoder can automatically open beside a visible combination-chest popup. Move it by dragging the title bar, or open it manually.</p><button type="button" id="${ID}-open-decoder">Open chest decoder</button> <label class="ct-town-note" style="display:inline-flex;align-items:center;gap:4px"><input type="checkbox" id="${ID}-chest-auto" checked> Auto-open beside combination chests</label><p class="ct-town-note">Click the suggestion to copy it into the decoder, try the code yourself in Torn, and set each result to red, orange or green before pressing CHECK. The tool never opens chests or submits guesses automatically.</p></div>
  <div class="ct-town-card" data-section="games" hidden><h4>🎮 Mini-game hints</h4><label><input type="checkbox" data-pref="autoGameHints"> Read visible game details automatically</label><div id="${ID}-game-status" class="ct-town-result" aria-live="polite">No active minigame detected.</div><label><input type="checkbox" data-pref="wordHints"> Word Fixer</label><input id="${ID}-jumble" placeholder="Type scrambled word"><div id="${ID}-word-answer" class="ct-town-result"></div><label><input type="checkbox" data-pref="hangmanHints"> Hangman suggestions</label><input id="${ID}-hang-pattern" placeholder="Pattern e.g. _ A _ _ A"><input id="${ID}-hang-wrong" placeholder="Wrong letters e.g. B C D"><div id="${ID}-hang-answer" class="ct-town-result"></div><h4>⏱️ Typocalypse</h4><label><input type="checkbox" data-pref="typoHints"> Live word queue</label><div id="${ID}-typo" class="ct-town-result"></div><h4>🎁 Santa Clawz</h4><label><input type="checkbox" data-pref="clawHints"> Visible game guide</label><div id="${ID}-claw" class="ct-town-result"></div><h4>🎄 Garland Assemble</h4><label><input type="checkbox" data-pref="garlandHints"> Tile orientations and board guide</label><div id="${ID}-garland" class="ct-town-result"></div><p class="ct-town-note">Read-only assistance from the currently visible game. No automatic play, clicks, answer submissions or extra requests. Puzzle suggestions may need checking when the game changes its markup.</p></div>
  <div class="ct-town-card" data-section="display" hidden><h4>🗺️ Display & manual controls</h4><label><input type="checkbox" data-pref="wideMap"> Expand map layout</label><label><input type="checkbox" data-pref="hideFog"> Hide helper fog overlays</label><label><input type="checkbox" data-pref="joystick"> Show touch D-pad</label><label><input type="checkbox" data-pref="cleanWreath"> Reduce wreath decoration opacity</label><label><input type="checkbox" data-pref="cleanSnowball"> Reduce Snowball Shooter visual clutter</label><label><input type="checkbox" data-pref="showNearby"> Show nearby object list</label><label><input type="checkbox" data-pref="showStatus"> Show ornament bonuses if visible</label><p class="ct-town-note">The D-pad only sends directional key events while physically held. No unattended movement.</p></div>
  </div>`;
@@ -623,26 +623,226 @@
   for(const rec of items.slice(0,30)){const row=document.createElement('div');row.className='ct-town-pill';row.style.marginBottom='4px';row.style.borderLeft='3px solid '+settings.colors[rec.k];row.textContent=defs[rec.k][0]+(Number.isFinite(rec.dist)?' · '+Math.round(rec.dist)+'px from character':' · currently loaded');list.append(row);}
  }
  function syncOrnaments(){const node=town.querySelector('#'+ID+'-bonuses');if(!townPrefs.showStatus){node.textContent='';return;}const text=[...document.querySelectorAll('.rateBonus')].map(x=>x.textContent.trim()).filter(Boolean)[0];node.textContent=text||'Bonus indicators will appear when Torn exposes them.';}
- // Combination chest: 3 distinct digits, 1..9; the player supplies feedback after each attempt.
- let chestCodes=[];const guessHistory=[];
- function resetChest(){chestCodes=[];for(let a=1;a<=9;a++)for(let b=1;b<=9;b++)for(let c=1;c<=9;c++)if(a!==b&&a!==c&&b!==c)chestCodes.push([a,b,c]);guessHistory.length=0;updateChest();}
- function updateChest(){const n=chestCodes.length;
-  town.querySelector('#'+ID+'-candidate-count').textContent=n+' possible code'+(n===1?'':'s');
-  const candidates=chestCodes.slice();const tried=new Set(guessHistory.map(g=>g.guess.join('')));
-  candidates.sort((a,b)=>{const score=x=>x.reduce((s,v)=>s+(guessHistory.some(g=>g.guess.includes(v))?0:1),0);return score(b)-score(a);});
-  const hint=candidates.find(c=>!tried.has(c.join('')))||candidates[0];
-  town.querySelector('#'+ID+'-chest-hint').textContent=hint?'Suggested next try: '+hint.join(' - '):'No code matches those clues. Review the feedback entered.';
-  town.querySelector('#'+ID+'-guess-log').textContent=guessHistory.map((g,i)=>(i+1)+'. '+g.guess.join('')+' → '+g.feedback.join(', ')).join('\n');
-  town.querySelector('#'+ID+'-guess-log').style.whiteSpace='pre-line';
+ // Combination chest decoder: independent floating UI, user-controlled clues.
+ // Codes are permutations of 3 different digits in [1..9], hence 9*8*7=504.
+ const DECODER_KEY='ct-compass-decoder-v127';
+ let decoderSaved={};try{decoderSaved=JSON.parse(localStorage.getItem(DECODER_KEY)||'{}')||{};}catch(_){}
+ const decoderState={minimized:false,left:null,top:null,...decoderSaved};
+ const DECODER_AUTO_KEY='ct-compass-auto-chest-v128';
+ let decoderAutoEnabled=true;try{decoderAutoEnabled=localStorage.getItem(DECODER_AUTO_KEY)!=='false';}catch(_){}
+ const decoderAutoCheck=town.querySelector('#'+ID+'-chest-auto');
+ if(decoderAutoCheck){decoderAutoCheck.checked=decoderAutoEnabled;decoderAutoCheck.addEventListener('change',()=>{decoderAutoEnabled=decoderAutoCheck.checked;try{localStorage.setItem(DECODER_AUTO_KEY,String(decoderAutoEnabled));}catch(_){ }if(!decoderAutoEnabled&&autoDecoderShown)hideAutoDecoder();});}
+ const decoder=document.createElement('section');decoder.id=ID+'-decoder';
+ decoder.setAttribute('aria-label','Combination chest decoder');
+ decoder.innerHTML=`<div class="ct-dec-head" id="${ID}-decoder-head"><span id="${ID}-candidate-count">CHEST HELPER</span><div class="ct-dec-head-actions"><button type="button" id="${ID}-decoder-min" title="Minimize or expand">↕</button><button type="button" id="${ID}-decoder-close" title="Close">×</button></div></div>
+ <div class="ct-dec-content"><button type="button" class="ct-dec-suggestion" id="${ID}-chest-hint" title="Put this suggestion in the entry boxes">TRY: 1 5 9</button>
+ <div class="ct-dec-lock" id="${ID}-lock"><div class="ct-dec-reel">1</div><div class="ct-dec-reel">5</div><div class="ct-dec-reel">9</div></div>
+ <div class="ct-dec-entry"><input id="${ID}-digit1" aria-label="First digit" maxlength="1" inputmode="numeric" autocomplete="off"><input id="${ID}-digit2" aria-label="Second digit" maxlength="1" inputmode="numeric" autocomplete="off"><input id="${ID}-digit3" aria-label="Third digit" maxlength="1" inputmode="numeric" autocomplete="off"></div>
+ <div class="ct-dec-feedback" aria-label="Feedback controls"><button type="button" data-dec-fb="0" data-state="red" aria-label="First digit feedback red">R</button><button type="button" data-dec-fb="1" data-state="red" aria-label="Second digit feedback red">R</button><button type="button" data-dec-fb="2" data-state="red" aria-label="Third digit feedback red">R</button></div>
+ <div class="ct-dec-actions"><button type="button" id="${ID}-reset-guess">RESET</button><button type="button" id="${ID}-check-guess">CHECK</button></div>
+ <div class="ct-dec-error" id="${ID}-chest-error" role="status" aria-live="polite"></div>
+ <div class="ct-dec-history" id="${ID}-guess-log"></div>
+ <p class="ct-dec-help">R = not in code · O = wrong position · G = correct position. Tap each colour to cycle R → O → G. Enter the feedback shown by Torn, then CHECK.</p></div>`;
+ document.body.appendChild(decoder);
+ const decoderCss=document.createElement('style');decoderCss.id=ID+'-decoder-style';decoderCss.textContent=`
+ #${ID}-decoder{position:fixed;z-index:99998;left:18px;top:110px;width:230px;max-width:calc(100vw - 16px);border:1px solid #324d5f;border-radius:8px;background:linear-gradient(160deg,#34424e,#202c38);color:#d8e9f4;box-shadow:0 10px 26px #0008;padding:10px;font:12px Arial,system-ui,sans-serif;box-sizing:border-box;display:none;touch-action:auto}
+ #${ID}-decoder *{box-sizing:border-box}
+ #${ID}-decoder .ct-dec-head{display:flex;align-items:center;justify-content:space-between;min-height:23px;margin-bottom:8px;cursor:move;touch-action:none;color:#8bdaff;font-weight:bold}
+ #${ID}-decoder .ct-dec-head-actions{display:flex;gap:7px}
+ #${ID}-decoder button{cursor:pointer;color:white;border-radius:5px;border:1px solid #455766;font-weight:bold;font:inherit}
+ #${ID}-decoder .ct-dec-head-actions button{background:#346788;border:0;width:27px;height:27px;border-radius:50%;font-size:16px}
+ #${ID}-decoder #${ID}-decoder-close{background:#a83944;font-size:21px;line-height:1}
+ #${ID}-decoder .ct-dec-suggestion{width:100%;padding:7px 3px;background:#1c3837;color:#7ded92;font-size:14px;font-weight:800;border:0;box-shadow:inset 0 0 8px #0006;margin-bottom:7px;min-height:30px}
+ #${ID}-decoder .ct-dec-suggestion.ct-dec-solved{color:#faff85;box-shadow:0 0 7px #fcda4d88}
+ #${ID}-decoder .ct-dec-lock{height:72px;display:flex;gap:2px;align-items:center;justify-content:center;padding:6px 8px;border-radius:4px;margin-bottom:5px;background:repeating-linear-gradient(90deg,#343027 0px,#4b4434 6px,#29291e 10px,#4b4536 14px);border:4px solid #1b2020;box-shadow:inset 0 0 17px #000b}
+ #${ID}-decoder .ct-dec-reel{width:43px;height:52px;display:flex;align-items:center;justify-content:center;font:27px Georgia,serif;color:#ddd1b6;border-left:2px solid #090b0a80;border-right:2px solid #c7b9a03b;background:linear-gradient(#4e4737,#716753 35%,#5c5445 54%,#403b31);text-shadow:1px 1px 2px #000}
+ #${ID}-decoder .ct-dec-entry{display:flex;gap:5px;margin-bottom:5px}
+ #${ID}-decoder .ct-dec-entry input{width:33.333%;text-align:center;background:#1c2b36;border:1px solid #4f697d;border-radius:4px;color:#fff;height:26px;font-size:17px}
+ #${ID}-decoder .ct-dec-feedback{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}
+ #${ID}-decoder .ct-dec-feedback button{height:33px;font-size:14px;font-weight:800;text-shadow:0 1px 2px #0008}
+ #${ID}-decoder [data-state=red]{background:#8c4140}
+ #${ID}-decoder [data-state=orange]{background:#b47a25}
+ #${ID}-decoder [data-state=green]{background:#308754}
+ #${ID}-decoder .ct-dec-actions{display:grid;grid-template-columns:1fr 2.25fr;gap:6px}
+ #${ID}-decoder .ct-dec-actions button{height:33px;background:#217bad;font-weight:700}
+ #${ID}-decoder #${ID}-reset-guess{border:1px solid #ac5255;color:#df7777;background:transparent;font-size:10px}
+ #${ID}-decoder .ct-dec-error{font-size:11px;color:#ffafab;margin:4px 0;min-height:0}
+ #${ID}-decoder .ct-dec-history{max-height:135px;overflow-y:auto;margin-top:5px;border-top:1px solid #465360}
+ #${ID}-decoder .ct-dec-logrow{padding:4px 2px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #5a66703b}
+ #${ID}-decoder .ct-dec-logdigits{display:flex;gap:3px}
+ #${ID}-decoder .ct-dec-logdigits b{display:inline-flex;width:25px;height:25px;align-items:center;justify-content:center;color:white;border-radius:3px}
+ #${ID}-decoder .ct-dec-help{font-size:10px;line-height:1.35;color:#a8b9c5;margin:8px 0 0}
+ #${ID}-decoder.ct-dec-minimized .ct-dec-content{display:none}
+ #${ID}-decoder.ct-dec-minimized{width:230px;padding-bottom:3px}
+ @media(max-width:480px){#${ID}-decoder{top:75px;left:8px;width:222px}}
+ `;document.head.appendChild(decoderCss);
+ const decInput=[1,2,3].map(n=>decoder.querySelector('#'+ID+'-digit'+n));
+ const decReels=[...decoder.querySelectorAll('.ct-dec-reel')];
+ const decColors={red:'#8c4140',orange:'#b47a25',green:'#308754'};
+ let chestCodes=[],guessHistory=[],suggestion=null;
+ function allChestCodes(){const arr=[];for(let a=1;a<=9;a++)for(let b=1;b<=9;b++)for(let c=1;c<=9;c++)if(a!==b&&a!==c&&b!==c)arr.push([a,b,c]);return arr;}
+ function codeFeedback(answer,guess){return guess.map((digit,i)=>answer[i]===digit?'green':answer.includes(digit)?'orange':'red');}
+ function chooseChestGuess(){
+  if(!chestCodes.length)return null;
+  const tried=new Set(guessHistory.map(g=>g.guess.join('')));
+  const pool=chestCodes.filter(c=>!tried.has(c.join('')));
+  if(!pool.length)return chestCodes[0];
+  // Worst-case partition minimization, with an untried-digits tiebreak for early guesses.
+  // Sample up to 50 candidate guesses when many solutions remain for bounded UI work.
+  if(chestCodes.length>100)return pool.slice().sort((a,b)=>{
+   const novel=x=>x.filter(d=>!guessHistory.some(h=>h.guess.includes(d))).length;
+   return novel(b)-novel(a);
+  })[0];
+  let best=pool[0],bestScore=Infinity;
+  for(const candidate of pool.slice(0,100)){
+   const buckets=new Map();let worst=0;
+   for(const answer of chestCodes){const key=codeFeedback(answer,candidate).map(x=>x[0]).join('');const count=(buckets.get(key)||0)+1;buckets.set(key,count);worst=Math.max(worst,count);}
+   if(worst<bestScore){bestScore=worst;best=candidate;}
+  }
+  return best;
  }
- town.querySelector('#'+ID+'-check-guess').addEventListener('click',()=>{
-  const input=[1,2,3].map(i=>town.querySelector('#'+ID+'-digit'+i).value.trim());const guess=input.map(Number);
-  if(input.some(x=>!/^[1-9]$/.test(x))||new Set(guess).size!==3){town.querySelector('#'+ID+'-chest-hint').textContent='Enter three different digits between 1 and 9.';return;}
-  const feedback=[1,2,3].map(i=>town.querySelector('#'+ID+'-fb'+i).value);
-  const filtered=chestCodes.filter(code=>code.every((v,i)=>feedback[i]==='green'?v===guess[i]:feedback[i]==='orange'?v!==guess[i]&&code.includes(guess[i]):!code.includes(guess[i])));
-  chestCodes=filtered;guessHistory.push({guess,feedback});for(let i=1;i<=3;i++)town.querySelector('#'+ID+'-digit'+i).value='';updateChest();
+ function saveDecoderGeometry(){try{localStorage.setItem(DECODER_KEY,JSON.stringify({left:decoderState.left,top:decoderState.top,minimized:decoderState.minimized}));}catch(_){}}
+ function placeDecoder(){if(Number.isFinite(decoderState.left)&&Number.isFinite(decoderState.top)){
+  decoder.style.left=Math.max(0,Math.min(innerWidth-60,decoderState.left))+'px';
+  decoder.style.top=Math.max(0,Math.min(innerHeight-35,decoderState.top))+'px';
+ }}
+ let autoDecoderShown=false,autoChestNode=null,autoChestSeen=false,manualDecoderPosition=false;
+ function showDecoder(options={}){
+  const auto=options.auto===true;
+  if(!auto){autoDecoderShown=false;manualDecoderPosition=true;}
+  else autoDecoderShown=true;
+  decoder.style.display='block';
+  if(auto&&decoderState.minimized){decoder.classList.remove('ct-dec-minimized');}
+  else decoder.classList.toggle('ct-dec-minimized',decoderState.minimized);
+  if(auto&&options.anchor)placeNearChest(options.anchor);
+  else placeDecoder();
+ }
+ function hideAutoDecoder(){if(autoDecoderShown){decoder.style.display='none';autoDecoderShown=false;autoChestNode=null;manualDecoderPosition=false;}}
+ // Read existing visible game UI only. This never requests chest data, clicks the
+ // chest, submits combinations or changes Torn's controls.
+ function chestPopupCandidates(){
+  const root=gameRoot();if(!root)return [];
+  const selectors='[role="dialog"],[aria-modal="true"],[class*="combinationChest"],[class*="comboChest"],[class*="combination-chest"],[class*="chestModal"],[class*="chestPopup"],[class*="chest-modal"],[class*="lockModal"],[class*="modal"],[class*="popup"]';
+  // Torn may mount dialogs in a portal directly under body, outside the map root.
+  // Include those visible dialogs, but never items in the map's item layer.
+  const nodes=[...new Set([...root.querySelectorAll(selectors),...document.querySelectorAll('body > [role="dialog"],body > [aria-modal="true"],body > [class*="modal"],body > [class*="popup"],body > [class*="portal"] [role="dialog"],body > [class*="portal"] [class*="chest"]')])];
+  const found=[];
+  for(const el of nodes){
+   if(!el.isConnected||el.closest('#'+ID+'-panel,#'+ID+'-decoder,.items-layer,.ct-item'))continue;
+   const rect=el.getBoundingClientRect();
+   if(rect.width<130||rect.height<90||rect.width>1050||rect.height>innerHeight*1.2||rect.bottom<=0||rect.top>=innerHeight)continue;
+   const style=getComputedStyle(el);if(style.display==='none'||style.visibility==='hidden'||Number(style.opacity)===0)continue;
+   const attr=(typeof el.className==='string'?el.className:'')+' '+(el.getAttribute('aria-label')||'')+' '+(el.getAttribute('data-testid')||'');
+   const text=(el.innerText||'').slice(0,600);
+   const comboWords=/combination\s*chest|combination\s*lock|combo\s*chest|enter\s*(?:the\s*)?(?:3.digit\s*)?(?:combination|code)/i.test(text);
+   const classCombo=/combination.?chest|combo.?chest|chest.?lock/i.test(attr);
+   const images=[...el.querySelectorAll('img[src]')].slice(0,12).some(img=>/combinationchest|combination.chest|chest.*lock/i.test(img.getAttribute('src')||''));
+   const interaction=/unlock|guess|try combination|enter code|open chest/i.test(text)||el.querySelectorAll('input[inputmode="numeric"],input[maxlength="1"],input[maxlength="3"]').length>=3;
+   // Require a visible combination-chest-specific signal plus popup context.
+   if(!(classCombo||(comboWords&&(interaction||/dialog|modal|popup/i.test(attr)))||(images&&interaction)))continue;
+   found.push({el,rect,score:(classCombo?5:0)+(comboWords?4:0)+(interaction?2:0)+(images?1:0)-rect.width/10000});
+  }
+  return found.sort((a,b)=>b.score-a.score||a.rect.width-b.rect.width);
+ }
+ function findVisibleComboChest(){return chestPopupCandidates()[0]?.el||null;}
+ function placeNearChest(anchor){
+  if(!anchor?.isConnected||decoder.style.display==='none')return;
+  const r=anchor.getBoundingClientRect();
+  const w=decoder.offsetWidth||230,h=decoder.offsetHeight||360,margin=8,pad=8;
+  const leftSpace=r.left-pad,rightSpace=innerWidth-r.right-pad;
+  let x;
+  if(rightSpace>=w+margin)x=r.right+margin;
+  else if(leftSpace>=w+margin)x=r.left-w-margin;
+  else x=Math.max(pad,Math.min(innerWidth-w-pad,r.left+(r.width-w)/2));
+  let y=Math.max(pad,Math.min(innerHeight-h-pad,r.top));
+  decoder.style.left=Math.round(x)+'px';decoder.style.top=Math.round(y)+'px';
+ }
+ function updateAutoChest(){
+  if(!active())return;
+  const current=findVisibleComboChest();
+  if(!current){
+   if(autoChestSeen){autoChestSeen=false;autoChestNode=null;hideAutoDecoder();}
+   return;
+  }
+  if(current!==autoChestNode){
+   autoChestNode=current;autoChestSeen=true;
+   manualDecoderPosition=false;
+   resetChest();
+   if(decoderAutoEnabled){showDecoder({auto:true,anchor:current});}
+  }
+  if(autoDecoderShown&&!manualDecoderPosition&&current===autoChestNode)placeNearChest(current);
+ }
+ // DOM observer is scoped to the active Christmas Town game and debounced to
+ // avoid layout thrashing. Scroll/resize updates keep the panel beside the popup.
+ let chestScanPending=false;
+ function scheduleChestScan(){if(chestScanPending)return;chestScanPending=true;requestAnimationFrame(()=>{chestScanPending=false;updateAutoChest();});}
+ let chestObsRoot=null,chestObserver=null;
+ function watchChestRoot(){const root=gameRoot();if(root===chestObsRoot)return;
+  if(chestObserver)chestObserver.disconnect();chestObserver=null;chestObsRoot=root;
+  if(root){chestObserver=new MutationObserver(scheduleChestScan);chestObserver.observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','aria-hidden','open']});}
+ }
+ const chestWatchTimer=setInterval(()=>{watchChestRoot();scheduleChestScan();},750);
+ watchChestRoot();scheduleChestScan();
+ window.addEventListener('scroll',scheduleChestScan,{passive:true,capture:true});
+ window.addEventListener('resize',scheduleChestScan,{passive:true});
+
+ town.querySelector('#'+ID+'-open-decoder').addEventListener('click',showDecoder);
+ for(const tab of town.querySelectorAll('[data-tab="chest"]'))tab.addEventListener('click',showDecoder);
+ decoder.querySelector('#'+ID+'-decoder-close').addEventListener('click',()=>{decoder.style.display='none';autoDecoderShown=false;manualDecoderPosition=true;});
+ decoder.querySelector('#'+ID+'-decoder-min').addEventListener('click',()=>{decoderState.minimized=!decoderState.minimized;decoder.classList.toggle('ct-dec-minimized',decoderState.minimized);saveDecoderGeometry();});
+ let pointerDrag=null;
+ decoder.querySelector('.ct-dec-head').addEventListener('pointerdown',e=>{
+  if(e.target.closest('button'))return;const rect=decoder.getBoundingClientRect();
+  pointerDrag={id:e.pointerId,dx:e.clientX-rect.left,dy:e.clientY-rect.top};manualDecoderPosition=true;autoDecoderShown=false;
+  try{e.currentTarget.setPointerCapture(e.pointerId);}catch(_){}
  });
- town.querySelector('#'+ID+'-reset-guess').addEventListener('click',resetChest);resetChest();
+ decoder.querySelector('.ct-dec-head').addEventListener('pointermove',e=>{
+  if(!pointerDrag||pointerDrag.id!==e.pointerId)return;
+  decoderState.left=Math.max(0,Math.min(innerWidth-50,e.clientX-pointerDrag.dx));
+  decoderState.top=Math.max(0,Math.min(innerHeight-35,e.clientY-pointerDrag.dy));placeDecoder();
+ });
+ for(const event of ['pointerup','pointercancel','lostpointercapture'])decoder.querySelector('.ct-dec-head').addEventListener(event,()=>{if(pointerDrag){pointerDrag=null;saveDecoderGeometry();}});
+ function resetFeedback(){for(const btn of decoder.querySelectorAll('[data-dec-fb]')){btn.dataset.state='red';btn.textContent='R';btn.setAttribute('aria-label','Feedback: red, click to change');}}
+ for(const btn of decoder.querySelectorAll('[data-dec-fb]'))btn.addEventListener('click',()=>{
+  const values=['red','orange','green'];const next=values[(values.indexOf(btn.dataset.state)+1)%3];
+  btn.dataset.state=next;btn.textContent=next[0].toUpperCase();btn.setAttribute('aria-label','Feedback: '+next+', click to change');
+ });
+ for(let i=0;i<3;i++)decInput[i].addEventListener('input',()=>{
+  decInput[i].value=decInput[i].value.replace(/[^1-9]/g,'').slice(-1);
+  decReels[i].textContent=decInput[i].value||suggestion?.[i]||'-';
+  if(decInput[i].value&&i<2)decInput[i+1].focus();
+ });
+ function updateChest(){
+  const n=chestCodes.length;const counter=decoder.querySelector('#'+ID+'-candidate-count');
+  counter.textContent=guessHistory.length?'Possibilities: '+n:'CHEST HELPER';
+  suggestion=chooseChestGuess();
+  const hint=decoder.querySelector('#'+ID+'-chest-hint');
+  hint.textContent=suggestion?(n===1?'MUST BE: ':'TRY: ')+suggestion.join(' '):'NO VALID COMBINATIONS';
+  hint.classList.toggle('ct-dec-solved',n===1);
+  for(let i=0;i<3;i++)decReels[i].textContent=decInput[i].value||suggestion?.[i]||'-';
+  const log=decoder.querySelector('#'+ID+'-guess-log');log.replaceChildren();
+  for(let k=guessHistory.length-1;k>=0;k--){const rec=guessHistory[k],row=document.createElement('div');row.className='ct-dec-logrow';
+   const label=document.createElement('strong');label.textContent='Turn '+(k+1);label.style.color=k?'#fb6571':'#a2acb8';row.append(label);
+   const digits=document.createElement('div');digits.className='ct-dec-logdigits';
+   for(let i=0;i<3;i++){const b=document.createElement('b');b.textContent=rec.guess[i];b.style.background=decColors[rec.feedback[i]];digits.append(b);}
+   row.append(digits);log.append(row);
+  }
+ }
+ function resetChest(){chestCodes=allChestCodes();guessHistory=[];decInput.forEach(el=>el.value='');resetFeedback();decoder.querySelector('#'+ID+'-chest-error').textContent='';updateChest();}
+ decoder.querySelector('#'+ID+'-chest-hint').addEventListener('click',()=>{
+  if(!suggestion)return;suggestion.forEach((d,i)=>decInput[i].value=String(d));updateChest();decInput[0].focus();
+ });
+ decoder.querySelector('#'+ID+'-check-guess').addEventListener('click',()=>{
+  const values=decInput.map(el=>el.value.trim()),guess=values.map(Number),feedback=[...decoder.querySelectorAll('[data-dec-fb]')].map(el=>el.dataset.state);
+  const error=decoder.querySelector('#'+ID+'-chest-error');error.textContent='';
+  if(values.some(x=>!/^[1-9]$/.test(x))||new Set(guess).size!==3){error.textContent='Enter three different digits from 1 to 9.';return;}
+  const valid=chestCodes.filter(code=>codeFeedback(code,guess).every((v,i)=>v===feedback[i]));
+  if(!valid.length){error.textContent='These colours conflict with earlier clues. Check Torn’s feedback and try again.';return;}
+  chestCodes=valid;guessHistory.push({guess,feedback});decInput.forEach(el=>el.value='');resetFeedback();updateChest();
+ });
+ decoder.querySelector('#'+ID+'-reset-guess').addEventListener('click',resetChest);
+ resetChest();
+ window.addEventListener('pagehide',()=>{clearInterval(chestWatchTimer);if(chestObserver)chestObserver.disconnect();window.removeEventListener('scroll',scheduleChestScan,true);window.removeEventListener('resize',scheduleChestScan);decoder.remove();decoderCss.remove();},{once:true});
  const winterWords=`holly and ivy|elf|eve|fir|ham|icy|ivy|joy|pie|toy|gift|gold|list|love|nice|sled|star|wish|wrap|xmas|yule|angel|bells|cider|elves|goose|holly|merry|myrrh|party|skate|visit|candle|cookie|eggnog|family|frosty|icicle|joyful|manger|season|spirit|tinsel|turkey|unwrap|wonder|winter|wreath|charity|chimney|festive|holiday|krampus|mittens|naughty|package|pageant|rejoice|rudolph|scrooge|snowman|sweater|tidings|firewood|reindeer|shopping|snowball|stocking|toboggan|trimming|vacation|workshop|yuletide|chestnuts|christmas|fruitcake|greetings|mince pie|mistletoe|ornaments|snowflake|tradition|candy cane|decoration|ice skates|jack frost|north pole|nutcracker|saint nick|yule log|card|jolly|hope|scarf|candy|sleigh|parade|snowy|blizzard|noel|partridge|give|carols|tree|fireplace|socks|lights|kings|goodwill|bonus|coal|snow|happy|presents|pinecone`.split('|');
  const sortedLetters=v=>v.replace(/[^a-z]/gi,'').toLowerCase().split('').sort().join('');
  function updateWordHint(){const out=town.querySelector('#'+ID+'-word-answer');if(!townPrefs.wordHints){out.textContent='Word hints are disabled.';return;}
