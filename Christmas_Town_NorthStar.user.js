@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
-// @namespace    BFTD.ChristmasTownItemCompass
+// @namespace    EVIL.ChristmasTownNorthStar
 // @version      1.7.10
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
