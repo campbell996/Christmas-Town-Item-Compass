@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.6.8
+// @version      1.6.9
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -17,8 +17,8 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.6.8',ID='bftd-ct-v168',STORE='bftd-ct-inline-v110';
- var runtimeKey='__BFTD_CT_COMPASS_V168__',launcherKey=runtimeKey+'_LAUNCHER';
+ var VERSION='1.6.9',ID='bftd-ct-v169',STORE='bftd-ct-inline-v110';
+ var runtimeKey='__BFTD_CT_COMPASS_V169__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
  function tornPageLocation(){
@@ -329,6 +329,8 @@
  #${ID}-panel .cti-log-refresh{border:1px solid var(--ct-theme-border,#466378);padding:10px;border-radius:6px;margin:8px 0}
  #${ID}-panel .cti-log-refresh label{display:flex;flex-wrap:wrap;gap:6px;margin:7px 0;align-items:center}
  #${ID}-panel .cti-log-refresh input{max-width:100%;box-sizing:border-box}
+ #${ID}-panel .cti-create-key{display:inline-flex;align-items:center;justify-content:center;min-height:32px;box-sizing:border-box;font:inherit;font-weight:600;cursor:pointer;border:1px solid var(--ct-theme-border,#547187);border-radius:5px;color:var(--ct-theme-text,#ecf7ff);background:var(--ct-theme-button,#2b4456);padding:5px 9px;text-decoration:none;margin:2px 0 6px}
+ #${ID}-panel .cti-create-key:hover,#${ID}-panel .cti-create-key:focus-visible{outline:2px solid var(--ct-theme-accent,#78b7e5);outline-offset:1px;text-decoration:none}
  #${ID}-panel .cti-log-refresh[hidden]{display:none!important}
  @media(max-width:480px){#${ID}-panel .cti-finds-grid{gap:4px}#${ID}-panel .cti-find-card{padding:5px;gap:4px}#${ID}-panel .cti-find-card .cti-remove-control{grid-template-columns:minmax(0,1fr)}#${ID}-panel .cti-find-name{font-size:11px}#${ID}-panel .cti-find-prices span{display:block}}
  #${ID}-panel .cti-removals{border:1px solid var(--ct-theme-border,#466378);border-radius:6px;padding:8px;margin:9px 0;background:var(--ct-theme-surface,#263b49)}
@@ -628,7 +630,7 @@
  <div class="cti-controls"><span id="${ID}-catalog-state" class="cti-muted" role="status">Checking saved prices…</span></div>
  <p class="cti-muted">Price source: public Helper+ spreadsheet catalog. Only the same fixed public catalog is requested; no account details, API keys or reward history are sent. The provider's upstream collection and freshness are not independently verified.</p>
  <div class="cti-inventory-toolbar"><strong>Items found</strong><button id="${ID}-refresh-finds" type="button">Refresh item finds</button><label>Sort <select id="${ID}-finds-sort"><option value="total">Total value</option><option value="qty">Quantity</option><option value="unit">Market value</option><option value="name">Name</option></select></label></div>
- <div id="${ID}-log-refresh" class="cti-log-refresh" hidden><strong>Recalculate from Torn activity logs</strong><p class="cti-muted">Optional: automatic reward tracking works without an API key. For a more accurate recount, use a custom API key with user → log access for Christmas town (category 210). The key is used only for this refresh, sent directly to Torn, and not stored. <a href="https://www.torn.com/api.html" target="_blank" rel="noopener noreferrer">Create a custom key</a>.</p><label>API key <input id="${ID}-log-key" type="password" autocomplete="off" spellcheck="false" maxlength="64" placeholder="Enter your own API key"></label><label>Current event year (TCT) <input id="${ID}-log-from" type="number" readonly aria-readonly="true"></label><p class="cti-muted">Rebuilds only the current calendar year, from December 19 at 09:00 to December 31 at 17:00 (inclusive, TCT) using confirmed Christmas Town logs. For an ongoing event, scans only up to the current TCT time when Scan and preview is pressed. Data outside the scanned interval is retained. Pending removals are preserved. Unrecognised rewards or incomplete results stop the rebuild.</p><button id="${ID}-log-start" type="button">Scan and preview</button> <button id="${ID}-log-cancel" type="button">Cancel</button><div id="${ID}-log-progress" role="status" aria-live="polite"></div></div>
+ <div id="${ID}-log-refresh" class="cti-log-refresh" hidden><strong>Recalculate from Torn activity logs</strong><p class="cti-muted">Optional: automatic reward tracking works without an API key. For a more accurate recount, use a custom API key with user → log access for Christmas town (category 210). The key is used only for this refresh, sent directly to Torn, and not stored.</p><a id="${ID}-log-create-key" class="cti-create-key" href="https://www.torn.com/preferences.php#tab=api?step=addNewKey&amp;title=Christmas%20Town%20NorthStar&amp;user=log&amp;logIds=210" target="_blank" rel="noopener noreferrer">Create custom API key &#8599;</a><p class="cti-muted">Opens Torn and requests a new key restricted to Christmas Town logs. Use only if you need a new key. Check the permissions Torn displays, then copy your key here. <a href="https://www.torn.com/api.html" target="_blank" rel="noopener noreferrer">Manual key builder</a></p><label>API key <input id="${ID}-log-key" type="password" autocomplete="off" spellcheck="false" maxlength="64" placeholder="Enter your own API key"></label><label>Current event year (TCT) <input id="${ID}-log-from" type="number" readonly aria-readonly="true"></label><p class="cti-muted">Rebuilds only the current calendar year, from December 19 at 09:00 to December 31 at 17:00 (inclusive, TCT) using confirmed Christmas Town logs. For an ongoing event, scans only up to the current TCT time when Scan and preview is pressed. Data outside the scanned interval is retained. Pending removals are preserved. Unrecognised rewards or incomplete results stop the rebuild.</p><button id="${ID}-log-start" type="button">Scan and preview</button> <button id="${ID}-log-cancel" type="button">Cancel</button><div id="${ID}-log-progress" role="status" aria-live="polite"></div></div>
  <div class="cti-finds-grid" id="${ID}-finds-rows"></div>
  <div class="cti-cards" id="${ID}-finds-summary"></div>
  <p class="cti-muted">Reduce tracked amounts using Remove. This does not remove actual Torn items. Removed quantities can be restored for 24 hours; new rewards are recorded automatically.</p>
