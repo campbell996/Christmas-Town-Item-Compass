@@ -1,10 +1,11 @@
 // ==UserScript==
 // @name         Christmas Town Item Compass
 // @namespace    https://www.torn.com/
-// @version      1.4.2
+// @version      1.4.3
 // @description  Inline Christmas Town settings, eight customizable item-ring colors, per-item alert sounds, item compass, account-locked inventory, and Town Tools, inline combination chest hints and active-page reward capture, Garland, Typocalypse and Santa Clawz guidance. Active page only.
 // @author       BFTD
-// @match        https://www.torn.com/christmas_town.php*
+// @match        https://www.torn.com/*
+// @match        https://torn.com/*
 // @grant        GM_xmlhttpRequest
 // @grant        unsafeWindow
 // @connect      script.google.com
@@ -12,18 +13,31 @@
 // ==/UserScript==
 (function bootstrapCompass() {
  'use strict';
- const VERSION='1.4.2', ID='bftd-ct-v142', STORE='bftd-ct-inline-v110';
- const routeMatches=()=>/(?:^|\/)christmas_town\.php\/?$/i.test(location.pathname)||/(?:^|[?&])ct_compass_test=1(?:&|$)/.test(location.search);
- if(!routeMatches())return;
- let pageWindow=window;try{if(typeof unsafeWindow!=='undefined'&&unsafeWindow)pageWindow=unsafeWindow;}catch(_){}
- const runtimeKey='__BFTD_CT_COMPASS_V142__';
- try{if(pageWindow[runtimeKey]||document.getElementById(ID+'-panel'))return;}catch(_){pageWindow=window;if(window[runtimeKey]||document.getElementById(ID+'-panel'))return;}
+ const VERSION='1.4.3', ID='bftd-ct-v143', STORE='bftd-ct-inline-v110';
+ // Match the RWPH mobile-compatible header, but do not start any feature,
+ // fetch observer or network request outside the Christmas Town page.
+ const routeMatches=()=>/^(?:www\.)?torn\.com$/i.test(location.hostname)&&(/(?:^|\/)christmas_town\.php\/?$/i.test(location.pathname)||/(?:^|[?&])ct_compass_test=1(?:&|$)/.test(location.search));
+ const runtimeKey='__BFTD_CT_COMPASS_V143__';
+ let activated=false;
+ function activate(){
+ if(activated||!routeMatches())return;
+ activated=true;
+ let pageWindow=window;
+ // PDA injects into the document's own JS world. Do not depend on a GM
+ // unsafeWindow shim or on the bridge being defined at injection time.
+ function detectPDA(){
+  try{if(/torn\s*pda|tornpda|android|iphone|ipad|ipod|\bmobile\b|\bwv\b/i.test(String(navigator.userAgent||'')))return true;}catch(_){}
+  try{if(typeof PDA_httpGet==='function'||typeof window.PDA_httpGet==='function'||(window.flutter_inappwebview&&typeof window.flutter_inappwebview.callHandler==='function')||window.__PDA_platformReadyPromise)return true;}catch(_){}
+  try{return typeof GM_info!=='undefined'&&GM_info&&/pda/i.test(String(GM_info.scriptHandler||''));}catch(_){return false;}
+ }
+ if(!detectPDA())try{if(typeof unsafeWindow!=='undefined'&&unsafeWindow)pageWindow=unsafeWindow;}catch(_){}
+ let existing=false;
+ try{existing=!!window[runtimeKey]||!!document.getElementById(ID+'-panel');}catch(_){}
+ if(existing)return;
  const runtime={version:VERSION,phase:'waiting for page',ready:false,issues:{},suspended:false};
- try{pageWindow[runtimeKey]=runtime;}catch(_){window[runtimeKey]=runtime;}
- const detectPDA=()=>{
-  try{return typeof PDA_httpGet==='function'||typeof pageWindow.PDA_httpGet==='function'||!!(pageWindow.flutter_inappwebview&&pageWindow.flutter_inappwebview.callHandler)||/pda/i.test(typeof GM_info!=='undefined'&&GM_info?String(GM_info.scriptHandler||''):'')||/TornPDA|Torn PDA/i.test(navigator.userAgent||'');}catch(_){return false;}
- };
- let isPDA=detectPDA(),lastPDAInteraction=0,started=false,bootNotice=null,diagnosticsNode=null;
+ try{window[runtimeKey]=runtime;}catch(_){}
+ let isPDA=!!detectPDA(),lastPDAInteraction=0,started=false,bootNotice=null,diagnosticsNode=null;
+ let recoverPanel=null,pdaFallbackRoot=null;
  const onRoute=()=>routeMatches();
  const defer=fn=>Promise.resolve().then(fn);
  const fromEntries=entries=>{const result={};for(const pair of entries)Object.defineProperty(result,pair[0],{value:pair[1],writable:true,enumerable:true,configurable:true});return result;};
@@ -45,15 +59,17 @@
  }
  function showBootNotice(text){
   if(!document.body)return;
-  if(!bootNotice){bootNotice=document.createElement('div');bootNotice.id=ID+'-startup';bootNotice.style.cssText='position:fixed;top:10px;left:8px;right:8px;z-index:2147483000;padding:12px;background:#243a49;color:#e8f7ff;border:1px solid #6e8b9d;border-radius:7px;font:13px Arial;overflow-wrap:anywhere;';document.body.appendChild(bootNotice);}
+  if(!bootNotice||!bootNotice.isConnected){bootNotice=document.createElement('div');bootNotice.id=ID+'-startup';bootNotice.style.cssText='position:fixed;top:10px;left:8px;right:8px;z-index:2147483000;padding:12px;background:#243a49;color:#e8f7ff;border:1px solid #6e8b9d;border-radius:7px;font:13px Arial;overflow-wrap:anywhere;';document.body.appendChild(bootNotice);}
   bootNotice.textContent=text;
  }
  // Install a passive observer before Torn's app captures fetch. The callback
  // is assigned only after all feature state exists; no requests are initiated.
  let responseHandler=null,fetchObserverInstalled=false;
  function installResponseObserver(){
-  if(fetchObserverInstalled||typeof pageWindow.fetch!=='function')return;
-  const nativeFetch=pageWindow.fetch;
+  if(fetchObserverInstalled)return;
+  let nativeFetch;
+  try{nativeFetch=pageWindow.fetch;}catch(e){reportIssue('Game response bridge',e);return;}
+  if(typeof nativeFetch!=='function')return;
   const observer=function(...args){
    const responsePromise=Reflect.apply(nativeFetch,this,args);
    if(responseHandler&&onRoute())safeTask('Game response bridge',()=>responseHandler(args,responsePromise));
@@ -61,15 +77,21 @@
   };
   try{pageWindow.fetch=observer;fetchObserverInstalled=true;}catch(e){reportIssue('Game response bridge',e);}
  }
- installResponseObserver();
  function start(){
-  if(started||!onRoute())return;
+  if(!onRoute())return;
+  if(started){safeTask('Game response bridge',installResponseObserver);if(runtime.ready&&recoverPanel)safeTask('Panel recovery',recoverPanel);return;}
   if(!document.body||!document.documentElement||!document.head){setTimeout(start,100);return;}
-  started=true;isPDA=detectPDA();installResponseObserver();runtime.phase='building settings';
-  showBootNotice('Christmas Town Item Compass '+VERSION+' — loading…');
-  try{initialize();}
+  started=true;isPDA=isPDA||!!detectPDA();runtime.phase='building settings';
+  try{showBootNotice('Christmas Town Item Compass '+VERSION+' — loading…');installResponseObserver();initialize();}
   catch(error){runtime.phase='startup error';reportIssue('Startup',error);showBootNotice('Christmas Town Item Compass '+VERSION+' could not finish loading: '+runtime.issues.Startup+' · Screenshot this message and send it to the script author.');}
  }
+ // RWPH-style readiness and restore events. Retry the existing mount,
+ // not a second launcher or a fixed-position imitation of the inline UI.
+ for(const e of ['DOMContentLoaded','flutterInAppWebViewPlatformReady'])document.addEventListener(e,start);
+ for(const e of ['load','pageshow','focus'])window.addEventListener(e,start);
+ try{window.__PDA_platformReadyPromise?.then?.(start,()=>{});}catch(_){}
+ // Hook early if allowed, but failure is never fatal for the UI.
+ safeTask('Game response bridge',installResponseObserver);
  function initialize(){
  const offSeasonTest=/(?:^|[?&])ct_compass_test=1(?:&|$)/.test(location.search);
  const trackPDAInteraction=e=>{
@@ -81,7 +103,7 @@
  };
  for(const event of ['pointerdown','pointerup','touchstart','touchmove','touchend','keydown','click','wheel'])document.addEventListener(event,trackPDAInteraction,{capture:true,passive:true});
  document.addEventListener('visibilitychange',()=>{if(document.hidden){lastPDAInteraction=0;runtime.suspended=true;}else{runtime.suspended=false;if(runtime.ready)safeTask('Panel',mountPanel);}});
- window.addEventListener('blur',()=>{lastPDAInteraction=0;});
+ window.addEventListener('blur',()=>{if(!isPDA)lastPDAInteraction=0;});
  window.addEventListener('pagehide',()=>{lastPDAInteraction=0;runtime.suspended=true;});
  window.addEventListener('pageshow',()=>{runtime.suspended=false;if(runtime.ready){safeTask('Panel',mountPanel);safeTask('Compass',scan);}});
  const defs={
@@ -102,6 +124,8 @@
  function persist(){try{localStorage.setItem(STORE,JSON.stringify(settings));}catch(_){ }}
  const css=document.createElement('style');css.id=ID+'-style';css.textContent=`
  #${ID}-panel{box-sizing:border-box;width:100%;margin:6px 0 9px;background:var(--ct-panel-bg,#1b2630);color:#e8f4fb;border:1px solid #536d7c;border-radius:7px;font:12px Arial,system-ui,sans-serif;overflow:hidden;clear:both}
+ #${ID}-panel[hidden]{display:none!important}
+ #${ID}-panel[data-pda-mount]{display:block!important;visibility:visible!important;opacity:1!important;position:relative!important;inset:auto!important;float:none!important;min-width:0!important;max-width:100%!important;flex:0 0 auto;order:0}
  #${ID}-panel *{box-sizing:border-box}
  @media(max-width:600px){#${ID}-panel{min-width:0;max-width:100%}#${ID}-panel .bftd-top{gap:5px;padding:7px;flex-wrap:wrap}#${ID}-panel .bftd-top strong{white-space:normal;width:100%}#${ID}-panel .cti-table-wrap{max-width:100%;-webkit-overflow-scrolling:touch}#${ID}-panel .cti-controls{max-width:100%;overflow-wrap:anywhere}#${ID}-panel button{min-height:32px}}
  #${ID}-panel button{font:inherit;cursor:pointer;border:1px solid #547187;border-radius:5px;color:#ecf7ff;background:#2b4456;padding:5px 9px}
@@ -158,7 +182,7 @@
  .items-layer .ct-item[data-bftd-ct-type]::after{content:""!important;display:block!important;position:absolute!important;inset:calc(-1 * var(--bftd-ring-offset))!important;box-sizing:border-box!important;border:3px solid var(--bftd-item-color)!important;border-radius:50%!important;box-shadow:0 0 8px 1px var(--bftd-item-color),inset 0 0 4px var(--bftd-item-color)!important;opacity:1!important;pointer-events:none!important;transform:none!important;animation:none!important;transition:none!important;z-index:3!important}
  .items-layer .ct-item[data-bftd-ct-nearest="true"]::after{border-width:4px!important;box-shadow:0 0 13px 2px var(--bftd-item-color)!important}
  `;
- document.documentElement.appendChild(css);
+ (document.head||document.documentElement).appendChild(css);
  const panel=document.createElement('section');panel.id=ID+'-panel';panel.setAttribute('aria-label','Christmas Town compass settings');
  panel.innerHTML=`<div class="bftd-top"><strong>🎄 Christmas Town Item Compass</strong><small id="${ID}-status">Waiting for game map…</small><button type="button" id="${ID}-inventory-toggle" aria-expanded="false">📦 Inventory ▾</button><button type="button" id="${ID}-map-shortcut" title="Toggle bigger map" aria-label="Toggle bigger map">🏞️ Bigger Map</button><button type="button" id="${ID}-toggle" aria-expanded="false">⚙ Settings ▾</button></div><div class="bftd-body"><strong>Highlight colours</strong><div class="bftd-grid" id="${ID}-colors"></div><strong>Show item types</strong><div class="bftd-filters" id="${ID}-filters"></div><div class="bftd-actions"><label>Ring spacing <input type="range" min="2" max="12" step="1" id="${ID}-ringsize"> <span id="${ID}-sizevalue"></span>px</label><label><input type="checkbox" id="${ID}-enabled"> Show compass and rings</label><label><input type="checkbox" id="${ID}-sound"> Alert on new target</label><label>Sound volume <input type="range" min="0" max="100" step="5" id="${ID}-volume"> <span id="${ID}-volumevalue"></span>%</label><button type="button" id="${ID}-reset">Reset colours</button></div><p class="bftd-note">Scans all item layers already loaded on the active map, including off-screen elements. Does not reveal hidden or unloaded objects, make extra requests, or move/collect for you.</p></div>`;
  const compass=document.createElement('div');compass.id=ID+'-compass';compass.innerHTML='<div class="bftd-needle"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M 25 16 L 7 7 L 12 16 L 7 25 Z" fill="currentColor" stroke="#06141a" stroke-width="1.3"/></svg></div>';
@@ -294,11 +318,19 @@
  function applyColors(){const root=gameRoot();if(root)root.style.setProperty('--bftd-ring-offset',settings.ringSize+'px');compass.style.setProperty('--bftd-compass-color','#ffffff');document.querySelectorAll('.items-layer .ct-item[data-bftd-ct-type]').forEach(el=>{const k=el.dataset.bftdCtType;if(settings.colors[k])el.style.setProperty('--bftd-item-color',settings.colors[k]);el.style.setProperty('--bftd-ring-offset',settings.ringSize+'px');});}
  function gameRoot(){return document.querySelector('#christmastownroot');}
  function mountPanel(){
-  if(!onRoute()||!document.body)return false;
+  if(!onRoute()||!document.body){panel.hidden=true;return false;}
+  panel.hidden=false;
+  if(!css.isConnected)(document.head||document.documentElement).appendChild(css);
   const root=gameRoot();isPDA=isPDA||detectPDA();
-  // Mobile map wrappers can clip controls or force them into a fixed-height column.
-  // Insert before the actual game root in normal page flow on PDA.
-  if(root&&isPDA&&root.parentElement){const host=root.parentElement;if(panel.parentElement!==host||panel.nextElementSibling!==root)host.insertBefore(panel,root);return true;}
+  if(isPDA)panel.setAttribute('data-pda-mount','1');
+  // Mobile: use the native CT root in normal flow. If it is clipped by an
+  // app wrapper, use the same native game-wrapper anchor as desktop.
+  if(root&&isPDA&&root.parentElement&&pdaFallbackRoot!==root){
+   const host=root.parentElement;
+   if(panel.parentElement!==host||panel.nextElementSibling!==root)host.insertBefore(panel,root);
+   if(isDrawn(panel))return true;
+   if(root.querySelector('#ct-wrap,.ct-wrap'))pdaFallbackRoot=root;
+  }
   if(!root){const host=document.querySelector('#mainContainer, #mainContainerWrapper, .content-wrapper, main')||document.body;if(panel.parentElement!==host)host.insertBefore(panel,host.firstChild);return true;}
   const map=root.querySelector('#ct-wrap,.ct-wrap');const host=map?.parentElement||root.querySelector('[class*="appCTContainer"]')||root;const anchor=map||host.children[1]||null;if(panel.parentElement!==host||(map&&panel.nextElementSibling!==map))host.insertBefore(panel,anchor);return true;
  }
@@ -371,7 +403,7 @@
   return true;
  }
  function clearRing(el){el.removeAttribute('data-bftd-ct-type');el.removeAttribute('data-bftd-ct-nearest');el.style.removeProperty('--bftd-item-color');el.style.removeProperty('--bftd-ring-offset');}
- function scan(){if(!document.hidden&&onRoute())mountPanel();if(!active()){compass.style.display='none';priorTarget=null;return;}
+ function scan(){if(!onRoute()){panel.hidden=true;compass.style.display='none';priorTarget=null;return;}if(!document.hidden)mountPanel();if(!active()){compass.style.display='none';priorTarget=null;return;}
   const root=gameRoot();if(!root){status.textContent='Inventory available · game map unavailable';compass.style.display='none';return;}const layers=[...root.querySelectorAll('.items-layer')];
   if(!layers.length){status.textContent='Waiting for item layer…';compass.style.display='none';priorTarget=null;return;}
   // Christmas Town Helper highlights every .items-layer .ct-item in the active
@@ -1029,7 +1061,7 @@
     const sty=getComputedStyle(el),ps={};for(const p of ['before','after']){const x=getComputedStyle(el,'::'+p);ps[p]={content:x.content==='none'||x.content==='normal'?x.content:'present',background:x.backgroundImage,shadow:x.boxShadow,position:x.position,width:x.width,height:x.height};}
     entries.push({tag:el.tagName,classes:el.getAttribute('class'),size:[Math.round(r.width),Math.round(r.height)],position:sty.position,background:sty.backgroundImage,shadow:sty.boxShadow,pointerEvents:sty.pointerEvents,opacity:sty.opacity,marked:el.getAttribute('data-bftd-map-shade'),pseudo:ps});
    }out.push({viewport:[Math.round(rr.width),Math.round(rr.height)],entries});
-  }return JSON.stringify({version:'1.4.2',maps:out},null,2);
+  }return JSON.stringify({version:'1.4.3',maps:out},null,2);
  }
  town.querySelector('#'+ID+'-map-diagnostics').addEventListener('click',async e=>{const btn=e.currentTarget;
   try{await navigator.clipboard.writeText(mapAppearanceDiagnostics());btn.textContent='Copied map diagnostics';}
@@ -2221,8 +2253,19 @@
  const townTimer=setInterval(refreshTownFeatures,650);
  window.addEventListener('pagehide',()=>{releaseDirection();joystick.style.display='none';});
  runtime.phase='ready';runtime.ready=true;
- safeTask('Panel',mountPanel);safeTask('Compass',scan);safeTask('Town tools',refreshTownFeatures);updateDiagnostics();
- if(panel.isConnected){if(bootNotice)bootNotice.remove();}else showBootNotice('Christmas Town Item Compass '+VERSION+' — panel could not mount. Open the page again and send a screenshot.');
+ recoverPanel=()=>{if(!onRoute())return;mountPanel();safeTask('Compass',scan);safeTask('Town tools',refreshTownFeatures);updateDiagnostics();
+  if(panel.isConnected&&isDrawn(panel)){if(bootNotice)bootNotice.remove();bootNotice=null;}
+  else if(!document.hidden)showBootNotice('Christmas Town Item Compass '+VERSION+' is running but the inline panel is not visible. Screenshot this message for diagnosis.');
+ };
+ safeTask('Panel recovery',recoverPanel);
  }
  start();
+ // Bounded retries for slow PDA WebView startup, late bridge, and React mounts.
+ for(const delay of [250,750,1500,3000,6000,10000])setTimeout(start,delay);
+ } // activate()
+ // PDA can inject early or on the prior page. Register only lightweight
+ // route-entry checks; unrelated Torn pages never initialize features.
+ activate();
+ for(const e of ['DOMContentLoaded','flutterInAppWebViewPlatformReady'])document.addEventListener(e,activate);
+ for(const e of ['load','pageshow','popstate','hashchange','focus'])window.addEventListener(e,activate);
 })();
