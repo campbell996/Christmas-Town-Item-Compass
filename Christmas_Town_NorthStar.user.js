@@ -132,8 +132,6 @@
    syncStatus();
   }catch(e){fail(e);}
  }
- // RWPH v1.1.676 launcher lifecycle: coalesced native DOM navigation observer,
- // platform-ready, normal page events and the same bounded retry sequence.
  function scheduleLauncherSync(){
   if(state.queued)return;
   state.queued=true;
