@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town Item Compass
 // @namespace    https://www.torn.com/
-// @version      1.2.10
+// @version      1.3.1
 // @description  Inline Christmas Town settings, eight customizable item-ring colors, per-item alert sounds, item compass, account-locked inventory, and Town Tools, in-place three-digit chest decoder and active-page reward capture, Garland, Typocalypse and Santa Clawz guidance. Active page only.
 // @author       BFTD
 // @match        https://www.torn.com/*
@@ -13,10 +13,10 @@
  'use strict';
  const offSeasonTest=new URLSearchParams(location.search).get('ct_compass_test')==='1';
  if(!location.pathname.endsWith('/christmas_town.php')&&!offSeasonTest)return;
- const ID='bftd-ct-v1210', STORE='bftd-ct-inline-v110';
- if (window.__BFTD_CT_COMPASS_V1210__) return;
- window.__BFTD_CT_COMPASS_V1210__=true;
- // Local storage only: no credentials, network calls, background work, auto-movement, auto-pickup or game control.
+ const ID='bftd-ct-v131', STORE='bftd-ct-inline-v110';
+ if (window.__BFTD_CT_COMPASS_V131__) return;
+ window.__BFTD_CT_COMPASS_V131__=true;
+ // Inventory stored per-account locally; optional user-clicked public catalog lookup. No Torn game requests or game automation.
  const defs={
   gift:['Mystery gift','#06ff00'],bronzeChest:['Bronze chest','#fd7501'],
   silverChest:['Silver chest','#393738'],goldChest:['Gold chest','#fed600'],
@@ -312,6 +312,8 @@
  }
  let identity=null,accountId='';
  let ledger=[],customPrices={},loadedId='';
+ let itemCatalog={},catalogFetchedAt=0;let findsSort='total',findsSortDesc=true;
+ const recentResponseRewards=new Map();
  const inv=document.createElement('div'); inv.className='cti-drawer';inv.innerHTML=`
  <strong>🎁 Collected items, chests & Christmas Bucks purchases</strong>
  <p class="cti-muted">Records survive browser restarts and are locked to the active Torn account detected from this page. This is an earned-rewards history, not a snapshot of current inventory. Only explicit reward confirmations are auto-recorded; merely seeing an item never counts as collecting it.</p>
@@ -322,24 +324,70 @@
  <div class="cti-controls"><label>Christmas Bucks spent <input id="${ID}-bucks" type="number" min="0" max="999999" value="0"></label><label>Manual unit value $ <input id="${ID}-manual" type="number" min="0" step="1" placeholder="Optional"></label><button id="${ID}-saveprice" type="button">Save item price</button></div>
  <p class="cti-muted">Example: select “Christmas Bucks purchase,” type “Bottle of Beer,” quantity 3, and total Bucks spent 9. A chest's pickup/opening is recorded separately from its contents. Record the chest once without an item name, then record each reward with its chest type and item name.</p>
  <strong class="cti-heading">Torn item values</strong>
- <p class="cti-muted">Automatically reads a market value only when it is explicitly shown alongside a reward on the active page. Otherwise the item remains Unpriced. Optional manual price corrections are available; no API key or additional requests are used.</p>
+ <p class="cti-muted">Item-ID-based finds page, like Helper+: image, name, amount, unit price and total value. Uses an existing Helper+ item catalog when available, or an optional manually refreshed public catalog. Catalog prices are snapshots, not guaranteed live quotes. Unknown items remain Unpriced. Manual overrides are preserved.</p>
+ <div class="cti-controls"><button id="${ID}-refresh-catalog" type="button">Refresh item value catalog</button><span id="${ID}-catalog-state" class="cti-muted">Item values: local catalog / manual overrides</span></div>
+ <div class="cti-table-wrap"><table class="cti-table" id="${ID}-finds-table"><thead><tr><th>Image</th><th data-sort="name" tabindex="0">Item name ↕</th><th data-sort="qty" tabindex="0">Amount ↕</th><th data-sort="unit" tabindex="0">Price ↕</th><th data-sort="total" tabindex="0">Total ↕</th></tr></thead><tbody id="${ID}-finds-rows"></tbody></table></div>
+ <div class="cti-cards" id="${ID}-finds-summary"></div>
  <div class="cti-table-wrap"><table class="cti-table"><thead><tr><th>Type / item</th><th>Qty</th><th>Bucks spent</th><th>MV per item</th><th>Combined MV</th></tr></thead><tbody id="${ID}-rows" class="cti-rows"></tbody></table></div>
  <strong class="cti-heading">Collection history (this browser only)</strong><div class="cti-table-wrap"><table class="cti-table"><thead><tr><th>Time</th><th>Type</th><th>Item / quantity</th><th>Bucks</th><th></th></tr></thead><tbody id="${ID}-history" class="cti-rows"></tbody></table></div>
  <div class="cti-controls"><button id="${ID}-export" type="button">Export account backup (JSON)</button><label class="cti-card">Import same-account backup <input id="${ID}-import" type="file" accept=".json,application/json" style="max-width:210px"></label></div>
- <p class="cti-muted">Only account-separated local browser storage is used. No cloud, credentials, or network requests. Export/import transfers a backup manually; only records matching the currently logged-in Torn ID are accepted. Backups are not proof of account ownership.</p>
+ <p class="cti-muted">Only account-separated local browser storage is used. No cloud or credentials. An optional button requests public item-price metadata from the Helper+ catalog; no additional Torn requests. Export/import transfers a backup manually; only records matching the currently logged-in Torn ID are accepted. Backups are not proof of account ownership.</p>
  <div class="cti-card" id="${ID}-test-zone"><strong>Off-season inventory test</strong><p class="cti-muted">You can test collection counting even when Christmas Town is closed. Simulated rewards are marked TEST, remain separate from genuine auto-detected events, and are included in the displayed totals until deleted. Tests use no Torn requests.</p><div class="cti-controls"><button type="button" id="${ID}-test-gift">Test mystery gift</button><button type="button" id="${ID}-test-chest">Test bronze chest</button><button type="button" id="${ID}-test-key">Test silver key</button><button type="button" id="${ID}-test-pickup">Test cocktail pickup</button><button type="button" id="${ID}-test-purchase">Test Bucks purchase</button></div><div class="cti-controls"><input id="${ID}-test-message" type="text" maxlength="240" placeholder="You find a Bottle of Christmas Cocktail" aria-label="Simulated Torn reward message"><button type="button" id="${ID}-test-custom">Test this reward message</button></div><div class="cti-controls"><button type="button" id="${ID}-test-clear">Remove TEST entries only</button></div></div><div id="${ID}-notice" class="cti-alert" role="status"></div>
  <div class="cti-clear-zone"><button id="${ID}-clear" class="cti-danger" type="button">Clear Inventory</button><div id="${ID}-clear-confirm" class="cti-confirm" hidden role="group" aria-label="Confirm clearing inventory"><strong>Are you sure?</strong><p class="cti-muted">This will permanently clear the collected items and reward history for your currently logged-in Torn account on this browser. This cannot be undone. Saved item prices, compass settings and alert sounds will stay unchanged.</p><div class="cti-confirm-actions"><button id="${ID}-clear-yes" class="cti-danger" type="button">Yes, clear inventory</button><button id="${ID}-clear-no" type="button">No, keep inventory</button></div></div></div>`;
  panel.append(inv);
  const $=suffix=>panel.querySelector('#'+ID+'-'+suffix);
  const accountState=$('account-state'),rows=$('rows'),history=$('history'),stats=$('stats');
  const notice=$('notice');
+ const catalogKey='ct-compass-items-catalog-v131';
+ function refreshCatalogFromLocal(){
+  for(const key of [catalogKey,'ctHelperItemInfo']){
+   try{
+    const data=JSON.parse(localStorage.getItem(key)||'null');
+    const items=data?.items;
+    if(items&&typeof items==='object'&&!Array.isArray(items)){
+     for(const [id,row] of Object.entries(items)){
+      if(!/^\d{1,8}$/.test(id)||!row||typeof row!=='object')continue;
+      const value=Number(row.value);
+      itemCatalog[id]={name:String(row.name||'Item #'+id).slice(0,120),value:Number.isFinite(value)&&value>=0?Math.round(value):null};
+     }
+     if(data.fetchedAt)catalogFetchedAt=Number(data.fetchedAt)||0;
+    }
+   }catch(_){}
+  }
+  const status=$('catalog-state');if(status)status.textContent=Object.keys(itemCatalog).length+' catalog item IDs'+(catalogFetchedAt?' · updated '+new Date(catalogFetchedAt).toLocaleDateString():' · update time unknown');
+ }
+ refreshCatalogFromLocal();
+ $('refresh-catalog').addEventListener('click',()=>{
+  if(!accountValid(accountId)){message('Account identity unavailable. Cannot update catalog.',true);return;}
+  const btn=$('refresh-catalog');btn.disabled=true;btn.textContent='Refreshing…';
+  const finish=()=>{btn.disabled=false;btn.textContent='Refresh item value catalog';};
+  const url='https://script.google.com/macros/s/AKfycbyRfg1Cx2Jm3IuCWASUu8czKeP3wm5jKsie4T4bxwZHzXTmPbaw4ybPRA/exec?key=getItems';
+  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),18000);
+  fetch(url,{mode:'cors',credentials:'omit',signal:controller.signal}).then(res=>{
+   if(!res.ok)throw Error('Catalog unavailable (HTTP '+res.status+')');
+   return res.json();
+  }).then(data=>{
+    if(!Array.isArray(data.items)||data.items.length<1)throw Error('No item values returned');
+    const items={};
+    for(const record of data.items){const [id,name,value]=record;if(!/^\d{1,8}$/.test(String(id)))continue;const n=Number(value);if(!Number.isFinite(n)||n<0)continue;items[id]={name:String(name).slice(0,120),value:Math.round(n)};}
+    if(!Object.keys(items).length)throw Error('No usable item entries');
+    const fetchedAt=Date.now();localStorage.setItem(catalogKey,JSON.stringify({items,fetchedAt}));
+    refreshCatalogFromLocal();renderLedger();message('Updated '+Object.keys(items).length+' public catalog values.');
+  }).catch(e=>message('Catalog refresh unavailable (possibly blocked by browser CORS): '+e.message+'. Existing prices retained.',true))
+   .finally(()=>{clearTimeout(timer);finish();});
+ });
+ for(const th of panel.querySelectorAll('#'+ID+'-finds-table [data-sort]')){
+  const sort=()=>{const key=th.dataset.sort;if(findsSort===key)findsSortDesc=!findsSortDesc;else{findsSort=key;findsSortDesc=key!=='name';}renderLedger();};
+  th.addEventListener('click',sort);th.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();sort();}});
+ }
+
  function message(s,error=false){notice.textContent=s;notice.dataset.error=String(error);}
  function accountValid(id){return /^\d{1,12}$/.test(String(id));}
  function safeEntry(r){
   if(!r||typeof r!=='object'||typeof r.id!=='string'||!TYPES.includes(r.type))return null;
   const qty=Number(r.qty),bucks=Number(r.bucks)||0;
   if(!Number.isInteger(qty)||qty<1||qty>9999||!Number.isFinite(bucks)||bucks<0||bucks>999999)return null;
-  return {id:r.id.slice(0,100),date:typeof r.date==='string'?r.date.slice(0,30):new Date().toISOString(),type:r.type,name:String(r.name||'').slice(0,100),qty,bucks:Math.round(bucks),source:r.source==='test'?'test':r.source==='auto'?'auto':'manual'};
+  return {itemId:/^\d{1,8}$/.test(String(r.itemId||''))?String(r.itemId):'',id:r.id.slice(0,100),date:typeof r.date==='string'?r.date.slice(0,30):new Date().toISOString(),type:r.type,name:String(r.name||'').slice(0,100),qty,bucks:Math.round(bucks),source:r.source==='test'?'test':r.source==='auto'?'auto':'manual'};
  }
  function loadAccount(){
   ledger=[];customPrices={};loadedId=accountId;
@@ -384,6 +432,35 @@
   summary.push(['Known market value',money(prized)]);
   stats.innerHTML=summary.map(([label,val])=>`<div class="cti-card">${esc(label)}<b>${esc(val)}</b></div>`).join('');
   if(unknown)stats.insertAdjacentHTML('beforeend',`<div class="cti-card">Unpriced rewards<b>${unknown}</b></div>`);
+  // Helper+-style Items Found table: aggregate by actual Torn item ID wherever available.
+  const finds=new Map();
+  for(const event of ledger){
+   if(!event.name&&!event.itemId)continue;
+   const cat=event.itemId?itemCatalog[event.itemId]:null;
+   const name=String(cat?.name||event.name||('Item #'+event.itemId));
+   const key=event.itemId?'id:'+event.itemId:'name:'+name.toLowerCase();
+   let row=finds.get(key);
+   if(!row){row={id:event.itemId||'',name,qty:0,unit:null,total:null};finds.set(key,row);}
+   row.qty+=event.qty;
+  }
+  let findsTotal=0,findsPriced=0,findsItems=0,findsUnknown=0;
+  for(const row of finds.values()){
+   findsItems+=row.qty;
+   const override=getPrice(row.name);
+   const catalog=row.id?itemCatalog[row.id]:null;
+   row.unit=override?override.value:(typeof catalog?.value==='number'?catalog.value:null);
+   row.total=row.unit===null?null:row.unit*row.qty;
+   if(row.total!==null){findsTotal+=row.total;findsPriced+=row.qty;}else findsUnknown+=row.qty;
+  }
+  const findsRows=[...finds.values()].sort((a,b)=>{
+   let aValue=a[findsSort],bValue=b[findsSort];
+   let diff=typeof aValue==='string'?aValue.localeCompare(bValue):(aValue===null?-1:bValue===null?1:aValue-bValue);
+   return (findsSortDesc?-1:1)*diff;
+  });
+  $('finds-rows').innerHTML=findsRows.map(row=>`<tr><td>${row.id?`<img loading="lazy" width="38" height="38" alt="" src="/images/items/${row.id}/medium.png">`:'—'}</td><td>${esc(row.name)}${row.id?` <small>#${row.id}</small>`:''}</td><td>${row.qty.toLocaleString()}</td><td>${row.unit===null?'Unpriced':money(row.unit)}</td><td>${row.total===null?'Unpriced':money(row.total)}</td></tr>`).join('')||'<tr><td colspan="5">No recorded Torn items yet.</td></tr>';
+  const avg=findsPriced?Math.round(findsTotal/findsPriced):null;
+  $('finds-summary').innerHTML=[['Total value (priced items)',money(findsTotal)],['Number of items',findsItems],['Average priced item value',avg===null?'Unpriced':money(avg)],['Items without a value',findsUnknown]].map(([k,v])=>`<div class="cti-card">${esc(k)}<b>${esc(v)}</b></div>`).join('');
+
   const latest=ledger.slice(-40).reverse();
   history.replaceChildren();
   for(const entry of latest){
@@ -444,11 +521,11 @@
  }
  refreshIdentity();
  const identityTimer=setInterval(refreshIdentity,2500);
- function uniqueEntry(type,name,qty,bucks,signature){
+ function uniqueEntry(type,name,qty,bucks,signature,itemId=''){
   if(!accountValid(accountId)||!identity||ledger.length>=10000)return false;
   if(!TYPES.includes(type)||!Number.isInteger(qty)||qty<=0||qty>9999)return false;
   if(ledger.some(e=>e.id==='auto:'+signature))return false;
-  ledger.push({id:'auto:'+signature,date:new Date().toISOString(),type,name:String(name||'').slice(0,100),qty,bucks,source:'auto'});
+  ledger.push({itemId:/^\d{1,8}$/.test(String(itemId))?String(itemId):'',id:'auto:'+signature,date:new Date().toISOString(),type,name:String(name||'').slice(0,100),qty,bucks,source:'auto'});
   if(saveLedger()){renderLedger();message('Recorded: '+type+(name?' — '+name:'')+' ×'+qty);return true;}
   ledger.pop();return false;
  }
@@ -512,6 +589,7 @@
    if(el.querySelector(validRewardSelector))continue;
    const raw=(el.innerText||el.textContent||'').trim();if(raw.length>280)continue;
    const result=parseRewardText(raw);if(!result)continue;
+   if(result.name&&Date.now()-(recentResponseRewards.get(result.name.toLowerCase())||0)<2000)continue;
    const signature=[accountId,result.type,result.name,result.qty,result.bucks,raw].join('|').toLowerCase();
    // Prevent repeat scans or re-renders counting the same live notification.
    if(seenMessages.has(signature))continue;seenMessages.add(signature);
@@ -557,6 +635,7 @@
   const current=visibleGameReward();
   if(!current){visibleRewardSignature='';visibleRewardClearAt=Date.now();return;}
   const r=current.parsed,signature=[accountId,r.type,r.name,r.qty,r.bucks,current.text].join('|').toLowerCase();
+  if(r.name&&Date.now()-(recentResponseRewards.get(r.name.toLowerCase())||0)<2000){visibleRewardSignature=signature;return;}
   if(signature===visibleRewardSignature)return;
   visibleRewardSignature=signature;
   // Never count a reward that was already visible when the script loaded.
@@ -613,7 +692,7 @@
  // Christmas Town Helper+ (MIT). No source code from that script is embedded.
  // Active document only, no new fetch/XHR, no automatic game actions.
  const TOOLS_KEY='ct-compass-town-tools-v125';
- const toolsDefault={autoGameHints:true,garlandHints:true,typoHints:true,clawHints:true,showNearby:true,showNPCs:true,showSanta:true,wideMap:false,hideFog:false,joystick:false,wordHints:true,hangmanHints:true,cleanWreath:false,cleanSnowball:false,showStatus:true,npcColor:'#ff7d45',santaColor:'#ffdf60'};
+ const toolsDefault={autoGameHints:true,garlandHints:true,typoHints:true,clawHints:true,showNearby:true,showNPCs:true,showSanta:true,showGrinch:true,wideMap:false,hideFog:false,joystick:false,wordHints:true,hangmanHints:true,cleanWreath:false,cleanSnowball:false,showStatus:true,npcColor:'#ff7d45',santaColor:'#ffdf60',grinchColor:'#58e26e'};
  let toolsStored={};try{toolsStored=JSON.parse(localStorage.getItem(TOOLS_KEY)||'{}')||{};}catch(_){}
  const townPrefs={...toolsDefault,...toolsStored};
  function saveTools(){try{localStorage.setItem(TOOLS_KEY,JSON.stringify(townPrefs));}catch(_){}}
@@ -654,9 +733,9 @@
  const town=document.createElement('section');town.className='ct-town';town.id=ID+'-town';
  town.innerHTML=`<div class="ct-town-toolbar"><b>Town Tools</b><button type="button" data-tab="near">Nearby</button><button type="button" data-tab="chest">Chest code</button><button type="button" data-tab="games">Mini-game hints</button><button type="button" data-tab="display">Map & controls</button></div>
  <div class="ct-town-grid">
- <div class="ct-town-card" data-section="near"><h4>📍 Nearby objects</h4><div id="${ID}-nearby" class="ct-town-scroll">Waiting for Christmas Town map…</div><p class="ct-town-note">Only objects already drawn on the active map. Coordinates are relative to your character.</p><h4>🎅 NPC highlights</h4><label><input data-pref="showSanta" type="checkbox"> Santa <input type="color" data-pref="santaColor"></label><label><input data-pref="showNPCs" type="checkbox"> Other NPCs <input type="color" data-pref="npcColor"></label><div id="${ID}-bonuses" class="ct-town-note"></div></div>
+ <div class="ct-town-card" data-section="near"><h4>📍 Nearby objects</h4><div id="${ID}-nearby" class="ct-town-scroll">Waiting for Christmas Town map…</div><p class="ct-town-note">Only objects already drawn on the active map. Coordinates are relative to your character.</p><h4>🎅 NPC highlights</h4><label><input data-pref="showSanta" type="checkbox"> Santa <input type="color" data-pref="santaColor"></label><label><input data-pref="showNPCs" type="checkbox"> Other NPCs <input type="color" data-pref="npcColor"></label><label><input data-pref="showGrinch" type="checkbox"> Grinch <input type="color" data-pref="grinchColor"></label><div id="${ID}-bonuses" class="ct-town-note"></div></div>
  <div class="ct-town-card" data-section="chest" hidden><h4>🗃️ Combination Chest Decoder</h4><p class="ct-town-note">The decoder can automatically open beside a visible combination-chest popup. Move it by dragging the title bar, or open it manually.</p><button type="button" id="${ID}-open-decoder">Open chest decoder</button> <label class="ct-town-note" style="display:inline-flex;align-items:center;gap:4px"><input type="checkbox" id="${ID}-chest-auto" checked> Auto-open beside combination chests</label><p class="ct-town-note">Click the suggestion to copy it into the decoder, try the code yourself in Torn, and set each result to red, orange or green before pressing CHECK. The tool never opens chests or submits guesses automatically.</p></div>
- <div class="ct-town-card" data-section="games" hidden><h4>🎮 Mini-game hints</h4><label><input type="checkbox" data-pref="autoGameHints"> Read visible game details automatically</label><div id="${ID}-game-status" class="ct-town-result" aria-live="polite">No active minigame detected.</div><label><input type="checkbox" data-pref="wordHints"> Word Fixer</label><input id="${ID}-jumble" placeholder="Type scrambled word"><div id="${ID}-word-answer" class="ct-town-result"></div><label><input type="checkbox" data-pref="hangmanHints"> Hangman suggestions</label><input id="${ID}-hang-pattern" placeholder="Pattern e.g. _ A _ _ A"><input id="${ID}-hang-wrong" placeholder="Wrong letters e.g. B C D"><div id="${ID}-hang-answer" class="ct-town-result"></div><h4>⏱️ Typocalypse</h4><label><input type="checkbox" data-pref="typoHints"> Live word queue</label><div id="${ID}-typo" class="ct-town-result"></div><h4>🎁 Santa Clawz</h4><label><input type="checkbox" data-pref="clawHints"> Visible game guide</label><div id="${ID}-claw" class="ct-town-result"></div><h4>🎄 Garland Assemble</h4><label><input type="checkbox" data-pref="garlandHints"> Tile orientations and board guide</label><div id="${ID}-garland" class="ct-town-result"></div><p class="ct-town-note">Read-only assistance from the currently visible game. No automatic play, clicks, answer submissions or extra requests. Puzzle suggestions may need checking when the game changes its markup.</p></div>
+ <div class="ct-town-card" data-section="games" hidden><h4>🎮 Mini-game hints</h4><label><input type="checkbox" data-pref="autoGameHints"> Read visible game details automatically</label><div id="${ID}-game-status" class="ct-town-result" aria-live="polite">No active minigame detected.</div><label><input type="checkbox" data-pref="wordHints"> Word Fixer</label><input id="${ID}-jumble" placeholder="Type scrambled word"><div id="${ID}-word-answer" class="ct-town-result"></div><label><input type="checkbox" data-pref="hangmanHints"> Hangman suggestions</label><input id="${ID}-hang-pattern" placeholder="Pattern e.g. _ A _ _ A"><input id="${ID}-hang-wrong" placeholder="Wrong letters e.g. B C D"><div id="${ID}-hang-answer" class="ct-town-result"></div><h4>⏱️ Typocalypse</h4><label><input type="checkbox" data-pref="typoHints"> Live word queue</label><div id="${ID}-typo" class="ct-town-result"></div><h4>🎁 Santa Clawz</h4><label><input type="checkbox" data-pref="clawHints"> Visible game guide</label><div id="${ID}-claw" class="ct-town-result"></div><h4>🎄 Garland Assemble</h4><label><input type="checkbox" data-pref="garlandHints"> Live 5×5 solver and board guide</label><div id="${ID}-garland" class="ct-town-result"></div><button type="button" id="${ID}-garland-solve">Recalculate visible garland</button><p class="ct-town-note">Read-only assistance from the currently visible game. No automatic play, clicks, answer submissions or extra requests. Puzzle suggestions may need checking when the game changes its markup.</p></div>
  <div class="ct-town-card" data-section="display" hidden><h4>🗺️ Display & manual controls</h4><label><input type="checkbox" data-pref="wideMap"> Expand map layout</label><label><input type="checkbox" data-pref="hideFog"> Hide helper fog overlays</label><label><input type="checkbox" data-pref="joystick"> Show touch D-pad</label><label><input type="checkbox" data-pref="cleanWreath"> Reduce wreath decoration opacity</label><label><input type="checkbox" data-pref="cleanSnowball"> Reduce Snowball Shooter visual clutter</label><label><input type="checkbox" data-pref="showNearby"> Show nearby object list</label><label><input type="checkbox" data-pref="showStatus"> Show ornament bonuses if visible</label><p class="ct-town-note">The D-pad only sends directional key events while physically held. No unattended movement.</p></div>
  </div>`;
  const toolToggle=document.createElement('button');toolToggle.type='button';toolToggle.textContent='🧰 Town Tools ▾';toolToggle.setAttribute('aria-expanded','false');
@@ -683,8 +762,8 @@
  }
  function markNPCs(){const root=gameRoot();if(!root)return;for(const npc of root.querySelectorAll('.ct-user.npc')){
   const svg=npc.querySelector('svg');const colors=[svg?.getAttribute('fill'),svg?.querySelector('[fill]')?.getAttribute('fill')].filter(Boolean).map(x=>x.toLowerCase());
-  const santa=colors.some(x=>x==='#fa5b27');const enabled=santa?townPrefs.showSanta:townPrefs.showNPCs;
-  if(enabled){npc.dataset.bftdNpcType=santa?'santa':'npc';npc.style.setProperty('--bftd-npc-color',santa?townPrefs.santaColor:townPrefs.npcColor);}else{delete npc.dataset.bftdNpcType;npc.style.removeProperty('--bftd-npc-color');}
+  const santa=colors.some(x=>x==='#fa5b27');const identity=(npc.getAttribute('data-name')||npc.getAttribute('title')||npc.getAttribute('aria-label')||npc.textContent||'').toLowerCase();const grinch=!santa&&(/grinch/.test(identity)||npc.className.toString().toLowerCase().includes('grinch'));const enabled=santa?townPrefs.showSanta:grinch?townPrefs.showGrinch:townPrefs.showNPCs;
+  if(enabled){npc.dataset.bftdNpcType=santa?'santa':grinch?'grinch':'npc';npc.style.setProperty('--bftd-npc-color',santa?townPrefs.santaColor:grinch?townPrefs.grinchColor:townPrefs.npcColor);}else{delete npc.dataset.bftdNpcType;npc.style.removeProperty('--bftd-npc-color');}
  }}
  function nearestObjects(){const root=gameRoot();if(!root||!townPrefs.showNearby)return;
   const list=town.querySelector('#'+ID+'-nearby');const layer=root.querySelector('.items-layer');const pos=playerPosition(layer);
@@ -1094,6 +1173,741 @@
  for(const selector of ['jumble'])town.querySelector('#'+ID+'-'+selector).addEventListener('input',updateWordHint);
  for(const selector of ['hang-pattern','hang-wrong'])town.querySelector('#'+ID+'-'+selector).addEventListener('input',updateHangHint);
  updateWordHint();updateHangHint();
+
+ // Reference: Christmas Town Helper+ 3.1.5, Hardy and zstorm, MIT licence.
+ // Adapted garland logic below is a read-only advisory feature; it never clicks tiles.
+    function calculateClicks(originalGrid, solutionGrid) {
+        let a = 0;
+        let b = 0;
+        const array = [];
+        for (let i = 0; i < 25; i++) {
+            let clicks = 0;
+            const orig_cell = originalGrid.tails[a][b];
+            const sol_cell = solutionGrid.tails[a][b];
+            if (orig_cell !== null && sol_cell !== null) {
+                const img = orig_cell.imageName;
+                if (!img.includes("cross")) {
+                    const orig_rot = normaliseRotationValue(orig_cell.rotation, img);
+                    const sol_rot = normaliseRotationValue(sol_cell.rotation, img);
+                    if (orig_rot !== sol_rot) {
+                        if (img.includes("straight")) {
+                            clicks += 1;
+                        } else if (img.includes("angle")) {
+                            if (orig_rot > sol_rot) {
+                                clicks += ((360 - orig_rot) / 90) + (sol_rot / 90)
+                            } else {
+                                clicks += (sol_rot - orig_rot) / 90;
+                            }
+                        }
+                    }
+                }
+            }
+            if (clicks > 0) {
+                array.push([a, b, clicks]);
+            }
+            b += 1;
+            if (b === 5) {
+                b = 0;
+                a += 1;
+            }
+        }
+        return array;
+    }
+    function normaliseRotationValue(rotation, img) {
+        let rot = rotation;
+        if (rot >= 360) {
+            while (rot >= 360) {
+                rot -= 360;
+            }
+        }
+        if (img.includes("straight")) {
+            if (rot === 0 || rot === 180) {
+                rot = 0;
+            } else if (rot === 270 || rot === 90) {
+                rot = 90;
+            }
+        } else if (img.includes("angle")) {
+            if (rot === 0) {
+                rot = 360;
+            }
+        }
+        return rot;
+    }
+
+
+    class GarlandSolver {
+        #problemGrid;
+        #tempGrid;
+        #possible_rotations_obj;
+        constructor(grid) {
+            try {
+                // Validate grid is an object
+                if (typeof grid !== 'object' || grid === null) {
+                    throw new Error('Input must be a valid grid JSON object');
+                }
+
+                // Validate ends array
+                if (!Array.isArray(grid.ends) || grid.ends.length !== 2) {
+                    throw new Error('Grid must have exactly 2 ends');
+                }
+
+                // Validate each end
+                grid.ends.forEach((end, index) => {
+                    if (!Array.isArray(end.position) || end.position.length !== 2) {
+                        throw new Error(`End ${index} position must be an array of [x,y] coordinates`);
+                    }
+                    if (!['l', 'r', 't', 'b'].includes(end.side)) {
+                        throw new Error(`End ${index} side must be one of: l, r, t, b`);
+                    }
+                });
+
+                // Validate tails structure
+                if (!Array.isArray(grid.tails) || grid.tails.length !== 5) {
+                    throw new Error('Grid must have 5 rows in tails array');
+                }
+
+                grid.tails.forEach((row, rowIndex) => {
+                    if (!Array.isArray(row) || row.length !== 5) {
+                        throw new Error(`Row ${rowIndex} must have exactly 5 columns`);
+                    }
+
+                    row.forEach((cell, colIndex) => {
+                        if (cell !== null) {
+                            // Validate cell structure
+                            if (typeof cell !== 'object') {
+                                throw new Error(`Cell at [${rowIndex},${colIndex}] must be an object or null`);
+                            }
+
+                            // Validate required cell properties
+                            const requiredProps = ['imageName', 'rotation', 'connections'];
+                            requiredProps.forEach(prop => {
+                                if (!(prop in cell)) {
+                                    throw new Error(`Cell at [${rowIndex},${colIndex}] missing required property: ${prop}`);
+                                }
+                            });
+
+                            // Validate imageName
+                            if (typeof cell.imageName !== 'string') {
+                                throw new Error(`Cell at [${rowIndex},${colIndex}] imageName must be a string`);
+                            }
+
+                            // Validate connections
+                            if (!Array.isArray(cell.connections)) {
+                                throw new Error(`Cell at [${rowIndex},${colIndex}] connections must be an array`);
+                            }
+
+                            cell.connections.forEach(conn => {
+                                if (!['l', 'r', 't', 'b'].includes(conn)) {
+                                    throw new Error(`Cell at [${rowIndex},${colIndex}] has invalid connection direction: ${conn}`);
+                                }
+                            });
+                        }
+                    });
+                });
+
+
+                this.#problemGrid = grid;
+                this.#possible_rotations_obj = {};
+            } catch (error) {
+                throw new Error(`Invalid grid structure: ${error.message}`);
+            }
+        }
+
+        #getEnds(grid) {
+            return { "end1_x": grid.ends[0].position[0], "end1_y": grid.ends[0].position[1], "end1_dir": grid.ends[0].side, "end2_x": grid.ends[1].position[0], "end2_y": grid.ends[1].position[1], "end2_dir": grid.ends[1].side }
+        }
+        #isEnd(ends, aa, bb) {
+            if (ends.end1_x === aa && ends.end1_y === bb) return [ends.end1_dir, true];
+            if (ends.end2_x === aa && ends.end2_y === bb) return [ends.end2_dir, true];
+            return false;
+        }
+        #isNullOrOutOfBounds(grid, a, b) {
+            if (a < 0 || a > 4 || b < 0 || b > 4) return true;
+            return grid.tails[a][b] === null;
+        }
+        #removeDuplicates(array) {
+            return array.filter((item, index, self) =>
+                index === self.findIndex((t) =>
+                    t.rot === item.rot && JSON.stringify(t.connections) === JSON.stringify(item.connections)
+                )
+            )
+        }
+        #getAdjacentCell(grid, a, b, direction) {
+            switch (direction) {
+                case "r":
+                    if (this.#isNullOrOutOfBounds(grid, a, b + 1)) return null;
+                    return grid.tails[a][b + 1];
+                case "l":
+                    if (this.#isNullOrOutOfBounds(grid, a, b - 1)) return null;
+                    return grid.tails[a][b - 1];
+                case "t":
+                    if (this.#isNullOrOutOfBounds(grid, a - 1, b)) return null;
+                    return grid.tails[a - 1][b];
+                case "b":
+                    if (this.#isNullOrOutOfBounds(grid, a + 1, b)) return null;
+                    return grid.tails[a + 1][b];
+            }
+        }
+        #getOppositeDir(direction) {
+            const dir_obj = { "r": "l", "l": "r", "t": "b", "b": "t" };
+            return dir_obj[direction];
+        }
+        #getAdjacentCords(a, b, direction) {
+            switch (direction) {
+                case "r":
+                    return [a, b + 1];
+                case "l":
+                    return [a, b - 1];
+                case "t":
+                    return [a - 1, b];
+                case "b":
+                    return [a + 1, b];
+            }
+        }
+        #isSolved(gridData) {
+            let a = 0;
+            let b = 0;
+            const ends = this.#getEnds(gridData);
+            for (let i = 0; i < 25; i++) {
+                if (!this.#isNullOrOutOfBounds(gridData, a, b)) {
+                    const cell = gridData.tails[a][b];
+                    const connections = cell.connections;
+                    for (const connection of connections) {
+                        const adjacentCell = this.#getAdjacentCell(gridData, a, b, connection);
+                        if (adjacentCell === null) {
+                            if (ends.end1_x === a && ends.end1_y === b) {
+                                if (!connections.includes(ends.end1_dir)) {
+                                    return false;
+                                }
+                            } else if (ends.end2_x === a && ends.end2_y === b) {
+                                if (!connections.includes(ends.end2_dir)) {
+                                    return false;
+                                }
+                            } else {
+                                return false;
+                            }
+                        } else {
+                            const adjacentCellConnections = adjacentCell.connections;
+                            if (!adjacentCellConnections.includes(this.#getOppositeDir(connection))) {
+                                return false;
+                            }
+                        }
+                    }
+                }
+                if (b === 4) {
+                    b = 0;
+                    a += 1;
+                } else {
+                    b += 1;
+                }
+            }
+            ////
+            return true;
+        }
+
+        //////
+        #createPossibleOptions() {
+            const gridData = this.#problemGrid;
+            const ends = this.#getEnds(gridData);
+            const matrix = gridData;
+            this.#possible_rotations_obj = {};
+            let a = 0;
+            let b = 0;
+            const addToPossibleRotations = (a, b, rot, connections) => {
+                if (!this.#possible_rotations_obj[`${a}_${b}`]) {
+                    this.#possible_rotations_obj[`${a}_${b}`] = [{ "rot": rot, "connections": connections }];
+                } else {
+                    this.#possible_rotations_obj[`${a}_${b}`].push({ "rot": rot, "connections": connections });
+                }
+            };
+
+            ////the big boi loop
+            for (let i = 0; i < 25; i++) {
+                if (!this.#isNullOrOutOfBounds(gridData, a, b)) {
+                    const img = matrix.tails[a][b].imageName;
+                    if (!img.includes("cross")) {
+                        if (img.includes("angle")) {
+                            //top row. x=0
+                            if (a === 0) {
+                                if (!this.#isEnd(ends, a, b)) {
+                                    // check left cell
+                                    if (!this.#isNullOrOutOfBounds(gridData, a, b - 1)) {
+                                        addToPossibleRotations(a, b, 180, ["l", "b"]);
+                                    }
+                                    // check right cell
+                                    if (!this.#isNullOrOutOfBounds(gridData, a, b + 1)) {
+                                        addToPossibleRotations(a, b, 90, ["r", "b"]);
+                                    }
+                                } else {
+                                    const endDir = this.#isEnd(ends, a, b)[0];
+                                    if (endDir === "t") {
+                                        // check left cell
+                                        if (!this.#isNullOrOutOfBounds(gridData, a, b - 1)) {
+                                            addToPossibleRotations(a, b, 270, ["l", "t"]);
+                                        }
+                                        // check right cell
+
+                                        if (!this.#isNullOrOutOfBounds(gridData, a, b + 1)) {
+                                            addToPossibleRotations(a, b, 0, ["r", "t"]);
+                                        }
+                                    } else if (endDir === "l") {
+                                        addToPossibleRotations(a, b, 180, ["l", "b"]);
+                                    } else if (endDir === "r") {
+                                        addToPossibleRotations(a, b, 90, ["r", "b"]);
+                                    }
+                                }
+                            } else if (a === 4) {
+                                if (!this.#isEnd(ends, a, b)) {
+                                    // check left cell
+                                    if (!this.#isNullOrOutOfBounds(gridData, a, b - 1)) {
+                                        addToPossibleRotations(a, b, 270, ["l", "t"]);
+                                    }
+                                    // check right cell
+                                    if (!this.#isNullOrOutOfBounds(gridData, a, b + 1)) {
+                                        addToPossibleRotations(a, b, 0, ["r", "t"]);
+                                    }
+                                } else {
+                                    const endDir = this.#isEnd(ends, a, b)[0];
+                                    if (endDir === "b") {
+                                        // check left cell
+                                        if (!this.#isNullOrOutOfBounds(gridData, a, b - 1)) {
+                                            addToPossibleRotations(a, b, 180, ["l", "b"]);
+                                        }
+                                        // check right cell
+                                        if (!this.#isNullOrOutOfBounds(gridData, a, b + 1)) {
+                                            addToPossibleRotations(a, b, 90, ["r", "b"]);
+                                        }
+                                    } else if (endDir === "l") {
+                                        addToPossibleRotations(a, b, 270, ["l", "t"]);
+                                    } else if (endDir === "r") {
+                                        addToPossibleRotations(a, b, 0, ["r", "t"]);
+                                    }
+                                }
+                            }
+
+                            //b = 0. first column
+                            if (b === 0) {
+                                if (!this.#isEnd(ends, a, b)) {
+                                    // check top cell
+                                    if (!this.#isNullOrOutOfBounds(gridData, a - 1, b)) {
+                                        addToPossibleRotations(a, b, 0, ["r", "t"]);
+                                    }
+                                    // check bottom cell
+                                    if (!this.#isNullOrOutOfBounds(gridData, a + 1, b)) {
+                                        addToPossibleRotations(a, b, 90, ["r", "b"]);
+                                    }
+                                } else {
+                                    const endDir = this.#isEnd(ends, a, b)[0];
+                                    if (endDir === "l") {
+                                        // check top cell
+                                        if (!this.#isNullOrOutOfBounds(gridData, a - 1, b)) {
+                                            addToPossibleRotations(a, b, 270, ["l", "t"]);
+                                        }
+                                        // check bottom cell
+                                        if (!this.#isNullOrOutOfBounds(gridData, a + 1, b)) {
+                                            addToPossibleRotations(a, b, 180, ["l", "b"]);
+                                        }
+                                    } else if (endDir === "t") {
+                                        addToPossibleRotations(a, b, 0, ["r", "t"]);
+                                    } else if (endDir === "b") {
+                                        addToPossibleRotations(a, b, 90, ["r", "b"]);
+                                    }
+                                }
+                            } else if (b === 4) {
+                                if (!this.#isEnd(ends, a, b)) {
+                                    // check top cell
+                                    if (!this.#isNullOrOutOfBounds(gridData, a - 1, b)) {
+                                        addToPossibleRotations(a, b, 270, ["l", "t"]);
+                                    }
+                                    // check bottom cell
+                                    if (!this.#isNullOrOutOfBounds(gridData, a + 1, b)) {
+                                        addToPossibleRotations(a, b, 180, ["l", "b"]);
+                                    }
+                                } else {
+                                    const endDir = this.#isEnd(ends, a, b)[0];
+                                    if (endDir === 'r') {
+                                        // check top cell
+                                        if (!this.#isNullOrOutOfBounds(gridData, a - 1, b)) {
+                                            addToPossibleRotations(a, b, 0, ["r", "t"]);
+                                        }
+                                        // check bottom cell
+                                        if (!this.#isNullOrOutOfBounds(gridData, a + 1, b)) {
+                                            addToPossibleRotations(a, b, 90, ["r", "b"]);
+                                        }
+                                    } else if (endDir === "t") {
+                                        addToPossibleRotations(a, b, 270, ["l", "t"]);
+                                    } else if (endDir === "b") {
+                                        addToPossibleRotations(a, b, 180, ["l", "b"]);
+                                    }
+                                }
+                            }
+
+                            if (a !== 0 && a !== 4 && b !== 0 && b !== 4) {
+                                // check left and top cells
+                                if (!this.#isNullOrOutOfBounds(gridData, a, b - 1) && !this.#isNullOrOutOfBounds(gridData, a - 1, b)) {
+                                    addToPossibleRotations(a, b, 270, ["l", "t"]);
+                                }
+                                // left and bottom cells
+                                if (!this.#isNullOrOutOfBounds(gridData, a, b - 1) && !this.#isNullOrOutOfBounds(gridData, a + 1, b)) {
+                                    addToPossibleRotations(a, b, 180, ["l", "b"]);
+                                }
+                                // right and top cells
+                                if (!this.#isNullOrOutOfBounds(gridData, a, b + 1) && !this.#isNullOrOutOfBounds(gridData, a - 1, b)) {
+                                    addToPossibleRotations(a, b, 0, ["r", "t"]);
+                                }
+                                // right and bottom cells
+                                if (!this.#isNullOrOutOfBounds(gridData, a, b + 1) && !this.#isNullOrOutOfBounds(gridData, a + 1, b)) {
+                                    addToPossibleRotations(a, b, 90, ["r", "b"]);
+                                }
+                            }
+
+                        } else if (img.includes("straight")) {
+                            if (a === 0 || a === 4) {
+                                if (!this.#isEnd(ends, a, b)) {
+                                    addToPossibleRotations(a, b, 0, ["l", "r"]);
+                                } else {
+                                    const endDir = this.#isEnd(ends, a, b)[0];
+                                    if (endDir === "b" || endDir === "t") {
+                                        addToPossibleRotations(a, b, 90, ["b", "t"]);
+                                    } else {
+                                        addToPossibleRotations(a, b, 0, ["l", "r"]);
+                                    }
+                                }
+                            }
+                            if (b === 0 || b === 4) {
+                                if (!this.#isEnd(ends, a, b)) {
+                                    addToPossibleRotations(a, b, 90, ["b", "t"]);
+                                } else {
+                                    const endDir = this.#isEnd(ends, a, b)[0];
+                                    if (endDir === "l" || endDir === "r") {
+                                        addToPossibleRotations(a, b, 0, ["l", "r"]);
+                                    } else {
+                                        addToPossibleRotations(a, b, 90, ["b", "t"]);
+                                    }
+                                }
+                            }
+                            if (a !== 0 && a !== 4 && b !== 0 && b !== 4) {
+                                //check top and bottom cells
+                                if (!this.#isNullOrOutOfBounds(gridData, a - 1, b) && !this.#isNullOrOutOfBounds(gridData, a + 1, b)) {
+                                    addToPossibleRotations(a, b, 90, ["b", "t"]);
+                                }
+                                // check left and right cells
+                                if (!this.#isNullOrOutOfBounds(gridData, a, b - 1) && !this.#isNullOrOutOfBounds(gridData, a, b + 1)) {
+                                    addToPossibleRotations(a, b, 0, ["l", "r"]);
+                                }
+                            }
+                        }
+                    }
+                }
+                if (b === 4) {
+                    b = 0;
+                    a += 1;
+                } else {
+                    b += 1;
+                }
+            }
+            ////
+            for (const key in this.#possible_rotations_obj) {
+                if (this.#possible_rotations_obj[key].length > 1) {
+                    this.#possible_rotations_obj[key] = this.#removeDuplicates(this.#possible_rotations_obj[key]);
+                }
+            }
+
+        }
+        #createAdjacents() {
+            for (const key in this.#possible_rotations_obj) {
+                if (this.#possible_rotations_obj[key].length === 1) {
+                    for (const possible_rot of this.#possible_rotations_obj[key]) {
+                        const a = Number(key.split("_")[0]);
+                        const b = Number(key.split("_")[1]);
+                        possible_rot.adj = this.#createLimitationsForAdjacentCells(this.#problemGrid, a, b, possible_rot.connections);
+                    }
+                }
+            }
+        }
+        #createLimitationsForAdjacentCells(grid, a, b, connections) {
+            const obj = {};
+            for (const direction of connections) {
+                const array = this.#possibleOptionsForAdjacentCell(grid, a, b, direction);
+                if (array !== null) {
+                    obj[direction] = array;
+                } else {
+                    obj[direction] = [];
+                }
+            }
+            return obj;
+        }
+        #getConnection(img, rotation) {
+            let rot = rotation;
+            if (rot >= 360) {
+                while (rot >= 360) {
+                    rot -= 360;
+                }
+            }
+            const connections = [];
+            if (img.includes("angle")) {
+                if (rot === 0) {
+                    connections.push("r");
+                    connections.push("t");
+                } else if (rot === 90) {
+                    connections.push("b");
+                    connections.push("r");
+                } else if (rot === 180) {
+                    connections.push("b");
+                    connections.push("l");
+                } else if (rot === 270) {
+                    connections.push("t");
+                    connections.push("l");
+                }
+            } else if (img.includes("cross")) {
+                connections.push("t");
+                connections.push("r");
+                connections.push("b");
+                connections.push("l");
+            } else if (img.includes("straight")) {
+                if (rot === 0 || rot === 180) {
+                    connections.push("r");
+                    connections.push("l");
+                } else if (rot === 90 || rot === 270) {
+                    connections.push("t");
+                    connections.push("b");
+                }
+            }
+            return connections;
+        }
+        #possibleOptionsForAdjacentCell(grid, a, b, direction) {
+            const cell = this.#getAdjacentCell(grid, a, b, direction);
+            if (cell === null) {
+                return null;
+            } else {
+                const img = cell.imageName;
+                const array = [];
+                if (img.includes("angle")) {
+                    const possibleAngles = [0, 90, 180, 270];
+                    for (const angle of possibleAngles) {
+                        if (this.#getConnection("angle", angle).includes(this.#getOppositeDir(direction))) {
+                            array.push(angle);
+                        }
+                    }
+                } else if (img.includes('straight')) {
+                    const possibleAngles = [0, 90];
+                    for (const angle of possibleAngles) {
+                        if (this.#getConnection("angle", angle).includes(this.#getOppositeDir(direction))) {
+                            array.push(angle);
+                        }
+                    }
+
+                }
+                return array;
+            }
+        }
+        #reducePossibilities() {
+            const newObj = {};
+            for (const key in this.#possible_rotations_obj) {
+                if (this.#possible_rotations_obj[key].length === 1) {
+                    for (const possible_rot of this.#possible_rotations_obj[key]) {
+                        const a = Number(key.split("_")[0]);
+                        const b = Number(key.split("_")[1]);
+                        for (const dir in possible_rot.adj) {
+                            const adj = possible_rot.adj[dir];
+                            if (adj.length > 0) {
+                                const adjCell_cords = this.#getAdjacentCords(a, b, dir);
+                                if (this.#possible_rotations_obj[`${adjCell_cords[0]}_${adjCell_cords[1]}`]) {
+                                    const adjCell = this.#possible_rotations_obj[`${adjCell_cords[0]}_${adjCell_cords[1]}`];
+                                    if (adjCell.length > 1) {
+                                        for (const rot of adjCell) {
+                                            if (adj.includes(rot.rot)) {
+                                                const n = adjCell_cords[0];
+                                                const p = adjCell_cords[1]
+                                                if (!newObj[`${n}_${p}`]) {
+                                                    newObj[`${n}_${p}`] = [{ "rot": rot.rot, "connections": rot.connections }]
+                                                } else {
+                                                    newObj[`${n}_${p}`].push({ "rot": rot.rot, "connections": rot.connections })
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            for (const key in newObj) {
+                this.#possible_rotations_obj[key] = newObj[key];
+            }
+        }
+        #createAdjsNreducePossibilities(numOfTimes = 3) {
+            for (let i = 0; i < numOfTimes; i++) {
+                this.#createAdjacents();
+                this.#reducePossibilities();
+            }
+        }
+        #generateCombinations() {
+            const keys = Object.keys(this.#possible_rotations_obj);
+            const currentCombination = {};
+
+            if (!this.#findSolution(keys, 0, currentCombination)) {
+                console.log("No solution found.");
+                return null;
+            } else {
+                return this.#tempGrid;
+            }
+        }
+        #findSolution(keys, index, currentCombination) {
+            if (index === keys.length) {
+                if (this.#isSolution(currentCombination)) {
+                    return true;
+                }
+                return false;
+            }
+
+            const key = keys[index];
+            const values = this.#possible_rotations_obj[key];
+
+            for (const value of values) {
+                currentCombination[key] = value;
+
+                if (this.#findSolution(keys, index + 1, currentCombination)) {
+
+                    return true;
+                }
+                delete currentCombination[key];
+            }
+            return false;
+        }
+
+        #isSolution(combination) {
+            const testCombination = JSON.parse(JSON.stringify(this.#problemGrid));
+            for (const key in combination) {
+                const [a, b] = key.split("_").map(Number);
+                const value = combination[key];
+                this.#updateProperty(testCombination, a, b, { "rotation": value.rot, "connections": value.connections });
+            }
+            if (this.#isSolved(testCombination)) {
+                this.#tempGrid = testCombination;
+                return true;
+            }
+            return false;
+        }
+        #updateProperty(grid, a, b, obj) {
+            const cell = grid.tails[a][b];
+            for (const key in obj) {
+                cell[key] = obj[key];
+            }
+        }
+        async solve() {
+            
+            return new Promise((resolve, reject) => {
+                try {
+                    this.#createPossibleOptions();
+                    this.#createAdjsNreducePossibilities(3);
+                    const solution = this.#generateCombinations();
+                    if (solution) {
+                        
+                        resolve(solution);
+                    } else {
+                        
+                        reject("No solution found.");
+                    }
+                } catch (err) {
+                    
+                    reject(err);
+
+                }
+            });
+        }
+    }
+    /////////////////
+
+ // Passive game-state bridge: processes only responses to Torn requests the player
+ // already made on the active Christmas Town page. No additional fetch/XHR calls.
+ let lastGarlandData=null, garlandBusy=false, lastGarlandKey='';
+ const garlandView=()=>town.querySelector('#'+ID+'-garland');
+ const garlandBtn=town.querySelector('#'+ID+'-garland-solve');
+ function isGarlandGrid(g){return !!(g&&Array.isArray(g.tails)&&g.tails.length===5&&Array.isArray(g.ends)&&g.ends.length===2);}
+ async function solveGarlandData(grid,force=false){
+  if(!isGarlandGrid(grid)||garlandBusy||!townPrefs.garlandHints)return;
+  const key=JSON.stringify(grid);
+  if(!force&&key===lastGarlandKey)return;
+  lastGarlandKey=key;lastGarlandData=grid;garlandBusy=true;
+  const out=garlandView();out.textContent='Calculating tile rotations…';
+  try{
+   // Computation uses the known on-screen grid only. Suggestions, not actions.
+   const solution=await new GarlandSolver(grid).solve();
+   const clicks=calculateClicks(grid,solution);
+   if(!clicks.length){out.textContent='The garland is already connected.';return;}
+   out.textContent=clicks.map(([row,col,num])=>'Row '+(row+1)+', column '+(col+1)+': rotate '+num+' time'+(num!==1?'s':'')).join('\n');
+   out.style.whiteSpace='pre-wrap';
+  }catch(e){out.textContent='Could not solve this grid: '+String(e?.message||e).slice(0,140);}
+  finally{garlandBusy=false;}
+ }
+ garlandBtn?.addEventListener('click',()=>{if(lastGarlandData)solveGarlandData(lastGarlandData,true);else garlandView().textContent='Start Garland Assemble to load a board.';});
+ function acceptGameResponse(url,data,init){
+  if(!active()||!url.includes('christmas_town.php')||!data||typeof data!=='object')return;
+  if(url.includes('q=miniGameAction')){
+   const progress=data.progress||{};
+   let body={};try{body=typeof init?.body==='string'?JSON.parse(init.body):{};}catch(_){}
+   if(townPrefs.autoGameHints){
+    if(typeof progress.word==='string'&&townPrefs.wordHints){const el=town.querySelector('#'+ID+'-jumble');el.value=progress.word;updateWordHint();}
+    if(Array.isArray(progress.words)&&townPrefs.hangmanHints){
+     const patt=progress.words.map(n=>'_'.repeat(Number(n)||0)).join(' ');
+     const el=town.querySelector('#'+ID+'-hang-pattern');if(el&&!el.value.trim())el.value=patt;updateHangHint();
+    }
+   }
+   if(isGarlandGrid(data)&&townPrefs.garlandHints)void solveGarlandData(data);
+  }
+ }
+ // Passive read of responses to requests Torn itself makes during the active game.
+ // No extra requests, automated clicks, or changing game responses.
+ const recentPrizeEvents=new Map();
+ function capturePrizeResponse(url,data){
+  if(!accountValid(accountId)||!identity||document.hidden||!document.hasFocus()||!data||typeof data!=='object')return;
+  let responseSeq=0;
+  function addPrize(prize,origin){
+   if(!prize||typeof prize!=='object'||prize.category!=='tornItems')return;
+   const itemId=String(prize.type??prize.id??prize.itemId??'');
+   if(!/^\d{1,8}$/.test(itemId))return;
+   const cat=itemCatalog[itemId];
+   const name=String(prize.name||cat?.name||('Item #'+itemId)).slice(0,100);
+   const qtyRaw=Number(prize.amount??prize.quantity??prize.qty??1),qty=Number.isInteger(qtyRaw)&&qtyRaw>0&&qtyRaw<=9999?qtyRaw:1;
+   const kind=/openChest/i.test(origin)?'Combination chest':/miniGameAction/i.test(origin)?'Other reward':'Mystery gift';
+   const eventKey=[accountId,origin,itemId,qty,JSON.stringify(data).slice(0,250),responseSeq++].join('|');
+   // Suppress duplicate interception or UI notification of this same response.
+   if(recentPrizeEvents.has(eventKey)&&Date.now()-recentPrizeEvents.get(eventKey)<1500)return;
+   recentPrizeEvents.set(eventKey,Date.now());
+   for(const [key,t] of recentPrizeEvents)if(Date.now()-t>10000)recentPrizeEvents.delete(key);
+   if(uniqueEntry(kind,name,qty,0,'response:'+Date.now()+':'+eventKey,itemId))recentResponseRewards.set(name.toLowerCase(),Date.now());
+  }
+  const map=data.mapData;
+  const trigger=map?.trigger;
+  if(trigger?.item&&/you find/i.test(String(trigger.message||''))){
+   const url=String(trigger.item?.image?.url||'');
+   const match=url.match(/\/images\/items\/(\d+)\//);
+   if(match)addPrize({category:'tornItems',type:match[1],name:trigger.item?.name},'trigger');
+  }
+  if(Array.isArray(map?.cellEvent?.prizes))for(const prize of map.cellEvent.prizes)addPrize(prize,'cellEvent');
+  if(Array.isArray(data.prizes))for(const prize of data.prizes)addPrize(prize,url);
+ }
+ try{
+  const nativeFetch=window.fetch;
+  if(typeof nativeFetch==='function'){
+   window.fetch=function(...args){
+    const responsePromise=Reflect.apply(nativeFetch,this,args);
+    try{
+     let requestUrl='';const first=args[0];
+     requestUrl=typeof first==='string'?first:(first?.url||'');
+     if(active()&&/christmas_town\.php\?q=(?:miniGameAction|move|initMap|openChest|.*)/.test(requestUrl)){
+      responsePromise.then(response=>{
+       if(active()&&response?.ok){response.clone().json().then(data=>{if(active()){acceptGameResponse(requestUrl,data,args[1]);capturePrizeResponse(requestUrl,data);}}).catch(()=>{});}
+      }).catch(()=>{});
+     }
+    }catch(_){}
+    return responsePromise;
+   };
+  }
+ }catch(_){}
+
  const townTimer=setInterval(()=>{if(!active())return;updateTownAppearance();if(!panel.classList.contains('ct-town-open'))return;markNPCs();nearestObjects();syncOrnaments();refreshMiniGame();},650);
  updateTownAppearance();
  window.addEventListener('pagehide',()=>{clearInterval(townTimer);releaseDirection();joystick.remove();toolCss.remove();},{once:true});
