@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.7.8
+// @version      1.7.10
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -17,7 +17,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.7.8',ID='bftd-ct-v178',STORE='bftd-ct-inline-v110';
+ var VERSION='1.7.10',ID='bftd-ct-v1710',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -326,6 +326,8 @@
  #${ID}-panel .cti-find-image img{width:76px!important;height:76px!important;max-width:100%;object-fit:contain}
  #${ID}-panel .cti-find-count{position:absolute;bottom:3px;right:4px;background:var(--ct-theme-panel,#1c2a35);color:var(--ct-theme-text,#e6f0f5);border:1px solid var(--ct-theme-border,#466378);padding:2px 5px;border-radius:4px;font-weight:bold}
  #${ID}-panel .cti-find-name{overflow-wrap:anywhere;font-size:13px;line-height:1.25}
+ #${ID}-panel .cti-find-id{font-size:.9em;font-weight:400;opacity:.82;white-space:nowrap}
+ #${ID}-panel a.cti-find-id{color:inherit;text-decoration:underline;text-underline-offset:2px;cursor:pointer;opacity:1}
  #${ID}-panel .cti-find-prices{margin-top:auto;display:grid;gap:3px;overflow-wrap:anywhere;font-size:11px}
  #${ID}-panel .cti-find-prices span{display:flex;flex-wrap:wrap;justify-content:space-between;gap:3px}
  #${ID}-panel .cti-find-card .cti-remove-control{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;white-space:normal}
@@ -665,7 +667,7 @@
  const apiAttemptKey='ct-compass-public-catalog-attempt-v139';
  const publicCatalogURL='https://script.google.com/macros/s/AKfycbyRfg1Cx2Jm3IuCWASUu8czKeP3wm5jKsie4T4bxwZHzXTmPbaw4ybPRA/exec?key=getItems';
  const catalogInterval=4*60*60*1000,retryInterval=15*60*1000;
- let publicFetchedAt=0,catalogBusy=false,catalogController=null,catalogError='',officialBusy=false;
+ let publicFetchedAt=0,catalogBusy=false,catalogController=null,catalogError='',officialBusy=false,officialSessionCatalog=null;
  let catalogNames=new Map();
  function readLocal(key){try{return localStorage.getItem(key)||'';}catch(_){return '';}}
  function normalizeItemName(name){return String(name||'').trim().replace(/\s+/g,' ').toLowerCase();}
@@ -676,7 +678,8 @@
   // Non-selected sources contribute item names/IDs only, never prices.
   for(const key of ['ctHelperItemInfo',catalogKey,officialCatalogKey,publicCatalogKey,directCatalogKey]){
    try{
-    const data=JSON.parse(readLocal(key)||'null');
+    const stored=JSON.parse(readLocal(key)||'null');
+    const data=key===directCatalogKey&&officialSessionCatalog&&(!stored||officialSessionCatalog.fetchedAt>=stored.fetchedAt)?officialSessionCatalog:stored;
     const items=data?.items;
     if(items&&typeof items==='object'&&!Array.isArray(items)){
      let count=0;
@@ -704,7 +707,9 @@
   const status=$('catalog-state');if(!status)return;
   const previous=publicFetchedAt?' · Last catalog download: '+new Date(publicFetchedAt).toLocaleString():catalogFetchedAt?' · Cached prices from '+new Date(catalogFetchedAt).toLocaleString():Object.values(itemCatalog).some(r=>Number.isFinite(r.value))?' · Legacy cached prices (date unknown)':' · No cached prices';
   const official=hasSavedPriceKey();
-  status.textContent=(official?(officialBusy?'Updating official Torn item values…':catalogError?catalogError+' — official cache only':'Official Torn item values only'):catalogBusy?'Updating public item values…':catalogError?catalogError+' — cached prices retained':'Automatic item values enabled (no key needed)')+previous;
+  const count=Object.values(itemCatalog).filter(r=>Number.isFinite(r.value)).length;
+  let source='';try{const direct=officialSessionCatalog||JSON.parse(readLocal(directCatalogKey)||'null');if(['v1','v2','v2 + v1'].includes(direct?.source))source=' · Torn API '+direct.source;}catch(_){}
+  status.textContent=(official?(officialBusy?'Updating official Torn item values…':catalogError?catalogError+' — official cache only':'Official Torn item values only'):catalogBusy?'Updating public item values…':catalogError?catalogError+' — cached prices retained':'Automatic item values enabled (no key needed)')+previous+(official?' · '+count+' priced catalog items'+source:'');
  }
  function publicCatalogRequest(signal){
   // Fixed endpoint only. No Torn token, player ID, cookies, or inventory transmitted.
@@ -728,7 +733,7 @@
  }
  async function maybeRefreshCatalog(){
   if(catalogBusy||!active()||!accountValid(accountId)||identityFromPage()?.id!==accountId)return;
-  refreshCatalogFromLocal();catalogStatus();
+  refreshCatalogFromLocal();renderLedger();catalogStatus();
   if(hasSavedPriceKey()){if(runtime.ready)await maybeRefreshOfficialCatalog();return;}
   const now=Date.now();
   if(publicFetchedAt&&now-publicFetchedAt<catalogInterval)return;
@@ -856,6 +861,12 @@
   }
   return null;
  }
+ function renderMarketItemName(row){
+  const id=String(row.id||'');
+  if(!/^\d{1,8}$/.test(id)||Number(id)<=0)return esc(row.name)+' <span class="cti-find-id">(ID unknown)</span>';
+  const link='<a class="cti-find-id" href="https://www.torn.com/page.php?sid=ItemMarket#/market/view=search&amp;itemID='+id+'" target="_blank" rel="noopener noreferrer" title="Open Torn Item Market for item #'+id+'">(#'+id+')</a>';
+  return row.name==='Item #'+id?'Item '+link:esc(row.name)+' '+link;
+ }
  function renderLedger(){
   let spent=0,prized=0,received=0;
   const typeCounts=fromEntries(TYPES.map(t=>[t,0]));
@@ -895,7 +906,7 @@
    return (findsSortDesc?-1:1)*diff;
   });
   const editing=typeof document==='undefined'?null:document.activeElement; if(editing&&$('finds-rows').contains(editing)&&editing.matches('input[type=number]'))return renderRemoved();
-  $('finds-rows').innerHTML=findsRows.map(row=>`<article class="cti-find-card"><div class="cti-find-image">${row.id?`<img loading="lazy" width="76" height="76" alt="" src="/images/items/${row.id}/medium.png">`:'🎁'}<span class="cti-find-count">×${row.qty.toLocaleString()}</span></div><strong class="cti-find-name">${esc(row.name)}</strong><div class="cti-find-prices"><span>Each <b>${row.unit===null?'Unpriced':money(row.unit)}</b></span><span>Total <b>${row.total===null?'Unpriced':money(row.total)}</b></span></div><div class="cti-remove-control"><input type="number" inputmode="numeric" min="1" max="${row.qty}" step="1" value="1" aria-label="Quantity to remove for ${esc(row.name)}"><button type="button" data-inventory-remove="${esc(row.key)}">Remove</button></div></article>`).join('')||'<div class="cti-empty">No recorded Torn items yet.</div>';
+  $('finds-rows').innerHTML=findsRows.map(row=>`<article class="cti-find-card"><div class="cti-find-image">${row.id?`<img loading="lazy" width="76" height="76" alt="" src="/images/items/${row.id}/medium.png">`:'🎁'}<span class="cti-find-count">×${row.qty.toLocaleString()}</span></div><strong class="cti-find-name">${renderMarketItemName(row)}</strong><div class="cti-find-prices"><span>Each <b>${row.unit===null?'Unpriced':money(row.unit)}</b></span><span>Total <b>${row.total===null?'Unpriced':money(row.total)}</b></span></div><div class="cti-remove-control"><input type="number" inputmode="numeric" min="1" max="${row.qty}" step="1" value="1" aria-label="Quantity to remove for ${esc(row.name)}"><button type="button" data-inventory-remove="${esc(row.key)}">Remove</button></div></article>`).join('')||'<div class="cti-empty">No recorded Torn items yet.</div>';
   renderRemoved();
 
  }
@@ -2833,20 +2844,28 @@
  let logBusy=false,logSyncQueued=false,logRejectedAccount='',logRejectedKey='';
  const LOG_INTERVAL=15*60*1000,LOG_PAGE_DELAY=2000,LOG_LEASE=5*60*1000;
  const logStatus=(s)=>{$('log-progress').textContent=s;};
- function apiLogRequest(path,params,key){
-  const target=new URL('https://api.torn.com/v2/'+path);
+ async function apiLogRequest(path,params,key,version=2){
+  const legacy=version===1;
+  if(legacy&&path!=='torn/')throw Error('Unsupported legacy API request.');
+  const target=new URL('https://api.torn.com/'+(legacy?'torn/':'v2/'+path));
   for(const [k,v] of Object.entries(params))target.searchParams.set(k,String(v));
   target.searchParams.set('comment','Christmas Town NorthStar');
-  const headers={Accept:'application/json',Authorization:'ApiKey '+key};
-  const decode=r=>{const status=Number(r.status);let data;try{data=JSON.parse(r.responseText);}catch(_){data=null;}if(data?.error){const error=Error('Torn API error '+Number(data.error.code)+'. Check key permissions and rate limits.');error.apiCode=Number(data.error.code);throw error;}if(status<200||status>=300||!data){const error=Error('Torn API request failed (HTTP '+status+').');error.httpStatus=status;throw error;}return data;};
-  if(isPDA||detectPDA()){
-   const get=typeof PDA_httpGet==='function'?PDA_httpGet:typeof pageWindow.PDA_httpGet==='function'?pageWindow.PDA_httpGet.bind(pageWindow):null;
-   if(get||pageWindow.flutter_inappwebview?.callHandler)return Promise.resolve(get?get(target.href,headers):pageWindow.flutter_inappwebview.callHandler('PDA_httpGet',target.href,headers)).then(decode);
-  }
-  if(typeof GM_xmlhttpRequest==='function')return new Promise((resolve,reject)=>{
-   GM_xmlhttpRequest({method:'GET',url:target.href,headers,anonymous:true,timeout:18000,onload:r=>{try{resolve(decode(r));}catch(e){reject(e);}},onerror:()=>reject(Error('Torn API connection failed.')),ontimeout:()=>reject(Error('Torn API request timed out.'))});
-  });
-  return fetch(target.href,{headers,credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'}).then(async r=>decode({status:r.status,responseText:await r.text()}));
+  const headers={Accept:'application/json'};
+  if(legacy)target.searchParams.set('key',key);else headers.Authorization='ApiKey '+key;
+  const decode=r=>{const status=Number(r?.status);let data;try{data=typeof r?.responseText==='string'?JSON.parse(r.responseText):r?.responseText;}catch(_){data=null;}if(data?.error){const error=Error('Torn API error '+Number(data.error.code)+'. Check key permissions and rate limits.');error.apiCode=Number(data.error.code);throw error;}if(!Number.isFinite(status)||status<200||status>=300||!data){const error=Error('Torn API request failed (HTTP '+status+').');error.httpStatus=status;throw error;}return data;};
+  const transport=()=>{
+   if(isPDA||detectPDA()){
+    const get=typeof PDA_httpGet==='function'?PDA_httpGet:typeof pageWindow.PDA_httpGet==='function'?pageWindow.PDA_httpGet.bind(pageWindow):null;
+    if(get||pageWindow.flutter_inappwebview?.callHandler)return Promise.resolve(get?get(target.href,headers):pageWindow.flutter_inappwebview.callHandler('PDA_httpGet',target.href,headers)).then(decode);
+   }
+   if(typeof GM_xmlhttpRequest==='function')return new Promise((resolve,reject)=>{
+    GM_xmlhttpRequest({method:'GET',url:target.href,headers,anonymous:true,timeout:18000,onload:r=>{try{resolve(decode(r));}catch(e){reject(e);}},onerror:()=>reject(Error('Torn API connection failed.')),ontimeout:()=>reject(Error('Torn API request timed out.')),onabort:()=>reject(Error('Torn API request cancelled.'))});
+   });
+   return fetch(target.href,{headers,credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'}).then(async r=>decode({status:r.status,responseText:await r.text()}));
+  };
+  let timer;
+  try{return await Promise.race([transport(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Torn API request timed out.')),20000);})]);}
+  finally{clearTimeout(timer);}
  }
  function readSavedLogKey(account){
   if(!accountValid(account)||identityFromPage()?.id!==account)return '';
@@ -2992,14 +3011,14 @@
    const id=String(r?.id??''),name=String(r?.name||'').trim();
    if(!/^\d{1,8}$/.test(id)||Number(id)<=0||(selected&&!selected.has(id))||!name)continue;
    // Official v2 TornItem.value.market_price; legacy API shapes accepted for compatibility.
-   const raw=r?.value?.market_price??r?.market_price??r?.market?.value??r?.market?.market_value??r?.market_value;
+   const raw=r?.value?.market_price??r?.value?.market_value??r?.market_price??r?.market?.value??r?.market?.market_value??r?.market_value;
    if(raw===null||raw===undefined||raw===''||typeof raw==='boolean')continue;
    const value=Number(raw);if(Number.isSafeInteger(value)&&value>=0)items[id]={name:name.slice(0,120),value,at:now};
   }
   return items;
  }
  function officialCatalogDue(now=Date.now()){
-  try{const c=JSON.parse(readLocal(directCatalogKey)||'null');return !c||c.schema!==2||!c.items||!Object.keys(c.items).length||!Number.isFinite(c.fetchedAt)||c.fetchedAt>now||now-c.fetchedAt>=catalogInterval;}catch(_){return true;}
+  try{const stored=JSON.parse(readLocal(directCatalogKey)||'null'),c=officialSessionCatalog&&(!stored||officialSessionCatalog.fetchedAt>=stored.fetchedAt)?officialSessionCatalog:stored;return !c||c.schema!==3||!c.items||!Object.keys(c.items).length||!Number.isFinite(c.fetchedAt)||c.fetchedAt>now||now-c.fetchedAt>=catalogInterval;}catch(_){return true;}
  }
  function officialPriceError(e,key){
   return ('Official prices: '+String(e?.message||'lookup unavailable')).split(key).join('[KEY]').replace(/https?:\/\/\S+/g,'[URL]').slice(0,220);
@@ -3008,23 +3027,43 @@
   if(!info?.selections?.torn?.includes('items')){catalogError='Saved key lacks torn → items permission. Create a new custom key.';catalogStatus();return;}
   if(!officialCatalogDue())return;
   guard();
-  // One full official catalog request resolves old name-only entries and prices future rewards.
-  const data=await apiLogRequest('torn/items',{cat:'All'},key);guard();
-  const result=officialPriceRows(data,null,Date.now());
-  if(!Object.keys(result).length)throw Error('Torn returned no usable market_price values');
-  localStorage.setItem(directCatalogKey,JSON.stringify({schema:2,items:result,fetchedAt:Date.now()}));
+  // Both endpoints are official Torn data; use the legacy format if v2 is unavailable
+  // or omits known reward IDs. Never fall back to the public spreadsheet with a key.
+  let result={},source='v2',firstError=null;
+  try{
+   const data=await apiLogRequest('torn/items',{cat:'All'},key);guard();
+   result=officialPriceRows(data,null,Date.now());
+   if(!Object.keys(result).length)throw Error('Torn v2 returned no usable market values.');
+  }catch(e){guard();if([5,8,14].includes(e?.apiCode)||e?.httpStatus===429)throw e;firstError=e;}
+  const names=new Set(Object.values(result).map(r=>String(r.name).trim().toLowerCase()));
+  const held=ledger.filter(r=>(r.name||r.itemId)&&r.qty>(r.removedQty||0));
+  const missing=held.some(r=>{const id=catalogItemId(r.name,r.itemId);return id&&!Object.prototype.hasOwnProperty.call(result,id);})||
+   (held.length>0&&!held.some(r=>{const id=catalogItemId(r.name,r.itemId);return (id&&result[id])||names.has(String(r.name||'').trim().toLowerCase());}));
+  if(firstError||missing){
+   guard();
+   try{
+    const legacy=await apiLogRequest('torn/',{selections:'items'},key,1);guard();
+    const fallback=officialPriceRows(legacy,null,Date.now());
+    if(!Object.keys(fallback).length)throw Error('Torn v1 returned no usable market values.');
+    const v2Count=Object.keys(result).length;result={...fallback,...result};source=v2Count?'v2 + v1':'v1';
+   }catch(e){guard();if([5,8,14].includes(e?.apiCode)||e?.httpStatus===429||!Object.keys(result).length)throw e;}
+  }
+  guard();
+  if(!Object.keys(result).length)throw Error('Torn returned no usable market values.');
+  officialSessionCatalog={schema:3,source,items:result,fetchedAt:Date.now()};
+  try{localStorage.setItem(directCatalogKey,JSON.stringify(officialSessionCatalog));}catch(_){}
   catalogError='';refreshCatalogFromLocal();renderLedger();catalogStatus();
  }
  async function maybeRefreshOfficialCatalog(acceptedInfo=null){
   const account=accountId,key=readSavedLogKey(account);
   if(!key||officialBusy||logBusy||!active()||identityFromPage()?.id!==account)return;
-  const now=Date.now(),attemptKey='northstar-official-price-attempt-v2:'+account;
+  const now=Date.now(),attemptKey='northstar-official-price-attempt-v3:'+account;
   if(!officialCatalogDue(now)||Number(readLocal(attemptKey))>now)return;
   const meta=readLogSyncMeta(account);if(Number(meta.leaseUntil)>now||Number(meta.rateUntil)>now)return;
   try{localStorage.setItem(attemptKey,String(now+retryInterval));}catch(_){return;}
   officialBusy=true;catalogError='';catalogStatus();
-  const epoch=logSyncEpoch,guard=()=>{if(!active()||identityFromPage()?.id!==account||accountId!==account||readSavedLogKey(account)!==key||logSyncEpoch!==epoch)throw Error('Price lookup paused.');};
-  try{guard();const info=acceptedInfo||(await apiLogRequest('key/info',{},key)).info;guard();verifyLogKeyInfo(info,account);await refreshOfficialRewardPrices(info,key,guard);}
+  const epoch=logSyncEpoch,guard=()=>{if(!onRoute()||document.hidden||identityFromPage()?.id!==account||accountId!==account||readSavedLogKey(account)!==key||logSyncEpoch!==epoch)throw Error('Price lookup paused.');};
+  try{guard();const info=acceptedInfo||(await apiLogRequest('key/info',{},key)).info;guard();if(String(info?.user?.id)!==account)throw Error('Saved key does not belong to this Torn account.');await refreshOfficialRewardPrices(info,key,guard);}
   catch(e){if(accountId===account&&readSavedLogKey(account)===key&&logSyncEpoch===epoch){catalogError=officialPriceError(e,key);if([5,8,14].includes(e?.apiCode)||e?.httpStatus===429)try{const until=Date.now()+30*60*1000;localStorage.setItem(attemptKey,String(until));const m=readLogSyncMeta(account);localStorage.setItem(LOG_SYNC_ROOT+account,JSON.stringify({...m,rateUntil:until,nextAt:Math.max(Number(m.nextAt)||0,until)}));}catch(_){}}}
   finally{officialBusy=false;catalogStatus();}
  }
@@ -3062,8 +3101,8 @@
   try{
    logStatus('Verifying API key ownership and permissions…');guard();
    const info=acceptedInfo||(await apiLogRequest('key/info',{},key)).info;guard();verifyLogKeyInfo(info,account);
-   if(officialCatalogDue()&&Number(readLocal('northstar-official-price-attempt-v2:'+account))<=Date.now()){
-    try{localStorage.setItem('northstar-official-price-attempt-v2:'+account,String(Date.now()+retryInterval));await refreshOfficialRewardPrices(info,key,guard);}
+   if(officialCatalogDue()&&Number(readLocal('northstar-official-price-attempt-v3:'+account))<=Date.now()){
+    try{localStorage.setItem('northstar-official-price-attempt-v3:'+account,String(Date.now()+retryInterval));await refreshOfficialRewardPrices(info,key,guard);}
     catch(e){if(accountId===account&&readSavedLogKey(account)===key&&logSyncEpoch===epoch){catalogError=officialPriceError(e,key);catalogStatus();}if([5,8,14].includes(e?.apiCode)||e?.httpStatus===429)throw e;}
    }
    guard();
