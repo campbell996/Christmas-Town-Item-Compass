@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town Item Compass
 // @namespace    https://www.torn.com/
-// @version      1.3.1
+// @version      1.3.2
 // @description  Inline Christmas Town settings, eight customizable item-ring colors, per-item alert sounds, item compass, account-locked inventory, and Town Tools, in-place three-digit chest decoder and active-page reward capture, Garland, Typocalypse and Santa Clawz guidance. Active page only.
 // @author       BFTD
 // @match        https://www.torn.com/*
@@ -13,9 +13,9 @@
  'use strict';
  const offSeasonTest=new URLSearchParams(location.search).get('ct_compass_test')==='1';
  if(!location.pathname.endsWith('/christmas_town.php')&&!offSeasonTest)return;
- const ID='bftd-ct-v131', STORE='bftd-ct-inline-v110';
- if (window.__BFTD_CT_COMPASS_V131__) return;
- window.__BFTD_CT_COMPASS_V131__=true;
+ const ID='bftd-ct-v132', STORE='bftd-ct-inline-v110';
+ if (window.__BFTD_CT_COMPASS_V132__) return;
+ window.__BFTD_CT_COMPASS_V132__=true;
  // Inventory stored per-account locally; optional user-clicked public catalog lookup. No Torn game requests or game automation.
  const defs={
   gift:['Mystery gift','#06ff00'],bronzeChest:['Bronze chest','#fd7501'],
@@ -93,7 +93,7 @@
  `;
  document.documentElement.appendChild(css);
  const panel=document.createElement('section');panel.id=ID+'-panel';panel.setAttribute('aria-label','Christmas Town compass settings');
- panel.innerHTML=`<div class="bftd-top"><strong>🎄 Christmas Town Item Compass</strong><small id="${ID}-status">Waiting for game map…</small><button type="button" id="${ID}-inventory-toggle" aria-expanded="false">📦 Inventory ▾</button><button type="button" id="${ID}-toggle" aria-expanded="false">⚙ Settings ▾</button></div><div class="bftd-body"><strong>Highlight colours</strong><div class="bftd-grid" id="${ID}-colors"></div><strong>Show item types</strong><div class="bftd-filters" id="${ID}-filters"></div><div class="bftd-actions"><label>Ring spacing <input type="range" min="2" max="12" step="1" id="${ID}-ringsize"> <span id="${ID}-sizevalue"></span>px</label><label><input type="checkbox" id="${ID}-enabled"> Show compass and rings</label><label><input type="checkbox" id="${ID}-sound"> Alert on new target</label><label>Sound volume <input type="range" min="0" max="100" step="5" id="${ID}-volume"> <span id="${ID}-volumevalue"></span>%</label><button type="button" id="${ID}-reset">Reset colours</button></div><p class="bftd-note">Scans all item layers already loaded on the active map, including off-screen elements. Does not reveal hidden or unloaded objects, make extra requests, or move/collect for you.</p></div>`;
+ panel.innerHTML=`<div class="bftd-top"><strong>🎄 Christmas Town Item Compass</strong><small id="${ID}-status">Waiting for game map…</small><button type="button" id="${ID}-inventory-toggle" aria-expanded="false">📦 Inventory ▾</button><button type="button" id="${ID}-chest-shortcut" title="Open chest decoder" aria-label="Open chest decoder">🗃️</button><button type="button" id="${ID}-map-shortcut" title="Toggle bigger map" aria-label="Toggle bigger map">🏞️ Bigger Map</button><button type="button" id="${ID}-toggle" aria-expanded="false">⚙ Settings ▾</button></div><div class="bftd-body"><strong>Highlight colours</strong><div class="bftd-grid" id="${ID}-colors"></div><strong>Show item types</strong><div class="bftd-filters" id="${ID}-filters"></div><div class="bftd-actions"><label>Ring spacing <input type="range" min="2" max="12" step="1" id="${ID}-ringsize"> <span id="${ID}-sizevalue"></span>px</label><label><input type="checkbox" id="${ID}-enabled"> Show compass and rings</label><label><input type="checkbox" id="${ID}-sound"> Alert on new target</label><label>Sound volume <input type="range" min="0" max="100" step="5" id="${ID}-volume"> <span id="${ID}-volumevalue"></span>%</label><button type="button" id="${ID}-reset">Reset colours</button></div><p class="bftd-note">Scans all item layers already loaded on the active map, including off-screen elements. Does not reveal hidden or unloaded objects, make extra requests, or move/collect for you.</p></div>`;
  const compass=document.createElement('div');compass.id=ID+'-compass';compass.innerHTML='<div class="bftd-needle"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M 25 16 L 7 7 L 12 16 L 7 25 Z" fill="currentColor" stroke="#06141a" stroke-width="1.3"/></svg></div>';
  document.body.appendChild(compass);
  const status=panel.querySelector('#'+ID+'-status'),colorsBox=panel.querySelector('#'+ID+'-colors'),filtersBox=panel.querySelector('#'+ID+'-filters');
@@ -692,7 +692,7 @@
  // Christmas Town Helper+ (MIT). No source code from that script is embedded.
  // Active document only, no new fetch/XHR, no automatic game actions.
  const TOOLS_KEY='ct-compass-town-tools-v125';
- const toolsDefault={autoGameHints:true,garlandHints:true,typoHints:true,clawHints:true,showNearby:true,showNPCs:true,showSanta:true,showGrinch:true,wideMap:false,hideFog:false,joystick:false,wordHints:true,hangmanHints:true,cleanWreath:false,cleanSnowball:false,showStatus:true,npcColor:'#ff7d45',santaColor:'#ffdf60',grinchColor:'#58e26e'};
+ const toolsDefault={autoGameHints:true,garlandHints:true,typoHints:true,clawHints:true,showNearby:true,showNPCs:true,showSanta:true,showGrinch:true,wideMap:false,hideFog:false,joystick:false,wordHints:true,hangmanHints:true,cleanWreath:false,cleanSnowball:false,showStatus:true,gingerbreadHints:true,presentPickHints:true,spinWheelHints:true,couponHints:true,giftShopHints:true,grinchHints:true,npcColor:'#ff7d45',santaColor:'#ffdf60',grinchColor:'#58e26e'};
  let toolsStored={};try{toolsStored=JSON.parse(localStorage.getItem(TOOLS_KEY)||'{}')||{};}catch(_){}
  const townPrefs={...toolsDefault,...toolsStored};
  function saveTools(){try{localStorage.setItem(TOOLS_KEY,JSON.stringify(townPrefs));}catch(_){}}
@@ -733,16 +733,28 @@
  const town=document.createElement('section');town.className='ct-town';town.id=ID+'-town';
  town.innerHTML=`<div class="ct-town-toolbar"><b>Town Tools</b><button type="button" data-tab="near">Nearby</button><button type="button" data-tab="chest">Chest code</button><button type="button" data-tab="games">Mini-game hints</button><button type="button" data-tab="display">Map & controls</button></div>
  <div class="ct-town-grid">
- <div class="ct-town-card" data-section="near"><h4>📍 Nearby objects</h4><div id="${ID}-nearby" class="ct-town-scroll">Waiting for Christmas Town map…</div><p class="ct-town-note">Only objects already drawn on the active map. Coordinates are relative to your character.</p><h4>🎅 NPC highlights</h4><label><input data-pref="showSanta" type="checkbox"> Santa <input type="color" data-pref="santaColor"></label><label><input data-pref="showNPCs" type="checkbox"> Other NPCs <input type="color" data-pref="npcColor"></label><label><input data-pref="showGrinch" type="checkbox"> Grinch <input type="color" data-pref="grinchColor"></label><div id="${ID}-bonuses" class="ct-town-note"></div></div>
+ <div class="ct-town-card" data-section="near"><h4>📍 Nearby objects</h4><div id="${ID}-nearby" class="ct-town-scroll">Waiting for Christmas Town map…</div><p class="ct-town-note">Only objects already drawn on the active map. Coordinates are relative to your character.</p><div id="${ID}-bonuses" class="ct-town-note"></div></div>
  <div class="ct-town-card" data-section="chest" hidden><h4>🗃️ Combination Chest Decoder</h4><p class="ct-town-note">The decoder can automatically open beside a visible combination-chest popup. Move it by dragging the title bar, or open it manually.</p><button type="button" id="${ID}-open-decoder">Open chest decoder</button> <label class="ct-town-note" style="display:inline-flex;align-items:center;gap:4px"><input type="checkbox" id="${ID}-chest-auto" checked> Auto-open beside combination chests</label><p class="ct-town-note">Click the suggestion to copy it into the decoder, try the code yourself in Torn, and set each result to red, orange or green before pressing CHECK. The tool never opens chests or submits guesses automatically.</p></div>
- <div class="ct-town-card" data-section="games" hidden><h4>🎮 Mini-game hints</h4><label><input type="checkbox" data-pref="autoGameHints"> Read visible game details automatically</label><div id="${ID}-game-status" class="ct-town-result" aria-live="polite">No active minigame detected.</div><label><input type="checkbox" data-pref="wordHints"> Word Fixer</label><input id="${ID}-jumble" placeholder="Type scrambled word"><div id="${ID}-word-answer" class="ct-town-result"></div><label><input type="checkbox" data-pref="hangmanHints"> Hangman suggestions</label><input id="${ID}-hang-pattern" placeholder="Pattern e.g. _ A _ _ A"><input id="${ID}-hang-wrong" placeholder="Wrong letters e.g. B C D"><div id="${ID}-hang-answer" class="ct-town-result"></div><h4>⏱️ Typocalypse</h4><label><input type="checkbox" data-pref="typoHints"> Live word queue</label><div id="${ID}-typo" class="ct-town-result"></div><h4>🎁 Santa Clawz</h4><label><input type="checkbox" data-pref="clawHints"> Visible game guide</label><div id="${ID}-claw" class="ct-town-result"></div><h4>🎄 Garland Assemble</h4><label><input type="checkbox" data-pref="garlandHints"> Live 5×5 solver and board guide</label><div id="${ID}-garland" class="ct-town-result"></div><button type="button" id="${ID}-garland-solve">Recalculate visible garland</button><p class="ct-town-note">Read-only assistance from the currently visible game. No automatic play, clicks, answer submissions or extra requests. Puzzle suggestions may need checking when the game changes its markup.</p></div>
+ <div class="ct-town-card" data-section="games" hidden><h4>🎮 Mini-game hints</h4><label><input type="checkbox" data-pref="autoGameHints"> Read visible game details automatically</label><div id="${ID}-game-status" class="ct-town-result" aria-live="polite">No active minigame detected.</div><label><input type="checkbox" data-pref="wordHints"> Word Fixer</label><input id="${ID}-jumble" placeholder="Type scrambled word"><div id="${ID}-word-answer" class="ct-town-result"></div><label><input type="checkbox" data-pref="hangmanHints"> Hangman suggestions</label><input id="${ID}-hang-pattern" placeholder="Pattern e.g. _ A _ _ A"><input id="${ID}-hang-wrong" placeholder="Wrong letters e.g. B C D"><div id="${ID}-hang-answer" class="ct-town-result"></div><h4>⏱️ Typocalypse</h4><label><input type="checkbox" data-pref="typoHints"> Live word queue</label><div id="${ID}-typo" class="ct-town-result"></div><h4>🎁 Santa Clawz</h4><label><input type="checkbox" data-pref="clawHints"> Santa Clawz helper</label><div id="${ID}-claw" class="ct-town-result"></div><h4>🎄 Garland Assemble</h4><label><input type="checkbox" data-pref="garlandHints"> Live 5×5 solver and board guide</label><div id="${ID}-garland" class="ct-town-result"></div><button type="button" id="${ID}-garland-solve">Recalculate visible garland</button><h4>🎯 Other Christmas Town minigames</h4><label><input type="checkbox" data-pref="gingerbreadHints"> Gingerbread Men</label><label><input type="checkbox" data-pref="presentPickHints"> Present Pick / Pick your present</label><label><input type="checkbox" data-pref="spinWheelHints"> Spin The Wheel</label><label><input type="checkbox" data-pref="couponHints"> Coupon Exchange</label><label><input type="checkbox" data-pref="giftShopHints"> Gift Shop</label><p class="ct-town-note">These additional switches reserve separate per-game preferences. Assistive displays for these games are not yet fully implemented.</p><p class="ct-town-note">Read-only assistance from the currently visible game. No automatic play, clicks, answer submissions or extra requests. Puzzle suggestions may need checking when the game changes its markup.</p></div>
  <div class="ct-town-card" data-section="display" hidden><h4>🗺️ Display & manual controls</h4><label><input type="checkbox" data-pref="wideMap"> Expand map layout</label><label><input type="checkbox" data-pref="hideFog"> Hide helper fog overlays</label><label><input type="checkbox" data-pref="joystick"> Show touch D-pad</label><label><input type="checkbox" data-pref="cleanWreath"> Reduce wreath decoration opacity</label><label><input type="checkbox" data-pref="cleanSnowball"> Reduce Snowball Shooter visual clutter</label><label><input type="checkbox" data-pref="showNearby"> Show nearby object list</label><label><input type="checkbox" data-pref="showStatus"> Show ornament bonuses if visible</label><p class="ct-town-note">The D-pad only sends directional key events while physically held. No unattended movement.</p></div>
  </div>`;
- const toolToggle=document.createElement('button');toolToggle.type='button';toolToggle.textContent='🧰 Town Tools ▾';toolToggle.setAttribute('aria-expanded','false');
- const toolbar=panel.querySelector('.bftd-top');toolbar.insertBefore(toolToggle,toolbar.querySelector('button[id$="-toggle"]'));
- panel.appendChild(town);
- toolToggle.addEventListener('click',()=>{const open=panel.classList.toggle('ct-town-open');toolToggle.textContent='🧰 Town Tools '+(open?'▴':'▾');toolToggle.setAttribute('aria-expanded',String(open));});
+ const settingsBody=panel.querySelector('.bftd-body');
+ settingsBody.appendChild(town);
+ panel.classList.add('ct-town-open');
  for(const tab of town.querySelectorAll('[data-tab]'))tab.addEventListener('click',()=>{for(const el of town.querySelectorAll('[data-section]'))el.hidden=el.dataset.section!==tab.dataset.tab;});
+ // All ring colour controls share one settings grid; NPC colours use the Town Tools storage key.
+ for(const [pref,label,visible] of [['santaColor','Santa','showSanta'],['grinchColor','Grinch','showGrinch'],['npcColor','Other NPCs','showNPCs']]){
+  const box=document.createElement('div');box.className='bftd-item-setting';
+  const row=document.createElement('label');row.className='bftd-color';row.textContent=label+' ring';
+  const pick=document.createElement('input');pick.type='color';pick.dataset.npcColor=pref;pick.value=townPrefs[pref];
+  pick.setAttribute('aria-label',label+' ring colour');
+  pick.addEventListener('input',()=>{townPrefs[pref]=pick.value;saveTools();markNPCs();});
+  row.append(pick);box.append(row);colorsBox.append(box);
+  const labelToggle=document.createElement('label'),checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=!!townPrefs[visible];
+  labelToggle.append(checkbox,document.createTextNode(label+' NPC ring'));
+  checkbox.addEventListener('change',()=>{townPrefs[visible]=checkbox.checked;saveTools();markNPCs();});
+  filtersBox.append(labelToggle);
+ }
  for(const el of town.querySelectorAll('[data-pref]')){
   const key=el.dataset.pref;if(!(key in townPrefs))continue;
   if(el.type==='checkbox')el.checked=!!townPrefs[key];else el.value=townPrefs[key];
@@ -848,22 +860,27 @@
  function codeFeedback(answer,guess){return guess.map((digit,i)=>answer[i]===digit?'green':answer.includes(digit)?'orange':'red');}
  function chooseChestGuess(){
   if(!chestCodes.length)return null;
-  const tried=new Set(guessHistory.map(g=>g.guess.join('')));
-  const pool=chestCodes.filter(c=>!tried.has(c.join('')));
-  if(!pool.length)return chestCodes[0];
-  // Worst-case partition minimization, with an untried-digits tiebreak for early guesses.
-  // Sample up to 50 candidate guesses when many solutions remain for bounded UI work.
-  if(chestCodes.length>100)return pool.slice().sort((a,b)=>{
-   const novel=x=>x.filter(d=>!guessHistory.some(h=>h.guess.includes(d))).length;
-   return novel(b)-novel(a);
-  })[0];
-  let best=pool[0],bestScore=Infinity;
-  for(const candidate of pool.slice(0,100)){
-   const buckets=new Map();let worst=0;
-   for(const answer of chestCodes){const key=codeFeedback(answer,candidate).map(x=>x[0]).join('');const count=(buckets.get(key)||0)+1;buckets.set(key,count);worst=Math.max(worst,count);}
-   if(worst<bestScore){bestScore=worst;best=candidate;}
+  if(guessHistory.length===0)return [1,5,9];
+  if(chestCodes.length===1)return [...chestCodes[0]];
+  const locked=[null,null,null],known=new Set();
+  for(let i=0;i<3;i++){
+   const val=chestCodes[0][i];
+   if(chestCodes.every(p=>p[i]===val)){locked[i]=val;known.add(val);}
   }
-  return best;
+  const guessed=new Set(guessHistory.flatMap(g=>g.guess));
+  // Match the Helper+ third-turn three-untested-digit scan.
+  if(guessHistory.length===2){
+   const candidates=[1,2,3,4,5,6,7,8,9].filter(x=>!known.has(x));
+   candidates.sort((a,b)=>Number(guessed.has(a))-Number(guessed.has(b)));
+   if(candidates.length>=3)return candidates.slice(0,3);
+  }
+  let best=chestCodes[0],bestScore=-Infinity;
+  for(const code of chestCodes){
+   let score=0;
+   code.forEach((d,i)=>{if(locked[i]===d)score+=100;if(!guessed.has(d))score+=50;});
+   if(score>bestScore){bestScore=score;best=code;}
+  }
+  return [...best];
  }
  function saveDecoderGeometry(){try{localStorage.setItem(DECODER_KEY,JSON.stringify({left:decoderState.left,top:decoderState.top,minimized:decoderState.minimized}));}catch(_){}}
  function placeDecoder(){if(Number.isFinite(decoderState.left)&&Number.isFinite(decoderState.top)){
@@ -1025,6 +1042,12 @@
  window.addEventListener('scroll',scheduleChestScan,{passive:true,capture:true});
  window.addEventListener('resize',scheduleChestScan,{passive:true});
 
+ const chestShortcut=panel.querySelector('#'+ID+'-chest-shortcut');
+ chestShortcut.addEventListener('click',()=>{showDecoder();});
+ const mapShortcut=panel.querySelector('#'+ID+'-map-shortcut');
+ function updateMapButton(){mapShortcut.setAttribute('aria-pressed',String(!!townPrefs.wideMap));mapShortcut.textContent=townPrefs.wideMap?'🏞️ Normal Map':'🏞️ Bigger Map';}
+ mapShortcut.addEventListener('click',()=>{townPrefs.wideMap=!townPrefs.wideMap;saveTools();updateTownAppearance();for(const el of town.querySelectorAll('[data-pref="wideMap"]'))el.checked=townPrefs.wideMap;updateMapButton();});
+ updateMapButton();
  town.querySelector('#'+ID+'-open-decoder').addEventListener('click',showDecoder);
  for(const tab of town.querySelectorAll('[data-tab="chest"]'))tab.addEventListener('click',showDecoder);
  decoder.querySelector('#'+ID+'-decoder-close').addEventListener('click',()=>{decoder.style.display='none';autoDecoderShown=false;manualDecoderPosition=true;});
