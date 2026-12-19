@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town Item Compass
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.5.7
+// @version      1.5.8
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       BFTD
 // @match        https://www.torn.com/*
@@ -16,8 +16,8 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.5.7',ID='bftd-ct-v157',STORE='bftd-ct-inline-v110';
- var runtimeKey='__BFTD_CT_COMPASS_V157__',launcherKey=runtimeKey+'_LAUNCHER';
+ var VERSION='1.5.8',ID='bftd-ct-v158',STORE='bftd-ct-inline-v110';
+ var runtimeKey='__BFTD_CT_COMPASS_V158__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
  function tornPageLocation(){
@@ -246,7 +246,8 @@
   silverKey:['Silver key','#7a7776'],goldKey:['Gold key','#f9ff01']
  };
  const keys=Object.keys(defs);
- const defaults={colors:fromEntries(keys.map(k=>[k,defs[k][1]])),filters:{gift:true,bronzeChest:true,silverChest:true,goldChest:true,comboChest:true,bronzeKey:true,silverKey:true,goldKey:true},ringSize:5,enabled:true,soundEnabled:true,soundVolume:100,soundPreset:"classic",itemSounds:{},open:false};
+ const defaultItemSounds={gift:'sparkle',bronzeChest:'treasure',silverChest:'bubble',goldChest:'beacon',comboChest:'sci-fi',bronzeKey:'triple',silverKey:'wood',goldKey:'coin'};
+ const defaults={colors:fromEntries(keys.map(k=>[k,defs[k][1]])),filters:{gift:true,bronzeChest:true,silverChest:true,goldChest:true,comboChest:true,bronzeKey:true,silverKey:true,goldKey:true},ringSize:5,enabled:true,soundEnabled:true,soundVolume:100,soundPreset:"classic",itemSounds:{...defaultItemSounds},open:false};
  let stored={};try{stored=JSON.parse(localStorage.getItem(STORE)||'{}')||{};}catch(_){ }
  const oldDefaultColors={gift:'#ff63c3',bronzeChest:'#d68b46',silverChest:'#d7e3f3',goldChest:'#ffd044',comboChest:'#a578ff',bronzeKey:'#ff965b',silverKey:'#7ec4ef',goldKey:'#ffef72'};
  const migratedColors={...stored.colors};
@@ -254,7 +255,14 @@
  const previousScreenshotColors={"gift": "#06ff00", "bronzeChest": "#fd7501", "silverChest": "#393738", "goldChest": "#fed600", "comboChest": "#fd00ae", "bronzeKey": "#fe9601", "silverKey": "#7a7778", "goldKey": "#faff01"};
  if(!stored.highlightDefaults157){for(const key of keys){if(typeof migratedColors[key]==='string'&&migratedColors[key].toLowerCase()===previousScreenshotColors[key])migratedColors[key]=defs[key][1];}}
  delete migratedColors.compass;
- const settings={...defaults,...stored,colors:{...defaults.colors,...migratedColors},filters:{...defaults.filters,...(stored.filters||{})},itemSounds:fromEntries(keys.map(k=>[k,(stored.itemSounds&&stored.itemSounds[k])||stored.soundPreset||"classic"])),screenshotColorDefaultsApplied:true,highlightDefaults157:true};
+ // Classic ding was the previous default; non-default selections remain untouched.
+ const migratedSounds=fromEntries(keys.map(key=>{
+  const saved=stored.itemSounds&&stored.itemSounds[key];
+  if(typeof saved==='string'&&(stored.soundDefaults158||saved!=='classic'))return [key,saved];
+  if(!saved&&typeof stored.soundPreset==='string'&&stored.soundPreset!=='classic')return [key,stored.soundPreset];
+  return [key,defaultItemSounds[key]];
+ }));
+ const settings={...defaults,...stored,colors:{...defaults.colors,...migratedColors},filters:{...defaults.filters,...(stored.filters||{})},itemSounds:migratedSounds,soundDefaults158:true,screenshotColorDefaultsApplied:true,highlightDefaults157:true};
  try{localStorage.setItem(STORE,JSON.stringify(settings));}catch(_){}
  function persist(){try{localStorage.setItem(STORE,JSON.stringify(settings));}catch(_){ }}
  const css=document.createElement('style');css.id=ID+'-style';css.textContent=`
@@ -334,6 +342,9 @@
   ['pop','Pop'],['bubble','Bubble'],['laser','Laser'],
   ['sci-fi','Sci-fi chirp'],['alarm','Attention'],['fanfare','Mini fanfare']
  ];
+ for(const key of keys)if(!soundPresets.some(([id])=>id===settings.itemSounds[key]))settings.itemSounds[key]=defaultItemSounds[key];
+ persist();
+ const soundRefreshers=[];
  for(const key of keys){
   const wrap=document.createElement('div');wrap.className='bftd-item-setting';
   const label=document.createElement('label');label.className='bftd-color';label.textContent=defs[key][0];
@@ -361,9 +372,12 @@
    const btn=card.lastElementChild;btn.textContent=selected?'✓':'+';btn.classList.toggle('bftd-selected-btn',selected);
    btn.setAttribute('aria-pressed',String(selected));
   }}
-  updateLabel();refreshSelections();wrap.append(toggleSound,soundGrid);colorsBox.append(wrap);
+  soundRefreshers.push(()=>{updateLabel();refreshSelections();});updateLabel();refreshSelections();wrap.append(toggleSound,soundGrid);colorsBox.append(wrap);
   input.addEventListener('input',()=>{settings.colors[key]=input.value;persist();applyColors();});
  }
+ const resetSounds=document.createElement('button');resetSounds.type='button';resetSounds.className='bftd-reset-sounds';resetSounds.textContent='Reset alert sounds';
+ resetSounds.addEventListener('click',()=>{settings.itemSounds={...defaultItemSounds};persist();for(const refresh of soundRefreshers)refresh();});
+ colorsBox.parentElement.appendChild(resetSounds);
  for(const key of keys.filter(k=>k!=='compass')){const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.checked=settings.filters[key]!==false;input.dataset.filter=key;label.append(input,document.createTextNode(defs[key][0]));filtersBox.append(label);input.addEventListener('change',()=>{settings.filters[key]=input.checked;persist();scan();});}
  const runtimeDetails=document.createElement('details');runtimeDetails.style.cssText='margin:8px 0;max-width:100%';runtimeDetails.innerHTML='<summary>Compatibility diagnostics</summary><textarea readonly rows="8" aria-label="Compatibility diagnostics" style="width:100%;max-width:100%;font-size:12px;box-sizing:border-box"></textarea><button type="button">Refresh diagnostics</button>';panel.querySelector('.bftd-map-settings').appendChild(runtimeDetails);diagnosticsNode=runtimeDetails.querySelector('textarea');runtimeDetails.querySelector('button').addEventListener('click',updateDiagnostics);runtimeDetails.addEventListener('toggle',updateDiagnostics);
  const toggle=panel.querySelector('#'+ID+'-toggle');const size=panel.querySelector('#'+ID+'-ringsize'),sizeValue=panel.querySelector('#'+ID+'-sizevalue'),enabled=panel.querySelector('#'+ID+'-enabled');
@@ -405,7 +419,6 @@
   alarm:[[0,.13,900,900,'square',.24],[.18,.13,900,900,'square',.24],[.36,.13,900,900,'square',.24]],
   fanfare:[[0,.17,523,523,'triangle',.58],[.17,.17,659,659,'triangle',.58],[.34,.17,784,784,'triangle',.58],[.51,.43,1047,1047,'triangle',.58]]
  };
- for(const key of keys){if(!soundPresets.some(([id])=>id===settings.itemSounds[key]))settings.itemSounds[key]='classic';}
  let audioContext=null,audioUnlocked=false;
  function unlockAudio(){
   try{
@@ -449,7 +462,7 @@
   if(audioContext?.state==='suspended'){audioContext.resume().then(()=>playAlert(true,presetId)).catch(()=>{});}
   else playAlert(true,presetId);
  }
- function ding(type){playAlert(false,settings.itemSounds[type]||settings.soundPreset||'classic');}
+ function ding(type){playAlert(false,settings.itemSounds[type]||defaultItemSounds[type]||'classic');}
  function applyColors(){const root=gameRoot();if(root)root.style.setProperty('--bftd-ring-offset',settings.ringSize+'px');compass.style.setProperty('--bftd-compass-color','#ffffff');document.querySelectorAll('.items-layer .ct-item[data-bftd-ct-type]').forEach(el=>{const k=el.dataset.bftdCtType;if(settings.colors[k])el.style.setProperty('--bftd-item-color',settings.colors[k]);el.style.setProperty('--bftd-ring-offset',settings.ringSize+'px');});}
  function mountPanel(){
   if(!onRoute()||!document.body){panel.hidden=true;return false;}
@@ -973,11 +986,13 @@
  // Active document only, no new fetch/XHR, no automatic game actions.
  runtime.phase='town tools';
  const TOOLS_KEY='ct-compass-town-tools-v125';
- const toolsDefault={autoGameHints:true,garlandHints:true,typoHints:true,clawHints:true,showNPCs:true,showSanta:true,showGrinch:true,wideMap:false,clearMapShading:true,hideFog:false,joystick:false,dpadLocked:false,dpadPosition:null,dpadStyle:"rounded",wordHints:true,hangmanHints:true,cleanWreath:false,cleanSnowball:false,showStatus:true,gingerbreadHints:true,presentPickHints:true,spinWheelHints:true,couponHints:true,giftShopHints:true,grinchHints:true,npcColor:'#03b1ff',santaColor:'#ff0100',grinchColor:'#58e16f'};
+ const toolsDefault={autoGameHints:true,garlandHints:true,typoHints:true,clawHints:true,showNPCs:true,showSanta:true,showGrinch:true,wideMap:false,clearMapShading:true,hideFog:false,joystick:false,dpadLocked:false,dpadPosition:null,dpadStyle:"rounded",dpadSize:100,wordHints:true,hangmanHints:true,cleanWreath:false,cleanSnowball:false,showStatus:true,gingerbreadHints:true,presentPickHints:true,spinWheelHints:true,couponHints:true,giftShopHints:true,grinchHints:true,npcColor:'#03b1ff',santaColor:'#ff0100',grinchColor:'#58e16f'};
  let toolsStored={};try{toolsStored=JSON.parse(localStorage.getItem(TOOLS_KEY)||'{}')||{};}catch(_){}
  const townPrefs={...toolsDefault,...toolsStored};
  const dpadStyles=['rounded','round','octagon','bevel','shield','arcade','wide','tall','compact','large'];
  if(!dpadStyles.includes(townPrefs.dpadStyle))townPrefs.dpadStyle='rounded';
+ function clampDpadSize(value){const n=Number(value);return value!==null&&value!==''&&Number.isFinite(n)?Math.min(100,Math.max(25,Math.round(n))):100;}
+ townPrefs.dpadSize=clampDpadSize(townPrefs.dpadSize);
  if(!toolsStored.highlightDefaults157){
   const previous={npcColor:'#ff7d45',santaColor:'#ffdf60',grinchColor:'#58e26e'};
   for(const key of Object.keys(previous))if(typeof townPrefs[key]==='string'&&townPrefs[key].toLowerCase()===previous[key])townPrefs[key]=toolsDefault[key];
@@ -1020,6 +1035,9 @@
  #${ID}-panel .ct-town-card .bftd-map-settings{border-top:1px solid var(--ct-theme-border,#526c7b);margin-top:12px;padding-top:12px}
  #${ID}-panel .ct-town-card .bftd-map-settings .bftd-filters,#${ID}-panel .ct-town-card .bftd-map-settings .bftd-actions{display:flex;flex-direction:column;align-items:flex-start;gap:0}
  #${ID}-panel .ct-town-card [data-pref=dpadStyle]{max-width:210px}
+ #${ID}-panel .ct-dpad-size-setting{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+ #${ID}-panel .ct-dpad-size-setting input[type=range]{width:130px;max-width:100%;padding:0;border:0;background:transparent}
+ #${ID}-panel .ct-dpad-size-setting output{min-width:35px;font-variant-numeric:tabular-nums}
  #${ID}-panel .ct-town-card .bftd-map-settings label{white-space:normal;flex-wrap:wrap}
  #${ID}-panel .ct-town-card .bftd-map-settings input[type=range]{width:130px;max-width:100%;padding:0;border:0;background:transparent}
  #${ID}-panel .ct-town-card .bftd-map-settings .bftd-actions button{margin-top:6px}
@@ -1143,7 +1161,7 @@
  <details class="ct-town-dropdown" data-dropdown="colours" name="${ID}-town-group"><summary aria-controls="${ID}-town-colours" aria-expanded="false">Colours</summary></details>
  </div><div class="ct-town-panels">
  <div class="ct-town-card" data-section="games" id="${ID}-town-games" hidden><h4>Combination chest hints</h4><p class="ct-town-note">The next suggested combination and all checks appear in the temporary hints panel between the game and map list while a combination chest is open. Change digits and press Torn\u2019s Unlock button yourself.</p><h4>🎮 Mini-game hints</h4><label><input type="checkbox" data-pref="autoGameHints"> Read visible game details automatically</label><div id="${ID}-game-status" class="ct-town-result" aria-live="polite">No active minigame detected.</div><label><input type="checkbox" data-pref="wordHints"> Word Fixer</label><input id="${ID}-jumble" placeholder="Type scrambled word"><div id="${ID}-word-answer" class="ct-town-result"></div><label><input type="checkbox" data-pref="hangmanHints"> Hangman suggestions</label><input id="${ID}-hang-pattern" placeholder="Pattern e.g. _ A _ _ A"><input id="${ID}-hang-wrong" placeholder="Wrong letters e.g. B C D"><div id="${ID}-hang-answer" class="ct-town-result"></div><h4>⏱️ Typocalypse</h4><label><input type="checkbox" data-pref="typoHints"> Live word queue</label><div id="${ID}-typo" class="ct-town-result"></div><h4>🎁 Santa Clawz</h4><label><input type="checkbox" data-pref="clawHints"> Santa Clawz helper</label><div id="${ID}-claw" class="ct-town-result"></div><h4>🎄 Garland Assemble</h4><label><input type="checkbox" data-pref="garlandHints"> Live 5×5 solver and board guide</label><div id="${ID}-garland" class="ct-town-result"></div><button type="button" id="${ID}-garland-solve">Recalculate visible garland</button><h4>🎯 Other Christmas Town minigames</h4><label><input type="checkbox" data-pref="gingerbreadHints"> Gingerbread Men</label><label><input type="checkbox" data-pref="presentPickHints"> Present Pick / Pick your present</label><label><input type="checkbox" data-pref="spinWheelHints"> Spin The Wheel</label><label><input type="checkbox" data-pref="couponHints"> Coupon Exchange</label><label><input type="checkbox" data-pref="giftShopHints"> Gift Shop</label><p class="ct-town-note">These additional switches reserve separate per-game preferences. Assistive displays for these games are not yet fully implemented.</p><p class="ct-town-note">Read-only assistance from the currently visible game. No automatic play, clicks, answer submissions or extra requests. Puzzle suggestions may need checking when the game changes its markup.</p></div>
- <div class="ct-town-card" data-section="display" id="${ID}-town-display" hidden><h4>🗺️ Display & manual controls</h4><label><input type="checkbox" data-pref="wideMap"> Expand map layout</label><label><input type="checkbox" data-pref="clearMapShading"> Clear native map compass, shading and direction letters</label><button type="button" id="${ID}-map-diagnostics">Copy map appearance diagnostics</button><label><input type="checkbox" data-pref="hideFog"> Hide helper fog overlays</label><label><input type="checkbox" data-pref="joystick"> Show touch D-pad</label><label><input type="checkbox" data-pref="dpadLocked"> Lock D-pad position</label><label>D-pad panel style <select data-pref="dpadStyle"><option value="rounded">Rounded square</option><option value="round">Classic circle</option><option value="octagon">Octagon</option><option value="bevel">Bevelled hex</option><option value="shield">Shield</option><option value="arcade">Arcade square</option><option value="wide">Wide controller</option><option value="tall">Tall controller</option><option value="compact">Compact square</option><option value="large">Large controller</option></select></label><label><input type="checkbox" data-pref="cleanWreath"> Reduce wreath decoration opacity</label><label><input type="checkbox" data-pref="cleanSnowball"> Reduce Snowball Shooter visual clutter</label><label><input type="checkbox" data-pref="showStatus"> Show ornament bonuses if visible</label><div id="${ID}-bonuses" class="ct-town-note"></div><p class="ct-town-note">The D-pad only sends directional key events while physically held. No unattended movement.</p></div>
+ <div class="ct-town-card" data-section="display" id="${ID}-town-display" hidden><h4>🗺️ Display & manual controls</h4><label><input type="checkbox" data-pref="wideMap"> Expand map layout</label><label><input type="checkbox" data-pref="clearMapShading"> Clear native map compass, shading and direction letters</label><button type="button" id="${ID}-map-diagnostics">Copy map appearance diagnostics</button><label><input type="checkbox" data-pref="hideFog"> Hide helper fog overlays</label><label><input type="checkbox" data-pref="joystick"> Show touch D-pad</label><label><input type="checkbox" data-pref="dpadLocked"> Lock D-pad position</label><label>D-pad panel style <select data-pref="dpadStyle"><option value="rounded">Rounded square</option><option value="round">Classic circle</option><option value="octagon">Octagon</option><option value="bevel">Bevelled hex</option><option value="shield">Shield</option><option value="arcade">Arcade square</option><option value="wide">Wide controller</option><option value="tall">Tall controller</option><option value="compact">Compact square</option><option value="large">Large controller</option></select></label><label class="ct-dpad-size-setting">D-pad panel size <input type="range" min="25" max="100" step="1" data-pref="dpadSize" aria-label="D-pad panel size"><output id="${ID}-dpad-size-value">100%</output></label><label><input type="checkbox" data-pref="cleanWreath"> Reduce wreath decoration opacity</label><label><input type="checkbox" data-pref="cleanSnowball"> Reduce Snowball Shooter visual clutter</label><label><input type="checkbox" data-pref="showStatus"> Show ornament bonuses if visible</label><div id="${ID}-bonuses" class="ct-town-note"></div><p class="ct-town-note">The D-pad only sends directional key events while physically held. No unattended movement.</p></div>
  <div class="ct-town-card" data-section="colours" id="${ID}-town-colours" hidden></div>
  </div>`;
  const settingsBody=panel.querySelector('.bftd-body');
@@ -1194,6 +1212,13 @@
  });
  for(const el of town.querySelectorAll('[data-pref]')){
   const key=el.dataset.pref;if(!(key in townPrefs))continue;
+  if(key==='dpadSize'){
+   const output=town.querySelector('#'+ID+'-dpad-size-value');
+   const syncSize=()=>{el.value=String(townPrefs.dpadSize);output.textContent=townPrefs.dpadSize+'%';el.setAttribute('aria-valuetext',townPrefs.dpadSize+'%');};
+   syncSize();
+   const resize=()=>{const next=clampDpadSize(el.value);if(next!==townPrefs.dpadSize){releaseDirection();finishDpadDrag();townPrefs.dpadSize=next;saveTools();refreshDpadPosition();}syncSize();};
+   el.addEventListener('input',resize);el.addEventListener('change',resize);continue;
+  }
   if(el.type==='checkbox')el.checked=!!townPrefs[key];else el.value=townPrefs[key];
   el.addEventListener('change',()=>{if(key==='dpadStyle'){if(!dpadStyles.includes(el.value))return;releaseDirection();finishDpadDrag();}townPrefs[key]=el.type==='checkbox'?el.checked:el.value;saveTools();updateTownAppearance();if(key==='wideMap')updateMapButton();});
  }
@@ -1297,17 +1322,21 @@
  function dpadViewport(){
   const w=Number(window.innerWidth)||Number(document.documentElement.clientWidth)||0;
   const h=Number(window.innerHeight)||Number(document.documentElement.clientHeight)||(typeof innerHeight==='number'?innerHeight:0);
-  const rect=joystick.getBoundingClientRect();
-  return {w:Math.max(0,w-(rect.width||164)-8),h:Math.max(0,h-(rect.height||164)-8)};
+  const rect=joystick.getBoundingClientRect(),scale=townPrefs.dpadSize/100;
+  const nominal={rounded:[176,176],round:[184,184],octagon:[184,184],bevel:[200,170],shield:[184,196],arcade:[186,186],wide:[238,158],tall:[158,238],compact:[148,148],large:[218,218]}[townPrefs.dpadStyle]||[176,176];
+  return {w:Math.max(0,w-(rect.width||Math.min(nominal[0],Math.max(0,w-8))*scale)-8),h:Math.max(0,h-(rect.height||Math.min(nominal[1],Math.max(0,h-8))*scale)-8)};
  }
  function clampDpad(v){return Math.max(0,Math.min(1,Number(v)||0));}
  function positionDpad(pos){
   if(!pos||!Number.isFinite(pos.x)||!Number.isFinite(pos.y))return;
   const space=dpadViewport();joystick.style.left=(4+clampDpad(pos.x)*space.w)+'px';joystick.style.top=(4+clampDpad(pos.y)*space.h)+'px';
-  joystick.style.right='auto';joystick.style.bottom='auto';
+  joystick.style.right='auto';joystick.style.bottom='auto';joystick.style.transformOrigin='top left';
  }
  function refreshDpadPosition(){
   joystick.setAttribute('data-dpad-style',dpadStyles.includes(townPrefs.dpadStyle)?townPrefs.dpadStyle:'rounded');
+  joystick.style.transformOrigin=townPrefs.dpadPosition||dpadDrag&&dpadDrag.pos?'top left':'bottom right';
+  joystick.style.transform='scale('+(townPrefs.dpadSize/100)+')';
+  joystick.setAttribute('data-dpad-size',String(townPrefs.dpadSize));
   joystick.setAttribute('data-position-locked',String(!!townPrefs.dpadLocked));
   joystick.querySelector('.ct-dpad-drag-ring').setAttribute('title',townPrefs.dpadLocked?'D-pad position locked':'Drag to reposition D-pad');
   if(townPrefs.dpadLocked&&dpadDrag)finishDpadDrag();
