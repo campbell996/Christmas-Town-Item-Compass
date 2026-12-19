@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.7.7
+// @version      1.7.8
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -17,7 +17,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.7.7',ID='bftd-ct-v177',STORE='bftd-ct-inline-v110';
+ var VERSION='1.7.8',ID='bftd-ct-v178',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -2882,6 +2882,7 @@
    localStorage.setItem(LOG_KEY_ROOT+account,key);
    logRejectedAccount='';logRejectedKey='';
    field.value=key;syncSavedLogKey(false);priceModeChanged();status.textContent='Key accepted. Automatic log sync and official item values enabled.';
+   await maybeRefreshOfficialCatalog(info);
    void maybeSyncLogs(changed,info);
   }catch(e){if(identityFromPage()?.id===account&&accountId===account)status.textContent=String(e?.message||'Unable to save key.').split(key).join('[KEY]').replace(/https?:\/\/\S+/g,'[URL]').slice(0,180);}
   finally{if(identityFromPage()?.id===account&&accountId===account)button.disabled=false;}
@@ -2984,42 +2985,47 @@
   // The existing scheduler handles network work; no extra request just to switch price sources.
  }
  function officialPriceRows(payload,ids,now){
-  const rows=Array.isArray(payload?.items)?payload.items:Object.entries(payload?.items||{}).map(([id,r])=>({...r,id:r?.id??id}));
-  const selected=new Set(ids.map(String)),items={};
+  if(!payload?.items||typeof payload.items!=='object')return {};
+  const rows=Array.isArray(payload.items)?payload.items:Object.entries(payload.items).map(([id,r])=>({...r,id:r?.id??id}));
+  const selected=ids?new Set(ids.map(String)):null,items={};
   for(const r of rows){
-   const id=String(r?.id??''),name=String(r?.name||'').trim(),raw=r?.market?.value??r?.market?.market_value??r?.market_value;
-   if(!selected.has(id)||!name||raw===null||raw===undefined||raw==='')continue;
+   const id=String(r?.id??''),name=String(r?.name||'').trim();
+   if(!/^\d{1,8}$/.test(id)||Number(id)<=0||(selected&&!selected.has(id))||!name)continue;
+   // Official v2 TornItem.value.market_price; legacy API shapes accepted for compatibility.
+   const raw=r?.value?.market_price??r?.market_price??r?.market?.value??r?.market?.market_value??r?.market_value;
+   if(raw===null||raw===undefined||raw===''||typeof raw==='boolean')continue;
    const value=Number(raw);if(Number.isSafeInteger(value)&&value>=0)items[id]={name:name.slice(0,120),value,at:now};
   }
   return items;
  }
+ function officialCatalogDue(now=Date.now()){
+  try{const c=JSON.parse(readLocal(directCatalogKey)||'null');return !c||c.schema!==2||!c.items||!Object.keys(c.items).length||!Number.isFinite(c.fetchedAt)||c.fetchedAt>now||now-c.fetchedAt>=catalogInterval;}catch(_){return true;}
+ }
+ function officialPriceError(e,key){
+  return ('Official prices: '+String(e?.message||'lookup unavailable')).split(key).join('[KEY]').replace(/https?:\/\/\S+/g,'[URL]').slice(0,220);
+ }
  async function refreshOfficialRewardPrices(info,key,guard){
   if(!info?.selections?.torn?.includes('items')){catalogError='Saved key lacks torn → items permission. Create a new custom key.';catalogStatus();return;}
-  const now=Date.now();let cached={};try{cached=JSON.parse(readLocal(directCatalogKey)||'{}').items||{};}catch(_){}
-  const ids=[...new Set(ledger.filter(r=>remainingQty(r)>0).map(r=>catalogItemId(r.name,r.itemId)).filter(id=>/^\d{1,8}$/.test(id)))].filter(id=>!cached[id]||now-Number(cached[id].at)>=4*60*60*1000);
-  if(!ids.length)return;
-  const result={};for(let i=0;i<Math.min(ids.length,200);i+=25){
-   guard();const batch=ids.slice(i,Math.min(i+25,200));const data=await apiLogRequest('torn/'+batch.join(',')+'/items',{},key);guard();
-   Object.assign(result,officialPriceRows(data,batch,Date.now()));if(i+25<Math.min(ids.length,200))await new Promise(resolve=>setTimeout(resolve,LOG_PAGE_DELAY));
-  }
-  guard();if(!Object.keys(result).length){catalogError='Torn returned no usable official item values';catalogStatus();return;}
-  catalogError='';
-  localStorage.setItem(directCatalogKey,JSON.stringify({items:{...cached,...result},fetchedAt:Date.now()}));
-  refreshCatalogFromLocal();renderLedger();catalogStatus();
+  if(!officialCatalogDue())return;
+  guard();
+  // One full official catalog request resolves old name-only entries and prices future rewards.
+  const data=await apiLogRequest('torn/items',{cat:'All'},key);guard();
+  const result=officialPriceRows(data,null,Date.now());
+  if(!Object.keys(result).length)throw Error('Torn returned no usable market_price values');
+  localStorage.setItem(directCatalogKey,JSON.stringify({schema:2,items:result,fetchedAt:Date.now()}));
+  catalogError='';refreshCatalogFromLocal();renderLedger();catalogStatus();
  }
- async function maybeRefreshOfficialCatalog(){
+ async function maybeRefreshOfficialCatalog(acceptedInfo=null){
   const account=accountId,key=readSavedLogKey(account);
   if(!key||officialBusy||logBusy||!active()||identityFromPage()?.id!==account)return;
-  const now=Date.now(),attemptKey='northstar-official-price-attempt-v1:'+account;
-  let cached={};try{cached=JSON.parse(readLocal(directCatalogKey)||'{}').items||{};}catch(_){}
-  const due=ledger.some(r=>{const id=catalogItemId(r.name,r.itemId);return remainingQty(r)>0&&/^\d{1,8}$/.test(id)&&(!cached[id]||now-Number(cached[id].at)>=catalogInterval);});
-  if(!due||Number(readLocal(attemptKey))>now)return;
+  const now=Date.now(),attemptKey='northstar-official-price-attempt-v2:'+account;
+  if(!officialCatalogDue(now)||Number(readLocal(attemptKey))>now)return;
   const meta=readLogSyncMeta(account);if(Number(meta.leaseUntil)>now||Number(meta.rateUntil)>now)return;
   try{localStorage.setItem(attemptKey,String(now+retryInterval));}catch(_){return;}
   officialBusy=true;catalogError='';catalogStatus();
   const epoch=logSyncEpoch,guard=()=>{if(!active()||identityFromPage()?.id!==account||accountId!==account||readSavedLogKey(account)!==key||logSyncEpoch!==epoch)throw Error('Price lookup paused.');};
-  try{guard();const info=(await apiLogRequest('key/info',{},key)).info;guard();verifyLogKeyInfo(info,account);await refreshOfficialRewardPrices(info,key,guard);}
-  catch(e){if(accountId===account&&readSavedLogKey(account)===key&&logSyncEpoch===epoch){catalogError='Official price lookup unavailable; retrying later';if([5,8,14].includes(e?.apiCode)||e?.httpStatus===429)try{const until=Date.now()+30*60*1000;localStorage.setItem(attemptKey,String(until));const m=readLogSyncMeta(account);localStorage.setItem(LOG_SYNC_ROOT+account,JSON.stringify({...m,rateUntil:until,nextAt:Math.max(Number(m.nextAt)||0,until)}));}catch(_){}}}
+  try{guard();const info=acceptedInfo||(await apiLogRequest('key/info',{},key)).info;guard();verifyLogKeyInfo(info,account);await refreshOfficialRewardPrices(info,key,guard);}
+  catch(e){if(accountId===account&&readSavedLogKey(account)===key&&logSyncEpoch===epoch){catalogError=officialPriceError(e,key);if([5,8,14].includes(e?.apiCode)||e?.httpStatus===429)try{const until=Date.now()+30*60*1000;localStorage.setItem(attemptKey,String(until));const m=readLogSyncMeta(account);localStorage.setItem(LOG_SYNC_ROOT+account,JSON.stringify({...m,rateUntil:until,nextAt:Math.max(Number(m.nextAt)||0,until)}));}catch(_){}}}
   finally{officialBusy=false;catalogStatus();}
  }
  function readLogSyncMeta(account){
@@ -3056,6 +3062,11 @@
   try{
    logStatus('Verifying API key ownership and permissions…');guard();
    const info=acceptedInfo||(await apiLogRequest('key/info',{},key)).info;guard();verifyLogKeyInfo(info,account);
+   if(officialCatalogDue()&&Number(readLocal('northstar-official-price-attempt-v2:'+account))<=Date.now()){
+    try{localStorage.setItem('northstar-official-price-attempt-v2:'+account,String(Date.now()+retryInterval));await refreshOfficialRewardPrices(info,key,guard);}
+    catch(e){if(accountId===account&&readSavedLogKey(account)===key&&logSyncEpoch===epoch){catalogError=officialPriceError(e,key);catalogStatus();}if([5,8,14].includes(e?.apiCode)||e?.httpStatus===429)throw e;}
+   }
+   guard();
    const found=new Map(),unknown=new Set(),cursors=new Set(),seenLogs=new Map();let cursor='',complete=false;
    for(let page=0;page<60;page++){
     guard();logStatus('Scanning Dec 19 09:00–Dec 31 17:00 TCT logs · page '+(page+1)+'…');
@@ -3085,7 +3096,7 @@
    for(const [k,v] of pendingRewards)if(v.at<=bounds.to*1000+999)pendingRewards.delete(k);
    outcome={lastSuccess:Date.now(),through:bounds.to,finalYear:bounds.to===end&&scanTime>=end*1000+60000?year:0};
    renderLedger();logSyncSummary('Synced');logStatus('Updated from '+seenLogs.size+' Christmas Town logs: '+result.confirmed+' confirmed items; '+result.net+' after local removals.');
-   try{await refreshOfficialRewardPrices(info,key,guard);}catch(e){if(accountId===account&&readSavedLogKey(account)===key&&logSyncEpoch===epoch){catalogError='Official price lookup unavailable; retrying later';catalogStatus();}if([5,8,14].includes(e?.apiCode)||e?.httpStatus===429)outcome.rateUntil=outcome.nextAt=Date.now()+30*60*1000;}
+
 
   }catch(e){
    if(identityFromPage()?.id===account&&accountId===account&&readSavedLogKey(account)===key&&logSyncEpoch===epoch){
@@ -3102,7 +3113,7 @@
  syncDropdownPreference();syncSavedLogKey(true);
  $('log-save-key').addEventListener('click',()=>{void saveLogKey();});
  $('log-forget-key').addEventListener('click',forgetLogKey);
- window.addEventListener('storage',e=>{if(e.key===LOG_KEY_ROOT+accountId){logSyncEpoch++;syncSavedLogKey(true);priceModeChanged();void maybeSyncLogs();}});
+ window.addEventListener('storage',e=>{if(e.key===LOG_KEY_ROOT+accountId){logSyncEpoch++;syncSavedLogKey(true);priceModeChanged();void maybeSyncLogs();void maybeRefreshCatalog();}});
  const logSyncTimer=setInterval(()=>void maybeSyncLogs(),30000);
  window.addEventListener('focus',()=>void maybeSyncLogs());
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void maybeSyncLogs();});
@@ -3119,7 +3130,7 @@
  }
  const townTimer=setInterval(refreshTownFeatures,650);
  window.addEventListener('pagehide',()=>{releaseDirection();joystick.style.display='none';});
- runtime.phase='ready';runtime.ready=true;void maybeSyncLogs();
+ runtime.phase='ready';runtime.ready=true;void maybeSyncLogs();void maybeRefreshCatalog();
  recoverPanel=()=>{if(!onRoute())return;mountPanel();safeTask('Compass',scan);safeTask('Town tools',refreshTownFeatures);updateDiagnostics();
   if(panel.isConnected&&isDrawn(panel)){if(bootNotice)bootNotice.remove();bootNotice=null;}
   else if(!document.hidden)showBootNotice('Christmas Town NorthStar '+VERSION+' is running but the inline panel is not visible. Screenshot this message for diagnosis.');
