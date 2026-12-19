@@ -1,30 +1,44 @@
 // ==UserScript==
 // @name         Christmas Town Item Compass
 // @namespace    https://www.torn.com/
-// @version      1.4.4
-// @description  Inline Christmas Town settings, eight customizable item-ring colors, per-item alert sounds, item compass, account-locked inventory, and Town Tools, inline combination chest hints and active-page reward capture, Garland, Typocalypse and Santa Clawz guidance. Active page only.
+// @version      1.4.5
+// @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       BFTD
 // @match        https://www.torn.com/*
 // @match        https://torn.com/*
 // @grant        GM_xmlhttpRequest
-// @grant        unsafeWindow
 // @connect      script.google.com
 // @connect      script.googleusercontent.com
 // ==/UserScript==
 (function bootstrapCompass() {
  'use strict';
- const VERSION='1.4.4', ID='bftd-ct-v144', STORE='bftd-ct-inline-v110';
- // RWPH v1.1.676 launcher architecture: a small native-flow launcher
- // is created independently, then the existing feature engine starts.
- // Both host matches use the same strict runtime route allowlist.
+ const VERSION='1.4.5', ID='bftd-ct-v145', STORE='bftd-ct-inline-v110';
+ // Native RWPH-style startup. Use an actual Torn document URL, not a
+ // potentially incomplete PDA location wrapper. The normal route and the
+ // actual native Christmas Town root are the only game activation signals.
+ function tornPageLocation(){
+  for(const read of [()=>window.location,()=>document.location,()=>location,()=>new URL(document.URL)]){
+   try{const loc=read();if(loc&&/^(?:www\.)?torn\.com$/i.test(String(loc.hostname||'')))return loc;}catch(_){}
+  }
+  return null;
+ }
  function routeMatches(){
-  try{const loc=window.location||location;const path=String(loc.pathname||'').toLowerCase().replace(/\/+$/,'');
-   return /^(?:www\.)?torn\.com$/i.test(String(loc.hostname||''))&&/(?:^|\/)christmas_town\.php$/.test(path);
+  const loc=tornPageLocation();if(!loc)return false;
+  try{
+   const path=String(loc.pathname||'').toLowerCase().replace(/\/+$/,'');
+   if(/(?:^|\/)christmas_town\.php$/.test(path))return true;
+   // Native root + native game wrapper, scoped to the trusted Torn host.
+   // Supports a WebView that reports a different page route during navigation.
+   const root=document.getElementById('christmastownroot');
+   const wrap=root?.querySelector('#ct-wrap,.ct-wrap');if(!wrap||!wrap.isConnected)return false;
+   const box=wrap.getBoundingClientRect(),style=getComputedStyle(wrap);return box.width>0&&box.height>0&&style.display!=='none'&&style.visibility!=='hidden';
   }catch(_){return false;}
  }
- const runtimeKey='__BFTD_CT_COMPASS_V144__',launcherKey=runtimeKey+'_LAUNCHER';
- if(window[launcherKey])return;
- window[launcherKey]=true;
+ const runtimeKey='__BFTD_CT_COMPASS_V145__',launcherKey=runtimeKey+'_LAUNCHER';
+ try{if(window[launcherKey])return;window[launcherKey]=true;}catch(_){}
+ // This log is emitted before any feature, localStorage, fetch, or GM API.
+ // No credentials, query string or account data are logged.
+ try{console.info('[Christmas Town Item Compass] v'+VERSION+' injected');}catch(_){}
  let activated=false,shellPanel=null,coreSync=null,launcherSyncTimer=null,navObserver=null;
  function gameRoot(){return document.querySelector('#christmastownroot');}
  function isMobileOrPdaView(){
@@ -61,7 +75,22 @@
   mountNativePanel(shellPanel);
   return shellPanel;
  }
+ let loadProbe=null;
+ function syncInjectionProbe(){
+  const loc=tornPageLocation();
+  let enabled=false;try{enabled=!!loc&&/(?:^|[?&])ct_compass_probe=1(?:&|$)/.test(String(loc.search||''));}catch(_){}
+  if(!enabled){if(loadProbe?.isConnected)loadProbe.remove();return;}
+  if(!document.body)return;
+  if(!loadProbe){
+   loadProbe=document.createElement('button');loadProbe.id=ID+'-execution-probe';loadProbe.type='button';
+   loadProbe.style.cssText='position:fixed!important;top:38%!important;left:8px!important;right:8px!important;z-index:2147483647!important;display:block!important;padding:12px!important;border:2px solid white!important;border-radius:6px!important;background:#24465e!important;color:#fff!important;font:bold 12px Arial!important';
+   loadProbe.addEventListener('click',()=>{loadProbe.hidden=true;loadProbe.style.setProperty('display','none','important');});
+   loadProbe.textContent='Christmas Town v'+VERSION+' injected — '+(routeMatches()?'CT page detected':'CT page not detected')+' · tap to dismiss';
+  }
+  if(!loadProbe.isConnected)document.body.appendChild(loadProbe);
+ }
  function syncLauncherVisibility(){
+  syncInjectionProbe();
   if(!routeMatches()){if(shellPanel){shellPanel.hidden=true;if(shellPanel.isConnected)shellPanel.remove();}return;}
   if(!document.body)return;
   // Initialization never gates visibility on storage, fetch or PDA grants.
@@ -94,13 +123,13 @@
  activated=true;
  let pageWindow=window;
  // PDA injects into the document's own JS world. Do not depend on a GM
- // unsafeWindow shim or on the bridge being defined at injection time.
+ // optional manager page-world helper or on the bridge being defined at injection time.
  function detectPDA(){
   try{if(/torn\s*pda|tornpda|android|iphone|ipad|ipod|\bmobile\b|\bwv\b/i.test(String(navigator.userAgent||'')))return true;}catch(_){}
   try{if(typeof PDA_httpGet==='function'||typeof window.PDA_httpGet==='function'||(window.flutter_inappwebview&&typeof window.flutter_inappwebview.callHandler==='function')||window.__PDA_platformReadyPromise)return true;}catch(_){}
   try{return typeof GM_info!=='undefined'&&GM_info&&/pda/i.test(String(GM_info.scriptHandler||''));}catch(_){return false;}
  }
- if(!detectPDA())try{if(typeof unsafeWindow!=='undefined'&&unsafeWindow)pageWindow=unsafeWindow;}catch(_){}
+ if(!detectPDA())try{if(typeof unsafeWindow!=='undefined'&&unsafeWindow)pageWindow=unsafeWindow;else if(document.defaultView)pageWindow=document.defaultView;}catch(_){}
  let existing=false;
  try{existing=!!window[runtimeKey];}catch(_){}
  if(existing)return;
@@ -158,7 +187,7 @@
  // The visible shell is already mounted; bridge setup is optional.
  safeTask('Game response bridge',installResponseObserver);
  function initialize(){
- const offSeasonTest=/(?:^|[?&])ct_compass_test=1(?:&|$)/.test(location.search);
+ const offSeasonTest=/(?:^|[?&])ct_compass_test=1(?:&|$)/.test(String(tornPageLocation()?.search||''));
  const trackPDAInteraction=e=>{
   if(!e.isTrusted||document.hidden||document.visibilityState==='hidden'||runtime.suspended||!onRoute())return;
   isPDA=isPDA||detectPDA();if(!isPDA)return;
@@ -1115,7 +1144,7 @@
     const sty=getComputedStyle(el),ps={};for(const p of ['before','after']){const x=getComputedStyle(el,'::'+p);ps[p]={content:x.content==='none'||x.content==='normal'?x.content:'present',background:x.backgroundImage,shadow:x.boxShadow,position:x.position,width:x.width,height:x.height};}
     entries.push({tag:el.tagName,classes:el.getAttribute('class'),size:[Math.round(r.width),Math.round(r.height)],position:sty.position,background:sty.backgroundImage,shadow:sty.boxShadow,pointerEvents:sty.pointerEvents,opacity:sty.opacity,marked:el.getAttribute('data-bftd-map-shade'),pseudo:ps});
    }out.push({viewport:[Math.round(rr.width),Math.round(rr.height)],entries});
-  }return JSON.stringify({version:'1.4.4',maps:out},null,2);
+  }return JSON.stringify({version:'1.4.5',maps:out},null,2);
  }
  town.querySelector('#'+ID+'-map-diagnostics').addEventListener('click',async e=>{const btn=e.currentTarget;
   try{await navigator.clipboard.writeText(mapAppearanceDiagnostics());btn.textContent='Copied map diagnostics';}
