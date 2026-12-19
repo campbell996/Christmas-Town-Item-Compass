@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
-// @namespace    EVIL.ChristmasTownNorthStar
-// @version      1.6.0
+// @namespace    BFTD.ChristmasTownItemCompass
+// @version      1.6.1
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -9,13 +9,15 @@
 // @grant        GM_xmlhttpRequest
 // @connect      script.google.com
 // @connect      script.googleusercontent.com
+// @downloadURL  https://raw.githubusercontent.com/campbell996/Christmas-Town-Item-Compass/refs/heads/main/Christmas_Town_Item_Compass.user.js
+// @updateURL    https://raw.githubusercontent.com/campbell996/Christmas-Town-Item-Compass/refs/heads/main/Christmas_Town_Item_Compass.user.js
 // ==/UserScript==
 (function christmasTownLauncher() {
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.6.0',ID='bftd-ct-v160',STORE='bftd-ct-inline-v110';
- var runtimeKey='__BFTD_CT_COMPASS_V160__',launcherKey=runtimeKey+'_LAUNCHER';
+ var VERSION='1.6.1',ID='bftd-ct-v161',STORE='bftd-ct-inline-v110';
+ var runtimeKey='__BFTD_CT_COMPASS_V161__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
  function tornPageLocation(){
@@ -306,6 +308,11 @@
  #${ID}-panel .cti-table-wrap{overflow:auto;max-height:320px;border:1px solid var(--ct-theme-border,#425c6c);border-radius:5px}
  #${ID}-panel .cti-table{border-collapse:collapse;width:100%;min-width:600px;font-size:12px}
  #${ID}-panel .cti-table th,#${ID}-panel .cti-table td{padding:7px 8px;text-align:left;border-bottom:1px solid var(--ct-theme-border,#405463);color:var(--ct-theme-text,#e6f0f5)}
+ #${ID}-panel .cti-remove-control{display:flex;align-items:center;gap:5px;white-space:nowrap}
+ #${ID}-panel .cti-remove-control input{width:62px;min-width:48px;padding:5px;border:1px solid var(--ct-theme-border,#547187);border-radius:4px;background:var(--ct-theme-field,#253c4b);color:var(--ct-theme-text,#eff)}
+ #${ID}-panel .cti-removals{border:1px solid var(--ct-theme-border,#466378);border-radius:6px;padding:8px;margin:9px 0;background:var(--ct-theme-surface,#263b49)}
+ #${ID}-panel .cti-removal-row{display:flex;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap;border-top:1px solid var(--ct-theme-border,#405463);padding:7px 0}
+ #${ID}-panel .cti-removal-row span{min-width:0;overflow-wrap:anywhere}
  #${ID}-panel .cti-table th{position:sticky;top:0;background:var(--ct-theme-surface,#263b49)}
  #${ID}-panel .cti-muted{color:var(--ct-theme-muted,#b7d0dc);font-size:11px;line-height:1.5}
  #${ID}-panel .cti-alert{margin:7px 0;font-size:12px;color:#bfe7bf}
@@ -570,6 +577,7 @@
  // Ledger v1.2.4: page-verified identity, passive explicit reward confirmations and local backup.
  // No gameplay actions or network requests.
  const LEDGER_ROOT='ct-compass-ledger-v121:',PRICE_ROOT='ct-compass-prices-v121:'; // Preserve existing saved ledgers
+ const UNDO_WINDOW=24*60*60*1000;
  const TYPES=['Mystery gift','Bronze chest','Silver chest','Gold chest','Combination chest','Bronze key','Silver key','Gold key','Other reward','Christmas Bucks purchase'];
  const money=n=>'$'+Math.round(Number(n)||0).toLocaleString('en-US');
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -591,15 +599,17 @@
  runtime.phase='inventory';
  const inv=document.createElement('div'); inv.className='cti-drawer';inv.innerHTML=`
  <strong>🎁 Collected items, chests & Christmas Bucks purchases</strong>
- <p class="cti-muted">Records survive browser restarts and are locked to the active Torn account detected from this page. This is an earned-rewards history, not a snapshot of current inventory. Only explicit reward confirmations are auto-recorded; merely seeing an item never counts as collecting it.</p>
+ <p class="cti-muted">Records survive browser restarts and are locked to the active Torn account detected from this page. This is a locally tracked reward inventory, not a snapshot of current Torn inventory. Only explicit reward confirmations are auto-recorded; merely seeing an item never counts as collecting it.</p>
  <div class="cti-controls"><strong id="${ID}-account-state" class="cti-muted">Detecting logged-in account…</strong></div>
  <div class="cti-cards" id="${ID}-stats"></div>
  <strong class="cti-heading">Torn item values</strong>
  <p class="cti-muted">Automatically updates item values from the public Helper+ price catalog when Christmas Town is active. No API key needed. Prices are third-party snapshots, not live sale quotes.</p>
  <div class="cti-controls"><span id="${ID}-catalog-state" class="cti-muted" role="status">Checking saved prices…</span></div>
  <p class="cti-muted">Price source: public Helper+ spreadsheet catalog. Only the same fixed public catalog is requested; no account details, API keys or reward history are sent. The provider's upstream collection and freshness are not independently verified.</p>
- <div class="cti-table-wrap"><table class="cti-table" id="${ID}-finds-table"><thead><tr><th>Image</th><th data-sort="name" tabindex="0">Item name ↕</th><th data-sort="qty" tabindex="0">Amount ↕</th><th data-sort="unit" tabindex="0">Price ↕</th><th data-sort="total" tabindex="0">Total ↕</th></tr></thead><tbody id="${ID}-finds-rows"></tbody></table></div>
+ <div class="cti-table-wrap"><table class="cti-table" id="${ID}-finds-table"><thead><tr><th>Image</th><th data-sort="name" tabindex="0">Item name ↕</th><th data-sort="qty" tabindex="0">Amount ↕</th><th data-sort="unit" tabindex="0">Price ↕</th><th data-sort="total" tabindex="0">Total ↕</th><th>Remove quantity</th></tr></thead><tbody id="${ID}-finds-rows"></tbody></table></div>
  <div class="cti-cards" id="${ID}-finds-summary"></div>
+ <p class="cti-muted">Reduce tracked amounts using Remove. This does not remove actual Torn items. Removed quantities can be restored for 24 hours; new rewards are recorded automatically.</p>
+ <div class="cti-removals"><strong>Recently removed (24-hour undo)</strong><div id="${ID}-removed-items" aria-live="polite"></div></div>
  <div class="cti-controls"><button id="${ID}-export" type="button">Export account backup (JSON)</button><label class="cti-card">Import same-account backup <input id="${ID}-import" type="file" accept=".json,application/json" style="max-width:210px"></label></div>
  <details id="${ID}-backup-text"><summary>Copy or paste account backup (mobile fallback)</summary><textarea id="${ID}-backup-data" rows="5" aria-label="Inventory backup JSON" style="width:100%;max-width:100%;box-sizing:border-box"></textarea><div class="cti-controls"><button id="${ID}-backup-copy" type="button">Copy backup</button><button id="${ID}-backup-import" type="button">Import pasted backup</button></div></details>
  <p class="cti-muted">Inventory remains in account-separated local browser storage; no cloud sync. Export/import transfers a backup manually; only records matching the currently logged-in Torn ID are accepted. Backups are not proof of account ownership.</p>
@@ -718,7 +728,13 @@
   if(!r||typeof r!=='object'||typeof r.id!=='string'||!TYPES.includes(r.type))return null;
   const qty=Number(r.qty),bucks=Number(r.bucks)||0;
   if(!Number.isInteger(qty)||qty<1||qty>9999||!Number.isFinite(bucks)||bucks<0||bucks>999999)return null;
-  return {itemId:/^\d{1,8}$/.test(String(r.itemId||''))?String(r.itemId):'',id:r.id.slice(0,100),date:typeof r.date==='string'?r.date.slice(0,30):new Date().toISOString(),type:r.type,name:String(r.name||'').slice(0,100),qty,bucks:Math.round(bucks),source:r.source==='test'?'test':r.source==='auto'?'auto':'manual'};
+  const removedQty=Number.isInteger(r.removedQty)?Math.max(0,Math.min(qty,r.removedQty)):0;
+  const removals=[];let budget=removedQty;const seen=new Set();const now=Date.now();
+  for(const op of Array.isArray(r.removals)?r.removals.slice(-10000):[]){
+   if(!op||typeof op.id!=='string'||!op.id||op.id.length>100||seen.has(op.id)||!Number.isInteger(op.qty)||op.qty<1||op.qty>budget||!Number.isFinite(op.at)||op.at>now||now-op.at>=UNDO_WINDOW)continue;
+   seen.add(op.id);budget-=op.qty;removals.push({id:op.id,qty:op.qty,at:op.at,label:String(op.label||r.name||'Item').slice(0,120)});
+  }
+  return {removedQty,removals,itemId:/^\d{1,8}$/.test(String(r.itemId||''))?String(r.itemId):'',id:r.id.slice(0,1024),date:typeof r.date==='string'?r.date.slice(0,30):new Date().toISOString(),type:r.type,name:String(r.name||'').slice(0,100),qty,bucks:Math.round(bucks),source:r.source==='test'?'test':r.source==='auto'?'auto':'manual'};
  }
  function loadAccount(){
   ledger=[];customPrices={};loadedId=accountId;
@@ -729,9 +745,64 @@
   accountState.textContent=accountValid(accountId)?('Active Torn account: '+(identity?.name||'Player')+' ['+accountId+']'):'Account not detected — inventory locked';renderLedger();
  }
  function saveLedger(){
-  if(!accountValid(accountId)){message('Logged-in Torn identity is unavailable. Inventory is locked.',true);return false;}
+  if(!accountValid(accountId)||identityFromPage()?.id!==accountId){message('Logged-in Torn identity is unavailable. Inventory is locked.',true);return false;}
   try{localStorage.setItem(LEDGER_ROOT+accountId,JSON.stringify(ledger));return true;}
   catch(_){message('Could not save: browser local storage is unavailable.',true);return false;}
+ }
+ function reloadInventory(){
+  if(!accountValid(accountId)||identityFromPage()?.id!==accountId)return false;
+  try{
+   const raw=JSON.parse(localStorage.getItem(LEDGER_ROOT+accountId)||'[]');
+   if(!Array.isArray(raw))return false;
+   ledger=raw.map(safeEntry).filter(Boolean).slice(-10000);return true;
+  }catch(_){return false;}
+ }
+ function remainingQty(entry){return Math.max(0,entry.qty-(entry.removedQty||0));}
+ function rewardKey(entry){const id=catalogItemId(entry.name,entry.itemId);return id?'id:'+id:'name:'+normalizeItemName(entry.name);}
+ function pendingRemovals(){
+  const now=Date.now(),groups=new Map();
+  for(const entry of ledger)for(const op of entry.removals||[]){
+   if(now<op.at||now-op.at>=UNDO_WINDOW)continue;
+   let row=groups.get(op.id);if(!row){row={id:op.id,at:op.at,qty:0,label:op.label};groups.set(op.id,row);}
+   row.qty+=op.qty;row.at=Math.min(row.at,op.at);
+  }
+  return [...groups.values()].sort((a,b)=>b.at-a.at);
+ }
+ function renderRemoved(){
+  const now=Date.now(),rows=pendingRemovals();
+  $('removed-items').innerHTML=rows.map(r=>{const minutes=Math.ceil((r.at+UNDO_WINDOW-now)/60000),h=Math.floor(minutes/60),m=minutes%60;return `<div class="cti-removal-row"><span>${esc(r.label)} ×${r.qty.toLocaleString()} <small class="cti-muted">(${h}h ${m}m left)</small></span><button type="button" data-inventory-undo="${esc(r.id)}">Undo</button></div>`;}).join('')||'<p class="cti-muted">No removals available to undo.</p>';
+ }
+ let removalCounter=0;
+ function reduceInventory(key,qty){
+  if(!Number.isSafeInteger(qty)||qty<1||!reloadInventory()){message('Enter a valid removal quantity and verify your current account.',true);return false;}
+  const matches=ledger.filter(r=>(r.name||r.itemId)&&rewardKey(r)===key);
+  const available=matches.reduce((n,r)=>n+remainingQty(r),0);
+  if(qty>available){message('You cannot remove more than the tracked quantity.',true);renderLedger();return false;}
+  const before=JSON.stringify(ledger),at=Date.now(),id='remove:'+at+':'+(++removalCounter)+':'+Math.random().toString(36).slice(2,12);
+  const label=String(itemCatalog[catalogItemId(matches[0].name,matches[0].itemId)]?.name||matches[0].name||('Item #'+matches[0].itemId)).slice(0,120);
+  let left=qty;
+  for(const entry of matches){
+   const take=Math.min(left,remainingQty(entry));if(!take)continue;
+   entry.removedQty=(entry.removedQty||0)+take;if(!Array.isArray(entry.removals))entry.removals=[];
+   entry.removals.push({id,qty:take,at,label});left-=take;if(!left)break;
+  }
+  if(!saveLedger()){ledger=JSON.parse(before);renderLedger();return false;}
+  renderLedger();message('Removed '+label+' ×'+qty+'. Undo available for 24 hours.');return true;
+ }
+ function undoInventory(id){
+  if(!reloadInventory()){message('Cannot verify current account or inventory storage.',true);return false;}
+  const now=Date.now(),before=JSON.stringify(ledger);let restored=0;
+  for(const entry of ledger){
+   const next=[];
+   for(const op of entry.removals||[]){
+    if(op.id===id&&op.at<=now&&now-op.at<UNDO_WINDOW&&op.qty<=entry.removedQty){entry.removedQty-=op.qty;restored+=op.qty;}
+    else next.push(op);
+   }
+   entry.removals=next;
+  }
+  if(!restored){renderLedger();message('This removal has expired or was already undone.',true);return false;}
+  if(!saveLedger()){ledger=JSON.parse(before);renderLedger();return false;}
+  renderLedger();message('Restored '+restored+' item(s).');return true;
  }
  function getPrice(name,id){
   const key=normalizeItemName(name);
@@ -749,7 +820,7 @@
    spent+=r.bucks||0;
    // A chest with its item name records chest contents, not a second chest.
    if(!r.name&&typeCounts[r.type]!==undefined)typeCounts[r.type]+=r.qty;
-   if(r.name||r.itemId){received+=r.qty;const price=getPrice(r.name,r.itemId);if(price)prized+=price.value*r.qty;else unknown+=r.qty;}
+   if(r.name||r.itemId){const qty=remainingQty(r);received+=qty;const price=getPrice(r.name,r.itemId);if(price)prized+=price.value*qty;else unknown+=qty;}
   }
   const summary=[['Gifts',typeCounts['Mystery gift']],['Chests',typeCounts['Bronze chest']+typeCounts['Silver chest']+typeCounts['Gold chest']+typeCounts['Combination chest']],['Keys',typeCounts['Bronze key']+typeCounts['Silver key']+typeCounts['Gold key']],['Reward items',received],['Christmas Bucks spent',spent]];
   const existingTests=ledger.filter(e=>e.source==='test').length;
@@ -760,13 +831,13 @@
   // Helper+-style Items Found table: aggregate by actual Torn item ID wherever available.
   const finds=new Map();
   for(const event of ledger){
-   if(!event.name&&!event.itemId)continue;
+   if((!event.name&&!event.itemId)||!remainingQty(event))continue;
    const id=catalogItemId(event.name,event.itemId);const cat=id?itemCatalog[id]:null;
    const name=String(cat?.name||event.name||('Item #'+event.itemId));
-   const key=id?'id:'+id:'name:'+normalizeItemName(name);
+   const key=rewardKey(event);
    let row=finds.get(key);
-   if(!row){row={id,name,qty:0,unit:null,total:null};finds.set(key,row);}
-   row.qty+=event.qty;
+   if(!row){row={key,id,name,qty:0,unit:null,total:null};finds.set(key,row);}
+   row.qty+=remainingQty(event);
   }
   let findsTotal=0,findsPriced=0,findsItems=0,findsUnknown=0;
   for(const row of finds.values()){
@@ -781,12 +852,21 @@
    let diff=typeof aValue==='string'?aValue.localeCompare(bValue):(aValue===null?-1:bValue===null?1:aValue-bValue);
    return (findsSortDesc?-1:1)*diff;
   });
-  $('finds-rows').innerHTML=findsRows.map(row=>`<tr><td>${row.id?`<img loading="lazy" width="38" height="38" alt="" src="/images/items/${row.id}/medium.png">`:'—'}</td><td>${esc(row.name)}${row.id?` <small>#${row.id}</small>`:''}</td><td>${row.qty.toLocaleString()}</td><td>${row.unit===null?'Unpriced':money(row.unit)}</td><td>${row.total===null?'Unpriced':money(row.total)}</td></tr>`).join('')||'<tr><td colspan="5">No recorded Torn items yet.</td></tr>';
+  $('finds-rows').innerHTML=findsRows.map(row=>`<tr><td>${row.id?`<img loading="lazy" width="38" height="38" alt="" src="/images/items/${row.id}/medium.png">`:'—'}</td><td>${esc(row.name)}${row.id?` <small>#${row.id}</small>`:''}</td><td>${row.qty.toLocaleString()}</td><td>${row.unit===null?'Unpriced':money(row.unit)}</td><td>${row.total===null?'Unpriced':money(row.total)}</td><td><div class="cti-remove-control"><input type="number" inputmode="numeric" min="1" max="${row.qty}" step="1" value="1" aria-label="Quantity to remove for ${esc(row.name)}"><button type="button" data-inventory-remove="${esc(row.key)}">Remove</button></div></td></tr>`).join('')||'<tr><td colspan="6">No recorded Torn items yet.</td></tr>';
   const avg=findsPriced?Math.round(findsTotal/findsPriced):null;
   $('finds-summary').innerHTML=[['Total value (priced items)',money(findsTotal)],['Number of items',findsItems],['Average priced item value',avg===null?'Unpriced':money(avg)],['Items without a value',findsUnknown]].map(([k,v])=>`<div class="cti-card">${esc(k)}<b>${esc(v)}</b></div>`).join('');
+  renderRemoved();
 
  }
- $('inventory-toggle').addEventListener('click',()=>{const open=panel.classList.toggle('cti-open');$('inventory-toggle').textContent='📦 Inventory '+(open?'▴':'▾');$('inventory-toggle').setAttribute('aria-expanded',String(open));if(open)void maybeRefreshCatalog();});
+ $('finds-rows').addEventListener('click',e=>{
+  const btn=e.target.closest?.('[data-inventory-remove]');if(!btn)return;
+  const input=btn.parentElement.querySelector('input[type=number]');if(!input)return;
+  reduceInventory(btn.dataset.inventoryRemove,Number(input.value));
+ });
+ $('removed-items').addEventListener('click',e=>{const btn=e.target.closest?.('[data-inventory-undo]');if(btn)undoInventory(btn.dataset.inventoryUndo);});
+ window.addEventListener('storage',e=>{if(e.key===LEDGER_ROOT+accountId&&reloadInventory())renderLedger();});
+ setInterval(()=>{if(panel.classList.contains('cti-open')&&!document.hidden)renderRemoved();},30000);
+ $('inventory-toggle').addEventListener('click',()=>{const open=panel.classList.toggle('cti-open');$('inventory-toggle').textContent='📦 Inventory '+(open?'▴':'▾');$('inventory-toggle').setAttribute('aria-expanded',String(open));if(open){if(reloadInventory())renderLedger();void maybeRefreshCatalog();}});
  
  // Inline two-step confirmation: never clear another account's inventory on an identity change.
  let clearPendingFor='';
@@ -824,10 +904,11 @@
  refreshIdentity();
  const identityTimer=setInterval(()=>safeTask('Account',refreshIdentity),2500);
  function uniqueEntry(type,name,qty,bucks,signature,itemId=''){
-  if(!accountValid(accountId)||!identity||ledger.length>=10000)return false;
+  if(!identity||!reloadInventory()||ledger.length>=10000)return false;
   if(!TYPES.includes(type)||!Number.isInteger(qty)||qty<=0||qty>9999)return false;
-  if(ledger.some(e=>e.id==='auto:'+signature))return false;
-  ledger.push({itemId:/^\d{1,8}$/.test(String(itemId))?String(itemId):'',id:'auto:'+signature,date:new Date().toISOString(),type,name:String(name||'').slice(0,100),qty,bucks,source:'auto'});
+  const entryId=('auto:'+signature).slice(0,1024);
+  if(ledger.some(e=>e.id===entryId||(e.id.length===100&&entryId.startsWith(e.id))))return false;
+  ledger.push({itemId:/^\d{1,8}$/.test(String(itemId))?String(itemId):'',id:entryId,date:new Date().toISOString(),type,name:String(name||'').slice(0,100),qty,bucks,source:'auto'});
   if(saveLedger()){renderLedger();message('Recorded: '+type+(name?' — '+name:'')+' ×'+qty);return true;}
   ledger.pop();return false;
  }
@@ -941,6 +1022,7 @@
  function backupJSON(){return JSON.stringify({format:'ChristmasTownCompassInventory',version:1,playerId:accountId,playerName:identity.name,exportedAt:new Date().toISOString(),entries:ledger,prices:customPrices},null,2);}
  $('export').addEventListener('click',()=>{
   if(!identity||!accountValid(accountId)){message('Account identity unavailable.',true);return;}
+  if(!reloadInventory()){message('Could not read current inventory.',true);return;}
   const data=backupJSON();
   if(isPDA){$('backup-text').open=true;$('backup-data').value=data;$('backup-data').focus();$('backup-data').select();message('Backup ready to copy.');return;}
   try{const blob=new Blob([data],{type:'application/json'}),url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='Christmas_Town_Inventory_'+accountId+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);}
@@ -948,6 +1030,7 @@
  });
  $('backup-copy').addEventListener('click',async()=>{
   if(!identity||!accountValid(accountId)){message('Account identity unavailable.',true);return;}
+  if(!reloadInventory()){message('Could not read current inventory.',true);return;}
   const field=$('backup-data');field.value=backupJSON();field.focus();field.select();
   try{await navigator.clipboard.writeText(field.value);message('Backup copied.');}catch(_){message('Backup selected. Use your device\u2019s Copy action.');}
  });
@@ -966,6 +1049,7 @@
    const current=identityFromPage();
    if(!current||current.id!==accountId||data.format!=='ChristmasTownCompassInventory'||data.version!==1||String(data.playerId)!==accountId||!Array.isArray(data.entries)||data.entries.length>10000){message('Import rejected: invalid backup or Torn player ID mismatch.',true);return;}
    if(!confirm('Merge '+data.entries.length+' entries into '+accountId+'? Existing entries will be preserved.'))return;
+   if(!reloadInventory()){message('Could not verify current inventory.',true);return;}
    const known=new Set(ledger.map(e=>e.id));let added=0;
    for(const raw of data.entries){const entry=safeEntry(raw);if(entry&&!known.has(entry.id)&&ledger.length<10000){ledger.push(entry);known.add(entry.id);added++;}}
    if(data.prices&&typeof data.prices==='object'&&!Array.isArray(data.prices)){
