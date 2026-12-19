@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town Item Compass
-// @namespace    https://www.torn.com/
-// @version      1.4.5
+// @namespace    BFTD.ChristmasTownItemCompass
+// @version      1.4.6
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       BFTD
 // @match        https://www.torn.com/*
@@ -9,118 +9,168 @@
 // @grant        GM_xmlhttpRequest
 // @connect      script.google.com
 // @connect      script.googleusercontent.com
+// @downloadURL  https://raw.githubusercontent.com/campbell996/Christmas-Town-Item-Compass/refs/heads/main/Christmas_Town_Item_Compass.user.js
+// @updateURL    https://raw.githubusercontent.com/campbell996/Christmas-Town-Item-Compass/refs/heads/main/Christmas_Town_Item_Compass.user.js
 // ==/UserScript==
-(function bootstrapCompass() {
+(function christmasTownLauncher() {
  'use strict';
- const VERSION='1.4.5', ID='bftd-ct-v145', STORE='bftd-ct-inline-v110';
- // Native RWPH-style startup. Use an actual Torn document URL, not a
- // potentially incomplete PDA location wrapper. The normal route and the
- // actual native Christmas Town root are the only game activation signals.
+ // Independent native launcher. This stage needs only the document and timers:
+ // no GM/PDA bridge, game data, feature state, CSS, storage or network.
+ var VERSION='1.4.6',ID='bftd-ct-v146',STORE='bftd-ct-inline-v110';
+ var runtimeKey='__BFTD_CT_COMPASS_V146__',launcherKey=runtimeKey+'_LAUNCHER';
+ var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,probe:null,failed:false};
+ try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
  function tornPageLocation(){
-  for(const read of [()=>window.location,()=>document.location,()=>location,()=>new URL(document.URL)]){
-   try{const loc=read();if(loc&&/^(?:www\.)?torn\.com$/i.test(String(loc.hostname||'')))return loc;}catch(_){}
-  }
+  // Start with the very same location access as the working standalone PDA probe.
+  var readers=[function(){return location;},function(){return window.location;},function(){return document.location;},function(){return new URL(document.URL);}];
+  for(var i=0;i<readers.length;i++){try{var loc=readers[i]();if(loc&&/^(?:www\.)?torn\.com$/i.test(String(loc.hostname||'')))return loc;}catch(_){}}
   return null;
  }
+ function gameRoot(){return document.getElementById('christmastownroot');}
  function routeMatches(){
-  const loc=tornPageLocation();if(!loc)return false;
+  var loc=tornPageLocation();if(!loc)return false;
   try{
-   const path=String(loc.pathname||'').toLowerCase().replace(/\/+$/,'');
-   if(/(?:^|\/)christmas_town\.php$/.test(path))return true;
-   // Native root + native game wrapper, scoped to the trusted Torn host.
-   // Supports a WebView that reports a different page route during navigation.
-   const root=document.getElementById('christmastownroot');
-   const wrap=root?.querySelector('#ct-wrap,.ct-wrap');if(!wrap||!wrap.isConnected)return false;
-   const box=wrap.getBoundingClientRect(),style=getComputedStyle(wrap);return box.width>0&&box.height>0&&style.display!=='none'&&style.visibility!=='hidden';
+   if(/(?:^|\/)christmas_town\.php\/?$/i.test(String(loc.pathname||'')))return true;
+   var root=gameRoot(),wrap=root&&root.querySelector('#ct-wrap,.ct-wrap');
+   if(!wrap||!wrap.isConnected)return false;
+   var rect=wrap.getBoundingClientRect(),style=getComputedStyle(wrap);
+   return rect.width>0&&rect.height>0&&style.display!=='none'&&style.visibility!=='hidden';
   }catch(_){return false;}
  }
- const runtimeKey='__BFTD_CT_COMPASS_V145__',launcherKey=runtimeKey+'_LAUNCHER';
- try{if(window[launcherKey])return;window[launcherKey]=true;}catch(_){}
- // This log is emitted before any feature, localStorage, fetch, or GM API.
- // No credentials, query string or account data are logged.
- try{console.info('[Christmas Town Item Compass] v'+VERSION+' injected');}catch(_){}
- let activated=false,shellPanel=null,coreSync=null,launcherSyncTimer=null,navObserver=null;
- function gameRoot(){return document.querySelector('#christmastownroot');}
  function isMobileOrPdaView(){
-  try{const ua=String(navigator.userAgent||'').toLowerCase();
-   if(/(torn\s*pda|tornpda|android|iphone|ipad|ipod|mobile|phone|wv\))/i.test(ua))return true;
-   const width=Math.max(Number(window.innerWidth||0),Number(document.documentElement?.clientWidth||0),Number(document.body?.clientWidth||0),0);
+  try{
+   if(/(torn\s*pda|tornpda|android|iphone|ipad|ipod|mobile|phone|wv\))/i.test(String(navigator.userAgent||'')))return true;
+   var width=Math.max(Number(window.innerWidth||0),Number(document.documentElement&&document.documentElement.clientWidth||0),Number(document.body&&document.body.clientWidth||0),0);
    return width>0&&width<=820;
   }catch(_){return false;}
  }
+ function isVisible(el){
+  try{
+   if(!el||!el.isConnected)return false;
+   var rect=el.getBoundingClientRect(),style=getComputedStyle(el);
+   return rect.width>0&&rect.height>0&&style.display!=='none'&&style.visibility!=='hidden'&&Number(style.opacity)!==0;
+  }catch(_){return false;}
+ }
  function nativePanelPoint(){
-  const root=gameRoot();
-  // Same native game wrapper that confirmed v1.4.2 desktop positioning.
-  const wrap=root?.querySelector('#ct-wrap,.ct-wrap')||document.querySelector('#ct-wrap,.ct-wrap');
-  if(wrap?.parentElement)return {host:wrap.parentElement,anchor:wrap};
-  if(root?.parentElement)return {host:root.parentElement,anchor:root};
-  const host=document.querySelector('#mainContainer, #mainContainerWrapper, .content-wrapper, main')||document.body;
-  return host?{host,anchor:host.firstChild}:null;
+  var root=gameRoot(),wrap=(root&&root.querySelector('#ct-wrap,.ct-wrap'))||document.querySelector('#ct-wrap,.ct-wrap');
+  var point=wrap&&wrap.parentElement?{host:wrap.parentElement,anchor:wrap}:root&&root.parentElement?{host:root.parentElement,anchor:root}:null;
+  // Prefer the confirmed desktop position on both platforms. If PDA's native
+  // wrapper is hidden, mount temporarily into the visible native content flow.
+  if(point&&(!isMobileOrPdaView()||isVisible(point.host)))return point;
+  var host=document.querySelector('#mainContainer, #mainContainerWrapper, .content-wrapper, main');
+  if(!host||isMobileOrPdaView()&&!isVisible(host))host=document.body;
+  return host?{host:host,anchor:host.firstElementChild}:null;
  }
  function mountNativePanel(panel){
   if(!routeMatches()||!document.body){panel.hidden=true;return false;}
-  const point=nativePanelPoint();if(!point)return false;
+  var point=nativePanelPoint();if(!point)return false;
   panel.hidden=false;
-  if(panel.parentElement!==point.host||((point.anchor!==panel)&&panel.nextElementSibling!==point.anchor))point.host.insertBefore(panel,point.anchor);
+  if(panel.parentElement!==point.host||(point.anchor!==panel&&panel.nextElementSibling!==point.anchor))point.host.insertBefore(panel,point.anchor||null);
   return true;
  }
  function ensureLauncher(){
   if(!routeMatches()||!document.body)return null;
-  if(!shellPanel){
-   shellPanel=document.getElementById(ID+'-panel')||document.createElement('section');
-   shellPanel.id=ID+'-panel';shellPanel.setAttribute('aria-label','Christmas Town compass settings');
-   shellPanel.style.cssText='display:block;box-sizing:border-box;width:100%;max-width:100%;min-width:0;position:relative;clear:both;flex-shrink:0;margin:6px 0 9px;padding:8px 10px;background:#1b2630;border:1px solid #536d7c;border-radius:7px;color:#e8f4fb;font:12px Arial,sans-serif';
-   shellPanel.textContent='Christmas Town Item Compass v'+VERSION+' — loading…';
+  if(!state.panel){
+   var panel=document.getElementById(ID+'-panel')||document.createElement('section');
+   panel.id=ID+'-panel';panel.setAttribute('aria-label','Christmas Town compass settings');
+   panel.style.cssText='display:block!important;visibility:visible!important;opacity:1!important;box-sizing:border-box;width:100%;max-width:100%;min-width:0;position:relative;clear:both;flex-shrink:0;margin:6px 0 9px;padding:8px 10px;background:#1b2630;border:1px solid #536d7c;border-radius:7px;color:#e8f4fb;font:12px Arial,sans-serif';
+   panel.textContent='Christmas Town Item Compass v'+VERSION+' — loading…';state.panel=panel;
   }
-  mountNativePanel(shellPanel);
-  return shellPanel;
+  mountNativePanel(state.panel);
+  return state.panel;
  }
- let loadProbe=null;
+ function removeNode(node){if(node&&node.parentElement)node.parentElement.removeChild(node);}
+ function diagnosticError(error){return String(error&&error.message||error||'Unknown error').replace(/https?:\/\/[^\s]+/g,'[URL]').slice(0,160);}
+ function statusBanner(key,text,dismissible){
+  if(!document.body)return;
+  var node=state[key];
+  if(!node){
+   node=document.createElement(dismissible?'button':'div');node.id=ID+'-'+(key==='probe'?'execution-probe':'launcher-notice');
+   if(dismissible){node.type='button';node.addEventListener('click',function(){node.hidden=true;node.style.setProperty('display','none','important');});}
+   node.style.cssText='position:fixed!important;top:38%!important;left:8px!important;right:8px!important;z-index:2147483647!important;display:block!important;visibility:visible!important;opacity:1!important;padding:12px!important;border:2px solid white!important;border-radius:6px!important;background:#24465e!important;color:#fff!important;font:bold 12px Arial!important';
+   state[key]=node;
+  }
+  if(node.textContent!==text)node.textContent=text;
+  if(!node.isConnected)document.body.appendChild(node);
+ }
  function syncInjectionProbe(){
-  const loc=tornPageLocation();
-  let enabled=false;try{enabled=!!loc&&/(?:^|[?&])ct_compass_probe=1(?:&|$)/.test(String(loc.search||''));}catch(_){}
-  if(!enabled){if(loadProbe?.isConnected)loadProbe.remove();return;}
-  if(!document.body)return;
-  if(!loadProbe){
-   loadProbe=document.createElement('button');loadProbe.id=ID+'-execution-probe';loadProbe.type='button';
-   loadProbe.style.cssText='position:fixed!important;top:38%!important;left:8px!important;right:8px!important;z-index:2147483647!important;display:block!important;padding:12px!important;border:2px solid white!important;border-radius:6px!important;background:#24465e!important;color:#fff!important;font:bold 12px Arial!important';
-   loadProbe.addEventListener('click',()=>{loadProbe.hidden=true;loadProbe.style.setProperty('display','none','important');});
-   loadProbe.textContent='Christmas Town v'+VERSION+' injected — '+(routeMatches()?'CT page detected':'CT page not detected')+' · tap to dismiss';
-  }
-  if(!loadProbe.isConnected)document.body.appendChild(loadProbe);
+  var loc=tornPageLocation(),enabled=loc&&/(?:^|[?&])ct_compass_probe=1(?:&|$)/.test(String(loc.search||''));
+  if(!enabled){removeNode(state.probe);return;}
+  statusBanner('probe','Christmas Town v'+VERSION+' injected — '+(routeMatches()?'CT page detected':'CT page not detected')+' — '+state.phase+' · tap to dismiss',true);
  }
- function syncLauncherVisibility(){
+ function syncStatus(){
+  if(!routeMatches()){removeNode(state.notice);syncInjectionProbe();return;}
+  if(state.failed)statusBanner('notice','Christmas Town Item Compass v'+VERSION+' — '+state.phase+' · Screenshot this message.',false);
+  else if(isMobileOrPdaView()&&!isVisible(state.panel))statusBanner('notice','Christmas Town Item Compass v'+VERSION+' — '+state.phase+' (inline panel not visible)',false);
+  else removeNode(state.notice);
   syncInjectionProbe();
-  if(!routeMatches()){if(shellPanel){shellPanel.hidden=true;if(shellPanel.isConnected)shellPanel.remove();}return;}
-  if(!document.body)return;
-  // Initialization never gates visibility on storage, fetch or PDA grants.
-  if(!ensureLauncher())return;
-  if(!activated)activate();else if(coreSync)coreSync();
  }
+ function fail(error){
+  state.failed=true;state.phase='startup failed: '+diagnosticError(error);
+  try{if(state.panel)state.panel.textContent='Christmas Town Item Compass v'+VERSION+' — '+state.phase;syncStatus();}catch(_){}
+  try{console.warn('[Christmas Town Item Compass]',state.phase);}catch(_){}
+ }
+ function beginFeatureEngine(){
+  state.engineQueued=false;
+  if(!routeMatches()||!document.body||!document.head||!document.documentElement||state.engine||state.failed)return;
+  try{
+   state.phase='starting feature engine';syncStatus();
+   // A separate callback, after the launcher has been inserted into the native DOM.
+   state.engine=createChristmasTownEngine();
+   state.engine.start();
+   var runtime=window[runtimeKey];
+   state.phase=runtime&&runtime.ready?'ready':runtime&&runtime.phase||'engine initialized';
+   if(runtime&&runtime.phase==='startup error'){state.failed=true;state.phase='startup failed: '+(runtime.issues.Startup||'feature initialization');}
+   syncStatus();
+  }catch(e){fail(e);}
+ }
+ function createLauncherButton(){
+  if(!ensureLauncher())return;
+  if(state.engine&&!state.failed){
+   state.engine.start();var runtime=window[runtimeKey];if(runtime&&runtime.ready)state.phase='ready';
+  }else if(!state.engineQueued&&!state.failed&&document.head&&document.documentElement){
+   state.phase='launcher mounted';state.engineQueued=true;setTimeout(beginFeatureEngine,0);
+  }
+ }
+ function removeLauncherButton(){if(state.panel){state.panel.hidden=true;removeNode(state.panel);}}
+ function syncLauncherButtonVisibility(){
+  try{
+   if(routeMatches())createLauncherButton();else removeLauncherButton();
+   syncStatus();
+  }catch(e){fail(e);}
+ }
+ // RWPH v1.1.676 launcher lifecycle: coalesced native DOM navigation observer,
+ // platform-ready, normal page events and the same bounded retry sequence.
  function scheduleLauncherSync(){
-  if(launcherSyncTimer!==null)return;
-  launcherSyncTimer=setTimeout(()=>{launcherSyncTimer=null;syncLauncherVisibility();},120);
+  if(state.queued)return;
+  state.queued=true;
+  setTimeout(function(){state.queued=false;installLauncherNavObserver();syncLauncherButtonVisibility();},120);
  }
  function installLauncherNavObserver(){
-  if(navObserver)return;
-  const target=document.documentElement||document.body;
-  if(!target)return;
+  var target=document.documentElement||document.body;
+  if(!target||state.target===target&&state.observer)return;
   try{
-   navObserver=new MutationObserver(records=>{
-    if(!routeMatches()){if(shellPanel&&!shellPanel.hidden)scheduleLauncherSync();return;}
-    const point=nativePanelPoint();
-    if(!shellPanel?.isConnected||!point||shellPanel.parentElement!==point.host||(point.anchor!==shellPanel&&shellPanel.nextElementSibling!==point.anchor)){scheduleLauncherSync();return;}
-    // Recheck when the actual native wrapper changes visibility, not when
-    // our own status/controls update or unrelated game tiles animate.
-    if(records.some(r=>r.type==='attributes'&&r.target!==shellPanel&&(r.target===point.anchor||r.target===point.host)))scheduleLauncherSync();
+   if(state.observer)state.observer.disconnect();
+   state.observer=new MutationObserver(function(records){
+    if(!routeMatches()){if(state.panel&&state.panel.isConnected)scheduleLauncherSync();return;}
+    var panel=state.panel,point=nativePanelPoint();
+    if(!panel||!panel.isConnected||!point||panel.parentElement!==point.host||(point.anchor!==panel&&panel.nextElementSibling!==point.anchor)){scheduleLauncherSync();return;}
+    for(var i=0;i<records.length;i++){var r=records[i];if(r.type==='attributes'&&(r.target===point.anchor||r.target===point.host)){scheduleLauncherSync();return;}}
    });
-   navObserver.observe(target,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden','aria-hidden','title','aria-label','href','style','data-tooltip','data-original-title']});
-  }catch(_){navObserver=null;}
+   state.observer.observe(target,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden','aria-hidden','title','aria-label','href','style','data-tooltip','data-original-title']});state.target=target;
+  }catch(_){state.observer=null;state.target=null;}
  }
- function onReady(){installLauncherNavObserver();syncLauncherVisibility();}
- function activate(){
- if(activated||!routeMatches())return;
- activated=true;
+ function onReady(){installLauncherNavObserver();syncLauncherButtonVisibility();}
+ try{console.info('[Christmas Town Item Compass] v'+VERSION+' injected');}catch(_){}
+ installLauncherNavObserver();
+ syncLauncherButtonVisibility();
+ ['DOMContentLoaded','flutterInAppWebViewPlatformReady'].forEach(function(event){document.addEventListener(event,onReady);});
+ ['resize','pageshow','hashchange','popstate','focus','load'].forEach(function(event){window.addEventListener(event,scheduleLauncherSync);});
+ try{var ready=window.__PDA_platformReadyPromise;if(ready&&typeof ready.then==='function')ready.then(scheduleLauncherSync,function(){});}catch(_){}
+ [250,750,1500,3000,6000,10000].forEach(function(delay){setTimeout(onReady,delay);});
+ // All Christmas Town features live below this boundary. No feature code runs
+ // until the launcher has established the actual route and DOM shell.
+ function createChristmasTownEngine(){
  let pageWindow=window;
  // PDA injects into the document's own JS world. Do not depend on a GM
  // optional manager page-world helper or on the bridge being defined at injection time.
@@ -130,9 +180,6 @@
   try{return typeof GM_info!=='undefined'&&GM_info&&/pda/i.test(String(GM_info.scriptHandler||''));}catch(_){return false;}
  }
  if(!detectPDA())try{if(typeof unsafeWindow!=='undefined'&&unsafeWindow)pageWindow=unsafeWindow;else if(document.defaultView)pageWindow=document.defaultView;}catch(_){}
- let existing=false;
- try{existing=!!window[runtimeKey];}catch(_){}
- if(existing)return;
  const runtime={version:VERSION,phase:'waiting for page',ready:false,issues:{},suspended:false};
  try{window[runtimeKey]=runtime;}catch(_){}
  let isPDA=!!detectPDA(),lastPDAInteraction=0,started=false,bootNotice=null,diagnosticsNode=null;
@@ -2342,14 +2389,6 @@
  };
  safeTask('Panel recovery',recoverPanel);
  }
- coreSync=start;
- start();
- } // activate()
- // Precisely the RWPH scheduler order: observe first, then sync the actual
- // launcher; keep the same 120ms coalescing and bounded recovery sequence.
- installLauncherNavObserver();syncLauncherVisibility();
- for(const event of ['DOMContentLoaded','flutterInAppWebViewPlatformReady'])document.addEventListener(event,onReady);
- for(const event of ['resize','pageshow','hashchange','popstate','focus','load'])window.addEventListener(event,scheduleLauncherSync);
- try{window.__PDA_platformReadyPromise?.then?.(scheduleLauncherSync,()=>{});}catch(_){}
- for(const delay of [250,750,1500,3000,6000,10000])setTimeout(onReady,delay);
+ return {start:start};
+ } // createChristmasTownEngine
 })();
