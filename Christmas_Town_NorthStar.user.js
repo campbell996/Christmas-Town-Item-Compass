@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.7.56
+// @version      1.7.57
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -13,7 +13,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.7.56',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='1.7.57',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -702,7 +702,6 @@
  <p class="cti-muted">No external spreadsheet requests. No-key mode uses only cached official prices; uncached items remain unpriced.</p>
  <details id="${ID}-finds" class="cti-log-refresh"><summary>Items found</summary>
  <div class="cti-inventory-toolbar"><label>Sort <select id="${ID}-finds-sort"><option value="total">Total value</option><option value="qty">Quantity</option><option value="unit">Market value</option><option value="name">Name</option></select></label></div>
- <button id="${ID}-load-item-artwork" type="button" hidden>Load official item images</button>
  <p id="${ID}-artwork-status" class="cti-muted" hidden></p><div class="cti-finds-grid" id="${ID}-finds-rows"></div>
  </details>
  <details id="${ID}-ornaments" class="cti-log-refresh"><summary>Ornaments <span id="${ID}-ornament-count" class="cti-muted"></span></summary>
@@ -788,10 +787,12 @@
 
 
  $('finds').addEventListener('toggle',()=>{if($('finds').open&&active()){captureVisibleItemArt();renderLedger();}});
- // A user explicitly requests the native image URLs; no startup/refresh/sort
- // path assigns a remote img src. Cached images are rendered locally.
+ // Native image URLs are assigned only during the user's Inventory or Items found opening click.
+ // No startup, refresh, sort or observer path initiates these asset requests.
  const requestedInventoryArt=new Map();
- $('load-item-artwork').addEventListener('click',loadInventoryItemArtwork);
+ $('finds').querySelector('summary')?.addEventListener('click',event=>{
+  if(event.isTrusted&&!$('finds').open&&inventoryArtworkActive())loadInventoryItemArtwork(event);
+ });
 
  function message(s,error=false){notice.textContent=s;notice.dataset.error=String(error);}
  function accountValid(id){return /^\d{1,12}$/.test(String(id));}
@@ -1211,31 +1212,31 @@
   }
   return result;
  }
- function inventoryArtworkActive(){return active()&&panel.classList.contains('cti-open')&&$('finds').open;}
+ function inventoryArtworkActive(){return active()&&panel.classList.contains('cti-open');}
  function directItemArtworkUrl(id){return /^[1-9][0-9]{0,7}$/.test(String(id))?'/images/items/'+id+'/medium.png':'';}
  function refreshInventoryArtworkControls(){
-  const grid=$('finds-rows'),status=$('artwork-status'),button=$('load-item-artwork');
-  if(!grid||!status||!button)return;
+  const grid=$('finds-rows'),status=$('artwork-status');
+  if(!grid||!status)return;
   const missing=(grid.querySelectorAll?.('[data-item-art-id]')||[]).length;
   const pending=(grid.querySelectorAll?.('img[data-item-art-loading]')||[]).length;
-  button.hidden=!missing;button.disabled=!missing;
   status.hidden=!missing&&!pending;
-  status.textContent=pending?'Loading '+pending+' requested image(s)…':missing?'Use Load official item images to request '+missing+' missing image(s) directly from Torn. No extra API calls. Images are cached when possible.':'';
+  status.textContent=pending?'Loading '+pending+' requested image(s)…':missing?missing+' image(s) not yet cached. Reopen Inventory or Items found to load missing Torn artwork. No extra API calls.':'';
  }
  function restoreRequestedInventoryArt(){
   const grid=$('finds-rows');if(!grid)return;
   // Move existing requested nodes, without assigning src again, across card redraws.
   for(const placeholder of grid.querySelectorAll?.('[data-item-art-id]')||[]){
    const id=placeholder.getAttribute('data-item-art-id'),state=requestedInventoryArt.get(id);
-   if(state)placeholder.replaceWith(state.img);
+   if(state&&typeof placeholder.replaceWith==='function')placeholder.replaceWith(state.img);
   }
  }
  function loadInventoryItemArtwork(event){
   if(!event?.isTrusted||!inventoryArtworkActive())return;
   const grid=$('finds-rows');if(!grid)return;
   for(const placeholder of grid.querySelectorAll('[data-item-art-id]')){
+   if(!inventoryArtworkActive())break;
    const id=placeholder.getAttribute('data-item-art-id'),url=directItemArtworkUrl(id);
-   if(!url||requestedInventoryArt.has(id))continue;
+   if(!url||requestedInventoryArt.has(id)||typeof placeholder.replaceWith!=='function')continue;
    const cached=cachedItemArt(id);
    const img=document.createElement('img');img.width=76;img.height=76;img.alt=placeholder.getAttribute('data-item-art-name')||'Item artwork';
    if(cached){img.src=cached;placeholder.replaceWith(img);continue;}
@@ -1310,7 +1311,13 @@
 
  }
  window.addEventListener('storage',e=>{if(e.key===LEDGER_ROOT+accountId&&accountValid(accountId))inventoryResult(()=>inventoryAccess(accountId,()=>({})),renderLedger,reportInventoryStorage);if(e.key===ORNAMENT_ROOT+accountId&&identityFromPage()?.id===accountId)loadOrnaments();});
- $('inventory-toggle').addEventListener('click',()=>{const open=panel.classList.toggle('cti-open');$('inventory-toggle').textContent='📦 Inventory '+(open?'▴':'▾');$('inventory-toggle').setAttribute('aria-expanded',String(open));if(open)safeTask('Inventory opened',refreshInventoryOnOpen);});
+ $('inventory-toggle').addEventListener('click',event=>{
+  const open=panel.classList.toggle('cti-open');$('inventory-toggle').textContent='📦 Inventory '+(open?'▴':'▾');$('inventory-toggle').setAttribute('aria-expanded',String(open));
+  if(open){
+   safeTask('Inventory artwork',()=>{if(!event.isTrusted)return;refreshIdentity();if(!ledgerAccountMatches(accountId))return;loadInventoryItemArtwork(event);});
+   safeTask('Inventory opened',refreshInventoryOnOpen);
+  }
+ });
  let rewardRefreshTimer=null;
  function refreshAfterReward(){
   // Confirmed pickups update the local ledger and prices, never the log endpoint.
