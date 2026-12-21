@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.7.52
+// @version      1.7.54
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -13,7 +13,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.7.52',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='1.7.54',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -151,10 +151,55 @@
    state.observer.observe(target,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden','aria-hidden','title','aria-label','href','style','data-tooltip','data-original-title']});state.target=target;
   }catch(_){state.observer=null;state.target=null;}
  }
- function onReady(){installLauncherNavObserver();syncLauncherButtonVisibility();}
+ // Store only decoded, publicly visible item pixels. No network or API keys.
+ const ART_STORE='northstar-native-item-art-v1',ART_LIMIT=650000,ART_COUNT=160;
+ let artRaw=null,artCache={},artQueued=false,artLastInput=Date.now(),artBlurred=false;
+ function itemArtId(raw){
+  try{const u=new URL(String(raw||''),'https://www.torn.com/');if(u.protocol!=='https:'||!['www.torn.com','torn.com','staticfiles.torn.com'].includes(u.hostname)||u.username||u.password||u.port)return '';const m=u.pathname.match(/^\/images\/items\/(\d{1,8})\/[a-z0-9_.-]+\.(?:png|jpe?g|webp|gif)$/i);return m&&Number(m[1])>0?m[1]:'';}catch(_){return '';}
+ }
+ function safeArtData(data){return typeof data==='string'&&data.length<=45000&&/^data:image\/(?:png|webp|jpeg);base64,[a-z0-9+/=]+$/i.test(data);}
+ function readItemArt(){
+  try{const raw=localStorage.getItem(ART_STORE)||'';if(raw===artRaw)return artCache;const incoming=JSON.parse(raw||'{}'),clean={};for(const [id,data] of Object.entries(incoming||{}).slice(-ART_COUNT)){if(/^\d{1,8}$/.test(id)&&safeArtData(data))clean[id]=data;}artCache={...artCache,...clean};artRaw=raw;}catch(_){}return artCache;
+ }
+ function cachedItemArt(id){return readItemArt()[String(id)]||'';}
+ function storeItemArt(){
+  const keys=Object.keys(artCache);while(keys.length>ART_COUNT)delete artCache[keys.shift()];
+  let encoded=JSON.stringify(artCache);while(encoded.length>ART_LIMIT&&keys.length){delete artCache[keys.shift()];encoded=JSON.stringify(artCache);}
+  try{localStorage.setItem(ART_STORE,encoded);artRaw=encoded;}catch(_){} // memory fallback; never delete reward/key data
+ }
+ function itemArtRoute(){
+  const loc=tornPageLocation();if(!loc)return false;const p=String(loc.pathname||'');
+  return routeMatches()||/^\/item\.php$/i.test(p)||(/^\/page\.php$/i.test(p)&&new URLSearchParams(loc.search||'').get('sid')==='ItemMarket')||!!itemArtId(loc.href);
+ }
+ function itemArtActive(){
+  if(!itemArtRoute()||document.hidden||document.visibilityState==='hidden'||Date.now()-artLastInput>60000||artBlurred)return false;
+  return !!document.hasFocus?.()||isMobileOrPdaView()&&Date.now()-artLastInput<15000;
+ }
+ function captureVisibleItemArt(){
+  if(!itemArtActive())return false;readItemArt();let changed=false;
+  for(const img of document.images||[]){
+   const id=itemArtId(img.currentSrc||img.src);if(!id||artCache[id]||!img.complete||!img.naturalWidth||!img.naturalHeight||img.naturalWidth>1024||img.naturalHeight>1024||img.closest?.('#'+ID+'-panel'))continue;
+   if(!isVisible(img))continue;
+   const r=img.getBoundingClientRect();if(r.bottom<=0||r.right<=0||r.top>=window.innerHeight||r.left>=window.innerWidth)continue;
+   try{const canvas=document.createElement('canvas'),scale=Math.min(1,96/Math.max(img.naturalWidth,img.naturalHeight));canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);const data=canvas.toDataURL('image/webp',.9);if(safeArtData(data)){artCache[id]=data;changed=true;}}catch(_){}
+  }
+  if(changed)storeItemArt();return changed;
+ }
+ function queueItemArt(){
+  if(!itemArtActive()||artQueued)return;artQueued=true;setTimeout(()=>{artQueued=false;if(captureVisibleItemArt())try{state.engine?.refreshArtwork?.();}catch(_){}},100);
+ }
+ function itemArtInput(e){if(!e.isTrusted||!itemArtRoute())return;artLastInput=Date.now();artBlurred=false;queueItemArt();}
+ document.addEventListener('load',e=>{if(itemArtId(e.target?.currentSrc||e.target?.src))queueItemArt();},true);
+ for(const event of ['pointerdown','touchstart','keydown','scroll'])document.addEventListener(event,itemArtInput,{capture:true,passive:true});
+ window.addEventListener('blur',()=>{artBlurred=true;});
+ window.addEventListener('focus',()=>{artBlurred=false;artLastInput=Date.now();queueItemArt();});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)queueItemArt();});
+ window.addEventListener('pageshow',queueItemArt);
+ function onReady(){installLauncherNavObserver();syncLauncherButtonVisibility();queueItemArt();}
  try{console.info('[Christmas Town NorthStar] v'+VERSION+' injected');}catch(_){}
  installLauncherNavObserver();
  syncLauncherButtonVisibility();
+ queueItemArt();
  ['DOMContentLoaded','flutterInAppWebViewPlatformReady'].forEach(function(event){document.addEventListener(event,onReady);});
  ['resize','pageshow','hashchange','popstate','focus','load'].forEach(function(event){window.addEventListener(event,scheduleLauncherSync);});
  try{var ready=window.__PDA_platformReadyPromise;if(ready&&typeof ready.then==='function')ready.then(scheduleLauncherSync,function(){});}catch(_){}
@@ -174,7 +219,7 @@
  const runtime={version:VERSION,phase:'waiting for page',ready:false,issues:{},suspended:false};
  try{window[runtimeKey]=runtime;}catch(_){}
  let isPDA=!!detectPDA(),lastPDAInteraction=0,focusRevoked=false,lastTrustedActivity=Date.now(),started=false,bootNotice=null,diagnosticsNode=null;
- let recoverPanel=null;
+ let recoverPanel=null,refreshArtwork=()=>{};
  const onRoute=()=>routeMatches();
  const defer=fn=>Promise.resolve().then(fn);
  const fromEntries=entries=>{const result={};for(const pair of entries)Object.defineProperty(result,pair[0],{value:pair[1],writable:true,enumerable:true,configurable:true});return result;};
@@ -635,8 +680,8 @@
  <details id="${ID}-log-refresh" class="cti-log-refresh" open><summary>Optional API | Recommended <span id="${ID}-log-summary-state" class="cti-muted"></span></summary>
  <div class="cti-controls"><strong id="${ID}-account-state" class="cti-muted">Detecting logged-in account…</strong></div>
  <p class="cti-muted"><strong>An API key is not required to use NorthStar.</strong> Without one, rewards are tracked automatically as you play. Previously cached official prices remain available; a saved key is needed for fresh market values.</p>
- <p class="cti-muted"><strong>Why add a key?</strong> NorthStar can check its inventory against your official Torn activity logs to recover missed rewards, correct quantities and remove duplicates. It also switches exclusively to Torn's official item market values.</p>
- <a id="${ID}-log-create-key" class="cti-create-key" href="https://www.torn.com/preferences.php#tab=api?step=addNewKey&amp;title=Christmas%20Town%20NorthStar&amp;user=log&amp;logIds=210&amp;torn=items" target="_blank" rel="noopener noreferrer">Create custom API key &#8599;</a><p class="cti-muted">This opens Torn's key creation page requesting Christmas Town activity logs (user &rarr; log, category 210) and public item data (torn &rarr; items). Review the permissions, copy the key below and select Save Key. A full-access key is not needed. <a href="https://www.torn.com/api.html" target="_blank" rel="noopener noreferrer">Manual key builder</a></p>
+ <p class="cti-muted"><strong>Why add a key?</strong> NorthStar can check its inventory against your official Torn activity logs to recover missed rewards, correct quantities and remove duplicates. It also updates official item market values and available artwork references in the same catalog sync.</p>
+ <a id="${ID}-log-create-key" class="cti-create-key" href="https://www.torn.com/preferences.php#tab=api?step=addNewKey&amp;title=Christmas%20Town%20NorthStar&amp;user=log&amp;logIds=210&amp;torn=items" target="_blank" rel="noopener noreferrer">Create custom API key &#8599;</a><p class="cti-muted">This opens Torn's key creation page requesting Christmas Town activity logs (user &rarr; log, category 210) and public item data (torn &rarr; items, including prices and available image references). This is the only item permission required; key ownership is verified through Torn's key info endpoint. Review the permissions, copy the generated key below and select Save Key. A full-access key is not needed. <a href="https://www.torn.com/api.html" target="_blank" rel="noopener noreferrer">Manual key builder</a></p>
  <label>API key <input id="${ID}-log-key" type="password" autocomplete="off" spellcheck="false" maxlength="64" placeholder="Enter your own API key"><button type="button" id="${ID}-log-save-key">Save Key</button><button type="button" id="${ID}-log-forget-key">Forget Key</button></label><div id="${ID}-log-key-state" class="cti-muted" role="status" aria-live="polite"></div>
  <p class="cti-muted"><strong>On-demand log updates:</strong> With a saved key, logs are checked when you open Inventory or load/reload Christmas Town on PC or PDA. Saving a key also starts a check. There are no scheduled log scans, and confirmed pickups update the local inventory without making log requests. Multiple triggers during the same scan are combined. An ongoing scan waits for the visible page to return instead of stopping on a temporary background switch. Actual Torn API rate-limit cooldowns still apply. Price lookups use cached data and rate limits. Each device uses its own saved key and storage. Use the Event year selector in Inventory to view and scan only that year. 2025 and 2026 rewards and totals are separate; other years are never replaced by a scan. Scans cover December 19 at 09:00 TCT through December 31 at 17:00 TCT of the selected year, or the current time if it is ongoing. Historical availability depends on Torn. Bucks, coupons and bonuses always show the live game. Fully verified results replace unconfirmed rewards in that period; history outside that period is retained. Incomplete or unrecognised results leave the inventory unchanged.</p>
  <details class="cti-log-refresh"><summary>Christmas Town log types checked</summary><div class="cti-muted">Chest open (legacy), coupon exchange, coupon receive, find item, find key, hat, items, money, ornament, pot deposit item, purchase item, purchase ornament, and reward (legacy). Confirmed key finds count separately in the Keys card. Gift-shop ornament and item purchases count towards Christmas Bucks spent, without counting ornaments as market items. Currency, keys, hats, ornaments and outgoing pot deposits are not counted as market-valued item rewards.</div></details>
@@ -653,7 +698,7 @@
  <p class="cti-muted">No external spreadsheet requests. No-key mode uses only cached official prices; uncached items remain unpriced.</p>
  <details id="${ID}-finds" class="cti-log-refresh"><summary>Items found</summary>
  <div class="cti-inventory-toolbar"><label>Sort <select id="${ID}-finds-sort"><option value="total">Total value</option><option value="qty">Quantity</option><option value="unit">Market value</option><option value="name">Name</option></select></label></div>
- <div class="cti-finds-grid" id="${ID}-finds-rows"></div>
+ <p id="${ID}-artwork-status" class="cti-muted" hidden></p><div class="cti-finds-grid" id="${ID}-finds-rows"></div>
  </details>
  <details id="${ID}-ornaments" class="cti-log-refresh"><summary>Ornaments <span id="${ID}-ornament-count" class="cti-muted"></span></summary>
  <div id="${ID}-ornament-status" class="cti-muted" role="status">Waiting for your Christmas Town inventory.</div>
@@ -695,7 +740,7 @@
       if(!usePrice&&itemCatalog[id])continue;
       const value=!usePrice||row.value===null||row.value===''||row.value===undefined?NaN:Number(row.value);
       if(!Number.isFinite(value)&&itemCatalog[id])continue;
-      itemCatalog[id]={name:String(row.name||'Item #'+id).slice(0,120),value:Number.isFinite(value)&&value>=0?Math.round(value):null};count++;
+      itemCatalog[id]={name:String(row.name||'Item #'+id).slice(0,120),value:Number.isFinite(value)&&value>=0?Math.round(value):null,image:usePrice&&row.image?officialImageReference(row.image,id):''};count++;
      }
      const time=Number(data.fetchedAt);
      if(count&&key===directCatalogKey&&Number.isFinite(time)&&time>0&&time<=Date.now()){catalogFetchedAt=Math.max(catalogFetchedAt,time);if(key===publicCatalogKey)publicFetchedAt=time;}
@@ -738,6 +783,8 @@
  $('finds').open=readLocal(FINDS_OPEN)==='open';
  $('finds').addEventListener('toggle',()=>{try{localStorage.setItem(FINDS_OPEN,$('finds').open?'open':'closed');}catch(_){}});
 
+
+ $('finds').addEventListener('toggle',()=>{if($('finds').open&&active()){captureVisibleItemArt();renderLedger();}});
 
  function message(s,error=false){notice.textContent=s;notice.dataset.error=String(error);}
  function accountValid(id){return /^\d{1,12}$/.test(String(id));}
@@ -791,10 +838,12 @@
  const passiveArtworkCache=new Map();
  function passiveArtwork(src){
   if(!src)return '';
+  const artworkId=itemArtId(src);if(artworkId){const cached=cachedItemArt(artworkId);if(cached)return cached;}
   if(/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(src))return src;
   let target;try{target=new URL(src,location.href).pathname;}catch(_){return '';}
   if(passiveArtworkCache.has(target))return passiveArtworkCache.get(target);
   if(!active())return '';
+  if(artworkId)return cachedItemArt(artworkId);
   for(const img of document.images||[]){
    if(!img.complete||!img.naturalWidth||!img.naturalHeight||img.naturalWidth>512||img.naturalHeight>512)continue;
    if(img.closest?.('#'+ID+'-panel'))continue;
@@ -1196,7 +1245,15 @@
    let diff=typeof aValue==='string'?aValue.localeCompare(bValue):(aValue===null?-1:bValue===null?1:aValue-bValue);
    return (findsSortDesc?-1:1)*diff;
   });
-  $('finds-rows').innerHTML=findsRows.map(row=>`<article class="cti-find-card"><div class="cti-find-image">${row.id&&passiveArtwork("/images/items/"+row.id+"/medium.png")?`<img width="76" height="76" alt="" src="${esc(passiveArtwork("/images/items/"+row.id+"/medium.png"))}">`:'🎁'}<span class="cti-find-count">×${row.qty.toLocaleString()}</span></div><strong class="cti-find-name">${renderMarketItemName(row)}</strong><div class="cti-find-prices"><span>Each <b>${row.unit===null?'Unpriced':money(row.unit)}</b></span><span>Total <b>${row.total===null?'Unpriced':money(row.total)}</b></span></div></article>`).join('')||'<div class="cti-empty">No recorded Torn items yet.</div>';
+  if(active())captureVisibleItemArt();
+  let missingArt=0;
+  $('finds-rows').innerHTML=findsRows.map(row=>{
+   const imageRef=row.id?itemCatalog[row.id]?.image||'https://www.torn.com/images/items/'+row.id+'/medium.png':'',art=row.id?passiveArtwork(imageRef):'';
+   if(!art)missingArt++;
+   const display=art?'<img width="76" height="76" alt="" src="'+esc(art)+'">':imageRef?'<a href="'+esc(imageRef)+'" target="_blank" rel="noopener noreferrer" title="Open this official item image manually" aria-label="Open item artwork">'+ '🎁</a>':'🎁';
+   return `<article class="cti-find-card"><div class="cti-find-image">${display}<span class="cti-find-count">×${row.qty.toLocaleString()}</span></div><strong class="cti-find-name">${renderMarketItemName(row)}</strong><div class="cti-find-prices"><span>Each <b>${row.unit===null?'Unpriced':money(row.unit)}</b></span><span>Total <b>${row.total===null?'Unpriced':money(row.total)}</b></span></div></article>`;
+  }).join('')||'<div class="cti-empty">No recorded Torn items yet.</div>';
+  const artStatus=$('artwork-status');if(artStatus){artStatus.hidden=missingArt===0;artStatus.textContent=missingArt?'Artwork not yet cached for '+missingArt+' item type(s). Open Torn Items, click the item ID, or click a gift placeholder to view native artwork. NorthStar saves already displayed images. No extra API or automatic image requests.':'';}
 
  }
  window.addEventListener('storage',e=>{if(e.key===LEDGER_ROOT+accountId&&accountValid(accountId))inventoryResult(()=>inventoryAccess(accountId,()=>({})),renderLedger,reportInventoryStorage);if(e.key===ORNAMENT_ROOT+accountId&&identityFromPage()?.id===accountId)loadOrnaments();});
@@ -1653,6 +1710,7 @@
  #christmastownroot.bftd-map-clear [data-bftd-map-shade-before]::before,
  #christmastownroot.bftd-map-clear [data-bftd-map-shade-after]::after{opacity:0!important}
  #christmastownroot.bftd-map-clear [data-bftd-map-shade="host"]{background-image:var(--bftd-map-clean-background,none)!important}
+ #christmastownroot.bftd-map-clear [data-bftd-map-shade-shadow]{box-shadow:none!important}
  #christmastownroot.bftd-clean-wreath img[alt='christmas wreath']{opacity:.15!important}
  #christmastownroot.bftd-clean-snowball div[class^='moving-block'] img[alt^='santa']{opacity:.2!important}
  `;
@@ -2100,7 +2158,9 @@
  // Remove only identifiable, already-rendered compass artwork. Never remove
  // fog, visibility masks, terrain, the world layer or movement hit targets.
  function mapVisibilityName(value){return /fog|mask|visibility|radius|range|line[-_ ]?of[-_ ]?sight|shroud/i.test(String(value||''));}
- function isMapDecorationName(value){const name=String(value||'');return !mapVisibilityName(name)&&/compass|navigation[-_ ]?rose|(?:map|compass)[-_ ]?(?:vignette|shade|shading)|(?:^|[ /_-])vignette(?:[._ /-]|$)/i.test(name);}
+ function isMapDecorationName(value){const name=String(value||'');return !mapVisibilityName(name)&&/compass|vignette|(?:map|viewport)[-_ ]?(?:overlay|shade|shading|navigation|direction|frame|border|gradient|shadow)|(?:direction|navigation)[-_ ]?(?:overlay|rose|ring|compass)|(?:circle|radial)[-_ ]?(?:overlay|shade)/i.test(name);}
+ function mapCircularPaint(style){return /radial-gradient\(/i.test(String(style.backgroundImage||''))||/\binset\b/i.test(String(style.boxShadow||''))&&/\b(?:[3-9]\d|[1-9]\d{2,})px\b/.test(String(style.boxShadow||''))||/50%/.test(String(style.borderRadius||''))&&style.boxShadow&&style.boxShadow!=='none';}
+ function mapCardinalValue(el){const text=(el.textContent||'').trim().toUpperCase(),label=(el.getAttribute('aria-label')||'').trim().toLowerCase();return /^[NESW]$/.test(text)?text:/^(north|east|south|west)$/.test(label)?label[0].toUpperCase():'';}
  function splitMapBackground(value){
   const result=[];let start=0,depth=0,quote='';
   for(let i=0;i<value.length;i++){const c=value[i];if(quote){if(c===quote&&value[i-1]!=='\\')quote='';continue;}if(c==='"'||c==="'"){quote=c;continue;}if(c==='(')depth++;else if(c===')')depth--;else if(c===','&&!depth){result.push(value.slice(start,i).trim());start=i+1;}}
@@ -2113,65 +2173,84 @@
  function mapContainsVisibility(el,sensitive){
   if(el.querySelector(sensitive))return true;
   for(const child of el.querySelectorAll('*')){
-   if(mapVisibilityName(mapNodeName(child))||mapNativeMask(getComputedStyle(child)))return true;
+   const st=getComputedStyle(child);if(mapVisibilityName(mapNodeName(child))||mapNativeMask(st)||mapVisibilityName(st.backgroundImage))return true;
   }
   return false;
  }
  function clearMapMark(el){
-  for(const attr of ['data-bftd-map-shade','data-bftd-map-shade-before','data-bftd-map-shade-after','data-bftd-map-direction'])el.removeAttribute(attr);
+  for(const attr of ['data-bftd-map-shade','data-bftd-map-shade-before','data-bftd-map-shade-after','data-bftd-map-direction','data-bftd-map-shade-shadow'])el.removeAttribute(attr);
   el.style.removeProperty('--bftd-map-clean-background');
  }
  function updateMapShading(root){
-  const marked='[data-bftd-map-shade],[data-bftd-map-shade-before],[data-bftd-map-shade-after],[data-bftd-map-direction]';
+  const marked='[data-bftd-map-shade],[data-bftd-map-shade-before],[data-bftd-map-shade-after],[data-bftd-map-direction],[data-bftd-map-shade-shadow]';
   if(!townPrefs.clearMapShading){root.classList.remove('bftd-map-clear');for(const el of root.querySelectorAll(marked))clearMapMark(el);return;}
   // Temporarily lift our CSS when reading computed paint, so repeated scans and
   // native rerenders never mistake our own override for the original artwork.
   root.classList.remove('bftd-map-clear');
   const prior=new Set(root.querySelectorAll(marked)),seen=new Set();
   const owned='#'+ID+'-compass,#'+ID+'-hints-panel,#'+ID+'-panel,[data-bftd-npc-ring]';
-  const world='#world,.items-layer,.ct-item,.ct-user,[class*="tileLayer" i],[class*="terrain" i],[class*="objectLayer" i],[class*="playerMarker" i],canvas';
+  const gameContent='.items-layer,.ct-item,.ct-user,[class*="tileLayer" i],[class*="terrain" i],[class*="objectLayer" i],[class*="playerMarker" i],canvas';
+  const world='#world,'+gameContent;
   const sensitive='[class*="fog" i],[id*="fog" i],[class*="mask" i],[id*="mask" i],[class*="visibility" i],[id*="visibility" i],[class*="shroud" i],[id*="shroud" i]';
   const viewport='.map-overview,.ct-user-wrap,.user-map,.user-map-container,[class*="mapOverview" i],[class*="mapViewport" i]';
   try{
    for(const map of mapShadeRoots(root)){
     const mr=map.getBoundingClientRect();if(mr.width<100||mr.height<100)continue;
-    const selector=':scope > *, :scope > * > *, :scope > * > * > *, [class*="compass" i],[id*="compass" i],[class*="vignette" i],[id*="vignette" i],[class*="mapShade" i],[class*="map-shad" i],[class*="navigation" i],[class*="direction" i],img,svg,svg text,span,b,strong,[class*="compass" i] div,[id*="compass" i] div';
-    for(const el of new Set([map,...map.querySelectorAll(selector)])){
-     if(seen.has(el)||el.closest(owned)||el.closest(world)||el.closest(sensitive)||el.matches('input,textarea,select'))continue;
+    const cardinalNodes=[...map.querySelectorAll('span,div,b,strong,svg text,button')].filter(el=>{
+     if(el.closest(owned+','+gameContent+','+sensitive)||!mapCardinalValue(el))return false;
+     const r=el.getBoundingClientRect(),d=mapCardinalValue(el),x=r.left+r.width/2,y=r.top+r.height/2;
+     const aligned=d==='N'?y<=mr.top+mr.height*.28:d==='S'?y>=mr.bottom-mr.height*.28:d==='W'?x<=mr.left+mr.width*.28:x>=mr.right-mr.width*.28;
+     return aligned&&r.width>0&&r.height>0&&r.width<=70&&r.height<=70&&r.left>=mr.left-25&&r.right<=mr.right+25&&r.top>=mr.top-25&&r.bottom<=mr.bottom+25;
+    });
+    const cardinalSet=new Set(cardinalNodes.map(mapCardinalValue)),compassHUD=cardinalSet.size>=3;
+    const selector=':scope > *, :scope > * > *, :scope > * > * > *, [class*="compass" i],[id*="compass" i],[class*="vignette" i],[id*="vignette" i],[class*="mapShade" i],[class*="map-shad" i],[class*="overlay" i],[id*="overlay" i],[class*="gradient" i],[class*="frame" i],[class*="navigation" i],[class*="direction" i],img,svg,svg text,span,b,strong,[class*="compass" i] div,[id*="compass" i] div';
+    for(const el of new Set([map,...map.querySelectorAll(selector),...cardinalNodes])){
+     if(seen.has(el)||el.closest(owned)||el.closest(gameContent)||el.closest(sensitive)||el.matches('#world,input,textarea,select'))continue;
      const r=el.getBoundingClientRect(),name=mapNodeName(el),style=getComputedStyle(el);
      if(mapVisibilityName(name)||mapNativeMask(style))continue;
-     const named=isMapDecorationName(name),host=el===map||el.matches(viewport)||!!el.querySelector(world+','+viewport+','+owned);
+     const named=isMapDecorationName(name),insideWorld=!!el.closest('#world'),host=el===map||el.matches(viewport+',#world')||!!el.querySelector(world+','+viewport+','+owned);
      const big=r.width>=mr.width*.55&&r.height>=mr.height*.55;
      const near=r.left>=mr.left-20&&r.right<=mr.right+20&&r.top>=mr.top-20&&r.bottom<=mr.bottom+20;
      const center=Math.abs((r.left+r.right-mr.left-mr.right)/2)<mr.width*.25&&Math.abs((r.top+r.bottom-mr.top-mr.bottom)/2)<mr.height*.25;
      const edge=Math.min(Math.abs(r.left-mr.left),Math.abs(r.right-mr.right),Math.abs(r.top-mr.top),Math.abs(r.bottom-mr.bottom))<Math.max(35,Math.min(mr.width,mr.height)*.18);
-     const ancestor=el.parentElement?.closest('[class*="compass" i],[id*="compass" i],[class*="navigation" i],[class*="vignette" i]');
+     const ancestor=el.parentElement?.closest('[class*="compass" i],[id*="compass" i],[class*="navigation" i],[class*="vignette" i],[class*="overlay" i],[id*="overlay" i],[class*="map-shad" i],[class*="mapShade" i]');
      const inCompass=!!ancestor&&!ancestor.closest(sensitive)&&isMapDecorationName(mapNodeName(ancestor));
-     if(!host&&mapDirection(el)&&r.width<=70&&r.height<=70&&near&&(edge||inCompass)){
+     if(!host&&mapDirection(el)&&r.width<=70&&r.height<=70&&near&&(edge||inCompass||compassHUD)&&(!insideWorld||inCompass||named||el.matches('svg text')||compassHUD)){
       clearMapMark(el);el.setAttribute('data-bftd-map-direction','');seen.add(el);continue;
      }
-     if(!big||!center)continue;
+     // The 1.7.47 detector also accepted HUDs with relative positioning,
+     // unnamed CSS paint and larger wrappers with recognized cardinal labels.
+     if(!big||!center||insideWorld&&!named&&!inCompass&&!host)continue;
      // Read only the named artwork layers; preserve unrelated snow/map textures.
-     const layers=splitMapBackground(style.backgroundImage||'none'),artLayers=layers.filter(isMapDecorationName);
+     const layers=splitMapBackground(style.backgroundImage||'none');
+     const localCardinals=new Set(cardinalNodes.filter(n=>n!==el&&el.contains(n)).map(mapCardinalValue));
+     const ownCompass=localCardinals.size>=3;
+     const paintLayer=v=>isMapDecorationName(v)||((ownCompass||named||el===map&&compassHUD)&&!mapVisibilityName(v)&&/radial-gradient\(/i.test(v));
+     const artLayers=layers.filter(paintLayer);
      const directionText=/^[NESW]{0,4}$/i.test((el.textContent||'').replace(/\s+/g,''));
      const pure=!host&&!el.querySelector(sensitive+','+world+','+owned+',input,select,textarea')&&directionText;
      // A named isolated compass can be a relatively positioned image or SVG,
      // a background, or a group of cardinal letters. It need not be absolute.
      const art=el.matches('img,svg')||artLayers.length>0||style.backgroundImage!=='none'||style.boxShadow!=='none'||!!el.querySelector('img,svg')||(el.textContent||'').trim().length>0;
      clearMapMark(el);seen.add(el);
-     if(pure&&named&&art&&!mapContainsVisibility(el,sensitive)){el.setAttribute('data-bftd-map-shade','overlay');continue;}
-     if(artLayers.length){
-      el.style.setProperty('--bftd-map-clean-background',layers.filter(v=>!isMapDecorationName(v)).join(', ')||'none');
+     const circularRing=compassHUD&&/absolute|fixed/.test(style.position||'')&&style.pointerEvents==='none'&&/50%/.test(style.borderRadius||'')&&style.borderStyle==='solid'&&Number.parseFloat(style.borderWidth)>0;
+     if(pure&&(named||ownCompass||inCompass||circularRing)&&(art||circularRing)&&!mapVisibilityName(style.backgroundImage)&&!mapContainsVisibility(el,sensitive)){el.setAttribute('data-bftd-map-shade','overlay');continue;}
+     if(artLayers.length&&(host||!mapContainsVisibility(el,sensitive))){
+      el.style.setProperty('--bftd-map-clean-background',layers.filter(v=>!paintLayer(v)).join(', ')||'none');
       el.setAttribute('data-bftd-map-shade','host');
      }
+     if((host||!mapContainsVisibility(el,sensitive))&&(ownCompass||named||el===map&&compassHUD)&&mapCircularPaint(style)&&/inset/i.test(style.boxShadow||'')&&!mapVisibilityName(style.backgroundImage))el.setAttribute('data-bftd-map-shade-shadow','');
      for(const side of ['before','after']){
       const pseudo=getComputedStyle(el,'::'+side);
       if(pseudo.content==='none'||pseudo.content==='normal'||mapNativeMask(pseudo))continue;
       const paint=String(pseudo.backgroundImage)+' '+String(pseudo.content);
       if(mapVisibilityName(paint))continue;
       const cardinal=/^["']?[NESW]["']?$/.test(String(pseudo.content));
-      const filled=pseudo.backgroundImage!=='none'||pseudo.boxShadow!=='none'||cardinal;
-      if((isMapDecorationName(paint)&&splitMapBackground(pseudo.backgroundImage||'none').every(v=>v==='none'||isMapDecorationName(v)))||(pure&&named&&filled&&!mapContainsVisibility(el,sensitive))||(cardinal&&named))el.setAttribute('data-bftd-map-shade-'+side,'');
+      const filled=pseudo.backgroundImage!=='none'||pseudo.boxShadow!=='none'||cardinal||pseudo.borderStyle==='solid';
+      const pw=parseFloat(pseudo.width),ph=parseFloat(pseudo.height),fills=(pw>=mr.width*.6&&ph>=mr.height*.6)||((pseudo.top==='0px'||pseudo.inset==='0px')&&(pseudo.left==='0px'||pseudo.inset==='0px')&&(pseudo.right==='0px'||pseudo.inset==='0px')&&(pseudo.bottom==='0px'||pseudo.inset==='0px'));
+      const cssCompass=(named||ownCompass||el===map&&compassHUD)&&fills&&mapCircularPaint(pseudo);
+      
+      if((isMapDecorationName(paint)&&splitMapBackground(pseudo.backgroundImage||'none').every(v=>v==='none'||isMapDecorationName(v)))||(pure&&named&&filled&&!mapContainsVisibility(el,sensitive))||(cardinal&&(named||ownCompass))||cssCompass)el.setAttribute('data-bftd-map-shade-'+side,'');
      }
     }
    }
@@ -3934,7 +4013,7 @@
    if(changed){logSyncEpoch++;activeLogLease?.wake?.();try{localStorage.removeItem('northstar-official-price-message-v5:'+account);localStorage.removeItem('northstar-official-price-attempt-v5:'+account);}catch(_){}}
    localStorage.setItem(LOG_KEY_ROOT+account,key);
    logRejectedAccount='';logRejectedKey='';
-   field.value=key;syncSavedLogKey(false);syncHelperSlot();priceModeChanged();status.textContent='Key accepted. Automatic log sync and official item values enabled.';
+   field.value=key;syncSavedLogKey(false);syncHelperSlot();priceModeChanged();status.textContent='Key accepted. Automatic log sync, official item values and available artwork references enabled.';
    void maybeSyncLogs(changed,info);
    void maybeRefreshOfficialCatalog(info);
   }catch(e){if(identityFromPage()?.id===account&&accountId===account)status.textContent=String(e?.message||'Unable to save key.').split(key).join('[KEY]').replace(/https?:\/\/\S+/g,'[URL]').slice(0,180);}
@@ -4137,6 +4216,14 @@
   catalogController?.abort();catalogError='';refreshCatalogFromLocal();renderLedger();catalogStatus();
   // Saving and forgetting a key invoke the appropriate independent price scheduler.
  }
+ function officialImageReference(raw,id){
+  if(raw&&typeof raw==='object')raw=raw.url||raw.src||raw.image_url;
+  if(typeof raw!=='string'||raw.length>2048)return '';
+  try{const u=new URL(raw,'https://www.torn.com/');if(u.protocol!=='https:'||!['www.torn.com','torn.com','staticfiles.torn.com'].includes(u.hostname)||u.username||u.password||u.port)return '';const m=u.pathname.match(/^\/images\/items\/(\d{1,8})\/[a-z0-9_.-]+\.(?:png|jpe?g|webp|gif)$/i);return m&&m[1]===String(id)?u.origin+u.pathname:'';}catch(_){return '';}
+ }
+ function mergeOfficialRows(first,second){
+  const result={...first};for(const [id,row] of Object.entries(second)){const previous=result[id];result[id]={...previous,...row,image:row.image||previous?.image||''};}return result;
+ }
  function officialPriceRows(payload,ids,now){
   if(!payload?.items||typeof payload.items!=='object')return {};
   const rows=Array.isArray(payload.items)?payload.items:Object.entries(payload.items).map(([id,r])=>({...r,id:r?.id??id}));
@@ -4147,7 +4234,7 @@
    // Official v2 TornItem.value.market_price; legacy API shapes accepted for compatibility.
    const raw=r?.value?.market_price??r?.value?.market_value??r?.market_price??r?.market?.value??r?.market?.market_value??r?.market_value;
    if(raw===null||raw===undefined||raw===''||typeof raw==='boolean')continue;
-   const value=Number(raw);if(Number.isSafeInteger(value)&&value>=0)items[id]={name:name.slice(0,120),value,at:now};
+   const value=Number(raw);if(Number.isSafeInteger(value)&&value>=0)items[id]={name:name.slice(0,120),value,at:now,image:officialImageReference(r.image??r.image_url??r.imageUrl??r.images?.medium,id)};
   }
   return items;
  }
@@ -4172,7 +4259,7 @@
  async function refreshOfficialRewardPrices(info,key,guard){
   if(!officialCatalogDue())return;
   guard();
-  const wanted=officialWanted();let result={},source='v2 IDs',firstError=null;
+  const wanted=officialWanted();let result={},source='v2 IDs',firstError=null;const old=officialCache();
   if(!wanted.ids.length&&!wanted.names.length)return;
   // Query real item IDs directly; the response is small and independent of log paging.
   if(wanted.ids.length){
@@ -4188,20 +4275,20 @@
   if(wanted.names.length||wanted.ids.some(id=>!result[id])||firstError){
    try{guard();const data=await apiLogRequest('torn/items',{cat:'All'},key,2,guard);guard();
     const full=officialPriceRows(data,null,Date.now());if(!Object.keys(full).length)throw Error('Torn v2 returned no usable item values.');
-    result={...full,...result};source='v2 IDs + catalog';
+    result=mergeOfficialRows(full,result);source='v2 IDs + catalog';
    }catch(e){guard();if(priceRateLimited(e))throw e;firstError=e;}
   }
   const matchedNames=()=>new Set(Object.values(result).map(r=>String(r.name).trim().toLowerCase()));
   if(wanted.ids.some(id=>!result[id])||wanted.names.some(n=>!matchedNames().has(n))||!Object.keys(result).length){
    try{guard();const data=await apiLogRequest('torn/',{selections:'items'},key,1,guard);guard();
     const fallback=officialPriceRows(data,null,Date.now());if(!Object.keys(fallback).length)throw Error('Torn v1 returned no usable market values.');
-    source=Object.keys(result).length?'v2 + v1':'v1';result={...fallback,...result};
+    source=Object.keys(result).length?'v2 + v1':'v1';result=mergeOfficialRows(fallback,result);
    }catch(e){guard();if(priceRateLimited(e)||!Object.keys(result).length)throw e;firstError=e;}
   }
   guard();
   const covered=wanted.ids.filter(id=>result[id]).length+wanted.names.filter(n=>matchedNames().has(n)).length;
   if(!covered)throw Error('Torn returned no market values for the '+(wanted.ids.length+wanted.names.length)+' collected item types.');
-  const old=officialCache();const merged={...(old?.items||{}),...result};
+  const merged=mergeOfficialRows(old?.items||{},result);
   officialSessionCatalog={schema:5,source,items:merged,checkedIds:wanted.ids,checkedNames:wanted.names,fetchedAt:Date.now()};
   try{localStorage.setItem(directCatalogKey,JSON.stringify(officialSessionCatalog));}catch(_){}
   catalogError='';refreshCatalogFromLocal();renderLedger();catalogStatus();
@@ -4466,6 +4553,8 @@
  window.addEventListener('pagehide',e=>{if(!e.persisted)clearClawGuide(true);});
 
  window.addEventListener('pagehide',()=>{releaseDirection();joystick.style.display='none';});
+ refreshArtwork=()=>{if(active()&&panel.classList.contains('cti-open'))renderLedger();};
+ window.addEventListener('storage',e=>{if(e.key===ART_STORE)refreshArtwork();});
  runtime.phase='ready';runtime.ready=true;void maybeRefreshCatalog();tryPageLoadLogSync();
  recoverPanel=()=>{if(!onRoute())return;mountPanel();safeTask('Compass',scan);safeTask('Town tools',refreshTownFeatures);updateDiagnostics();
   if(panel.isConnected&&isDrawn(panel)){if(bootNotice)bootNotice.remove();bootNotice=null;}
@@ -4473,6 +4562,6 @@
  };
  safeTask('Panel recovery',recoverPanel);
  }
- return {start:start};
+ return {start:start,refreshArtwork:()=>refreshArtwork()};
  } // createChristmasTownEngine
 })();
