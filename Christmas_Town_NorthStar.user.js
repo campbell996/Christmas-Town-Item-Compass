@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.7.44
+// @version      1.7.46
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -15,7 +15,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.7.44',ID='bftd-ct-v1744',STORE='bftd-ct-inline-v110';
+ var VERSION='1.7.46',ID='bftd-ct-v1746',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -1544,7 +1544,7 @@
  // Active document only, no new fetch/XHR, no automatic game actions.
  runtime.phase='town tools';
  const TOOLS_KEY='ct-compass-town-tools-v125';
- const toolsDefault={autoGameHints:true,garlandHints:true,typoHints:true,clawHints:true,showNPCs:true,showSanta:true,showGrinch:true,wideMap:false,clearMapShading:true,joystick:false,dpadLocked:false,dpadPosition:null,dpadStyle:"rounded",dpadSize:100,dpadOpacity:100,wordHints:true,hangmanHints:true,cleanWreath:false,cleanSnowball:false,showStatus:true,gingerbreadHints:true,presentPickHints:true,spinWheelHints:true,couponHints:true,giftShopHints:true,grinchHints:true,npcColor:'#03b1ff',santaColor:'#ff0100',grinchColor:'#58e16f'};
+ const toolsDefault={dailyChecklist:true,autoGameHints:true,garlandHints:true,typoHints:true,clawHints:true,showNPCs:true,showSanta:true,showGrinch:true,wideMap:false,clearMapShading:true,joystick:false,dpadLocked:false,dpadPosition:null,dpadStyle:"rounded",dpadSize:100,dpadOpacity:100,wordHints:true,hangmanHints:true,cleanWreath:false,cleanSnowball:false,showStatus:true,gingerbreadHints:true,presentPickHints:true,spinWheelHints:true,couponHints:true,giftShopHints:true,grinchHints:true,npcColor:'#03b1ff',santaColor:'#ff0100',grinchColor:'#58e16f'};
  let toolsStored={};try{toolsStored=JSON.parse(localStorage.getItem(TOOLS_KEY)||'{}')||{};}catch(_){}
  const townPrefs={...toolsDefault,...toolsStored,autoGameHints:true};
  // Remove the retired fog preference, including previously enabled settings.
@@ -1724,7 +1724,7 @@
  <details class="ct-town-dropdown" data-dropdown="display" name="${ID}-town-group"><summary aria-controls="${ID}-town-display" aria-expanded="false">Map & controls</summary></details>
  <details class="ct-town-dropdown" data-dropdown="colours" name="${ID}-town-group"><summary aria-controls="${ID}-town-colours" aria-expanded="false">Colours</summary></details>
  </div><div class="ct-town-panels">
- <div class="ct-town-card" data-section="display" id="${ID}-town-display" hidden><h4>🗺️ Display & manual controls</h4><label><input type="checkbox" data-pref="wideMap"> Expand map layout</label><label><input type="checkbox" data-pref="clearMapShading"> Clear native map compass, shading and direction letters</label><label><input type="checkbox" data-pref="showStatus"> Show ornament bonuses if visible</label><div id="${ID}-bonuses" class="ct-town-note"></div><section class="ct-dpad-settings" aria-labelledby="${ID}-dpad-settings-title"><h4 id="${ID}-dpad-settings-title">D-Pad Settings</h4><label><input type="checkbox" data-pref="joystick"> Show touch D-pad</label><label><input type="checkbox" data-pref="dpadLocked"> Lock D-pad position</label><label>D-pad panel style <select data-pref="dpadStyle"><option value="rounded">Rounded square</option><option value="round">Classic circle</option><option value="octagon">Octagon</option><option value="bevel">Bevelled hex</option><option value="shield">Shield</option><option value="arcade">Arcade square</option><option value="wide">Wide controller</option><option value="tall">Tall controller</option><option value="compact">Compact square</option><option value="large">Large controller</option></select></label><label class="ct-dpad-size-setting">D-pad panel size <input type="range" min="60" max="100" step="1" data-pref="dpadSize" aria-label="D-pad panel size"><output id="${ID}-dpad-size-value">100%</output></label><label class="ct-dpad-size-setting">D-pad panel opacity <input type="range" min="10" max="100" step="1" data-pref="dpadOpacity" aria-label="D-pad panel opacity"><output id="${ID}-dpad-opacity-value">100%</output></label><p class="ct-town-note">The D-pad only sends directional key events while physically held. No unattended movement.</p></section><h4>Mini-game helpers</h4><label><input type="checkbox" data-pref="wordHints"> Word Fixer</label><label><input type="checkbox" data-pref="hangmanHints"> Hangman</label><label><input type="checkbox" data-pref="typoHints"> Typocalypse</label><label><input type="checkbox" data-pref="garlandHints"> Garland Assemble</label><label><input type="checkbox" data-pref="clawHints"> Santa Claws</label><label><input type="checkbox" data-pref="cleanWreath"> Reduce wreath decoration opacity</label><label><input type="checkbox" data-pref="cleanSnowball"> Reduce Snowball Shooter visual opacity</label></div>
+ <div class="ct-town-card" data-section="display" id="${ID}-town-display" hidden><h4>🗺️ Display & manual controls</h4><label><input type="checkbox" data-pref="wideMap"> Expand map layout</label><label><input type="checkbox" data-pref="clearMapShading"> Clear native map compass, shading and direction letters</label><label><input type="checkbox" data-pref="showStatus"> Show ornament bonuses if visible</label><label><input type="checkbox" data-pref="dailyChecklist"> Show daily checklist (saved API key required)</label><div id="${ID}-bonuses" class="ct-town-note"></div><section class="ct-dpad-settings" aria-labelledby="${ID}-dpad-settings-title"><h4 id="${ID}-dpad-settings-title">D-Pad Settings</h4><label><input type="checkbox" data-pref="joystick"> Show touch D-pad</label><label><input type="checkbox" data-pref="dpadLocked"> Lock D-pad position</label><label>D-pad panel style <select data-pref="dpadStyle"><option value="rounded">Rounded square</option><option value="round">Classic circle</option><option value="octagon">Octagon</option><option value="bevel">Bevelled hex</option><option value="shield">Shield</option><option value="arcade">Arcade square</option><option value="wide">Wide controller</option><option value="tall">Tall controller</option><option value="compact">Compact square</option><option value="large">Large controller</option></select></label><label class="ct-dpad-size-setting">D-pad panel size <input type="range" min="60" max="100" step="1" data-pref="dpadSize" aria-label="D-pad panel size"><output id="${ID}-dpad-size-value">100%</output></label><label class="ct-dpad-size-setting">D-pad panel opacity <input type="range" min="10" max="100" step="1" data-pref="dpadOpacity" aria-label="D-pad panel opacity"><output id="${ID}-dpad-opacity-value">100%</output></label><p class="ct-town-note">The D-pad only sends directional key events while physically held. No unattended movement.</p></section><h4>Mini-game helpers</h4><label><input type="checkbox" data-pref="wordHints"> Word Fixer</label><label><input type="checkbox" data-pref="hangmanHints"> Hangman</label><label><input type="checkbox" data-pref="typoHints"> Typocalypse</label><label><input type="checkbox" data-pref="garlandHints"> Garland Assemble</label><label><input type="checkbox" data-pref="clawHints"> Santa Claws</label><label><input type="checkbox" data-pref="cleanWreath"> Reduce wreath decoration opacity</label><label><input type="checkbox" data-pref="cleanSnowball"> Reduce Snowball Shooter visual opacity</label></div>
  <div class="ct-town-card" data-section="colours" id="${ID}-town-colours" hidden></div>
  </div><div hidden aria-hidden="true" style="display:none!important"><input type="hidden" id="${ID}-jumble"><input type="hidden" id="${ID}-hang-pattern"><input type="hidden" id="${ID}-hang-wrong"><div id="${ID}-word-answer"></div><div id="${ID}-hang-answer"></div><div id="${ID}-typo"></div><div id="${ID}-game-status"></div></div>`;
  const settingsBody=panel.querySelector('.bftd-body');
@@ -1749,15 +1749,21 @@
   return '';
  }
  function dailyTask(raw){
-  const n=String(raw||'').toLowerCase().replace(/[^a-z0-9]/g,'').replace(/^game/,'');
-  if(/^(?:santa|santaclaus|santagift[s]?|visitsanta|santavisit)$/.test(n))return 'santa';
-  if(/^(?:presentpick|pickapresent|pickpresent|present|pickoutapresent)$/.test(n))return 'present';
-  if(/^(?:spinthewheel|spinwheel|christmaswheel|spinthechristmaswheel|wheelspin|wheel)$/.test(n))return 'wheel';
+  if(raw&&typeof raw==='object')return [raw.name,raw.title,raw.type,raw.label].map(v=>typeof v==='string'?dailyTask(v):'').find(Boolean)||'';
+  const n=String(raw||'').toLowerCase().replace(/[^a-z0-9]/g,'').replace(/^(?:christmastown|mini?game|game)/,'');
+  if(/^(?:santa|santaclaus|santas?gifts?|santaclauss?gifts?|visitsanta(?:claus)?|santavisit|santapresents?|collectsantagifts?|daily(?:santa|santagifts?))$/.test(n))return 'santa';
+  if(/^(?:presentpick(?:er)?|pick(?:out)?(?:a|the)?present|present|pickpresent|pickoutapresent|dailypresent(?:pick)?|presentpicker)$/.test(n))return 'present';
+  if(/^(?:spin(?:the|a)?(?:christmas)?wheel|christmaswheel|wheelspin|wheel|dailywheel(?:spin)?|spinningwheel|wheeloffortune)$/.test(n))return 'wheel';
   return '';
  }
  function dailyClaim(raw){
   const c=christmasRewardClaim(raw);
   if(c)return {'Santa gift':'santa','Present Pick':'present','Spin The Wheel':'wheel'}[c.type]||'';
+  if(typeof raw!=='string')return '';
+  const t=raw.replace(/\s+/g,' ').trim();
+  if(/^you\s+(?:visited|met|spoke to)\s+santa(?: claus)?\s+and\s+(?:received|got|were given)\s+\S/i.test(t)||/^you\s+(?:received|collected|claimed)\s+.+\s+from\s+santa(?: claus)?[.!]?$/i.test(t))return 'santa';
+  if(/^you\s+(?:picked|selected|chose|opened)\s+(?:out\s+)?(?:a|the|your)\s+present\s+and\s+(?:received|got|won)\s+\S/i.test(t))return 'present';
+  if(/^you\s+spun\s+(?:the\s+)?(?:christmas\s+)?wheel\s+and\s+(?:received|won|got)\s+\S/i.test(t))return 'wheel';
   return '';
  }
  function dailyOwner(){return accountValid(accountId)&&identityFromPage()?.id===accountId?accountId:'';}
@@ -1788,18 +1794,22 @@
   dailyMemory=v;
  }
  function dailyEvidenceFromLog(log){
-  const title=String(log?.details?.title||'').toLowerCase().trim(),d=log?.data||{};
-  if(!/^christmas town\s/.test(title)||/fail|lost|attempt|cancel|deposit|purchase|exchange|find item|find key/.test(title))return [];
-  const t=title.replace(/^christmas town\s+/,'');
-  if(!/^(?:coupon receive|items|money|bucks|ornament|hat|reward \(legacy\))$/.test(t))return [];
-  const fields=[d.minigame,d.gameType,d.game,d.activity,d.source,d.rewardType];
-  const task=[...fields.map(dailyTask),...[d.message,d.text,d.description,log.message,log.text].map(dailyClaim)].find(Boolean);
+  const title=String(log?.details?.title||'').toLowerCase().trim().replace(/\s+/g,' '),category=String(log?.details?.category||'').toLowerCase().trim(),d=log?.data||{};
+  if((category&&category!=='christmas town'&&category!=='210')||!/^christmas town\s/.test(title)||Number(log.details?.id)===8931||/fail|lost|missed|unsuccessful|attempt|cancel|deposit|purchase|exchange|find item|find key/.test(title))return [];
+  if(d.success===false||d.won===false||/^(?:failure|fail|failed|lost|cancelled|error|preview)$/.test(String(d.status||'').toLowerCase()))return [];
+  const t=title.replace(/^christmas town\s+/,'').replace(/\s+\(legacy\)$/,'');
+  const fields=[d.minigame,d.mini_game,d.minigame_name,d.minigameName,d.gameType,d.game_type,d.game,d.activity,d.source,d.rewardType,d.reward_type,d.type,d.event,d.action];
+  const claims=[d.message,d.text,d.description,log.message,log.text,log.details?.description].map(dailyClaim).filter(Boolean);
+  const rewardTitle=/^(?:coupon receive|receive coupons?|coupons? received|items?|money|bucks|christmas bucks|ornaments?|hat|reward|prize)$/.test(t);
+  // Some log variants give the activity in the title rather than the data.
+  const namedTitle=t.match(/^(.+?)\s+(?:reward|prize|items?|money|bucks|ornaments?|gift received|completed|completion|claimed|received)$/)?.[1]||t.match(/^(?:reward|prize|items?|money|bucks|ornaments?|completed|claimed|received)\s+(?:from\s+)?(.+)$/)?.[1];
+  const titleTask=dailyTask(namedTitle);
+  if(!rewardTitle&&!titleTask&&!claims.length)return [];
+  const task=claims[0]||titleTask||fields.map(dailyTask).find(Boolean);
   if(task)return [{task}];
-  const game=fields.map(dailyGame).find(Boolean);
+  const game=fields.map(v=>dailyGame(typeof v==='object'&&v?v.name??v.title??v.type:v)).find(Boolean);
   if(game)return [{game,api:true}];
-  // A coupon-receive log is explicit completion evidence. Preserve its unknown game identity
-  // rather than guessing names or counting every reward from a single game.
-  if(t==='coupon receive'){
+  if(/^(?:coupon receive|receive coupons?|coupons? received)$/.test(t)){
    const raw=fields.find(x=>typeof x==='string'&&x.trim()||typeof x==='number'&&Number.isFinite(x));
    const id=String(raw??'').trim().toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,70);
    if(id&&!/^(?:none|null|unknown|0|coupon|christmastown)$/.test(id))return [{game:'id:'+id,api:true,unknown:true}];
@@ -1840,7 +1850,7 @@
   if(evidence.length)recordDaily(owner,evidence);
  }
  function renderDailyChecklist(){
-  const owner=dailyOwner();if(!owner){dailyPanel.hidden=true;return;}
+  const owner=dailyOwner();if(!owner||!townPrefs.dailyChecklist||!readSavedLogKey(owner)){dailyPanel.hidden=true;return;}
   const state=dailyState(owner),count=dailyCount(state),remaining=[];
   if(count<5)remaining.push('Minigames '+count+'/5');
   for(const [key,label] of [['present','Pick a Present'],['wheel','Spin the Wheel'],['santa','Santa gifts']])if(!state.tasks.includes(key))remaining.push(label);
@@ -1909,7 +1919,7 @@
    el.addEventListener('input',update);el.addEventListener('change',update);continue;
   }
   if(el.type==='checkbox')el.checked=!!townPrefs[key];else el.value=townPrefs[key];
-  el.addEventListener('change',()=>{if(key==='dpadStyle'){if(!dpadStyles.includes(el.value))return;releaseDirection();finishDpadDrag();}townPrefs[key]=el.type==='checkbox'?el.checked:el.value;saveTools();updateTownAppearance();if(key==='wideMap')updateMapButton();if(['wordHints','hangmanHints','typoHints','garlandHints','clawHints'].includes(key)){if(key==='wordHints')updateWordHint();if(key==='hangmanHints')updateHangHint();refreshMiniGame();}});
+  el.addEventListener('change',()=>{if(key==='dpadStyle'){if(!dpadStyles.includes(el.value))return;releaseDirection();finishDpadDrag();}townPrefs[key]=el.type==='checkbox'?el.checked:el.value;saveTools();updateTownAppearance();if(key==='wideMap')updateMapButton();if(key==='dailyChecklist'){syncHelperSlot();if(townPrefs.dailyChecklist&&readSavedLogKey(dailyOwner()))void maybeSyncLogs();}if(['wordHints','hangmanHints','typoHints','garlandHints','clawHints'].includes(key)){if(key==='wordHints')updateWordHint();if(key==='hangmanHints')updateHangHint();refreshMiniGame();}});
  }
  const joystick=document.createElement('div');joystick.id=ID+'-joystick';joystick.setAttribute('role','group');joystick.setAttribute('aria-label','Eight-direction movement controls');
  joystick.innerHTML=`<div class="ct-dpad-drag-ring" title="Drag to reposition D-pad"></div><button type="button" data-dir="north-west" aria-label="Move north-west" title="North-west" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="north" aria-label="Move north" title="North" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="north-east" aria-label="Move north-east" title="North-east" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="west" aria-label="Move west" title="West" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="east" aria-label="Move east" title="East" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="south-west" aria-label="Move south-west" title="South-west" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="south" aria-label="Move south" title="South" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="south-east" aria-label="Move south-east" title="South-east" aria-pressed="false">${compassArrowMarkup}</button>`;
@@ -3881,7 +3891,7 @@
    if(changed){logSyncEpoch++;activeLogLease?.wake?.();try{localStorage.removeItem('northstar-official-price-message-v5:'+account);localStorage.removeItem('northstar-official-price-attempt-v5:'+account);}catch(_){}}
    localStorage.setItem(LOG_KEY_ROOT+account,key);
    logRejectedAccount='';logRejectedKey='';
-   field.value=key;syncSavedLogKey(false);priceModeChanged();status.textContent='Key accepted. Automatic log sync and official item values enabled.';
+   field.value=key;syncSavedLogKey(false);syncHelperSlot();priceModeChanged();status.textContent='Key accepted. Automatic log sync and official item values enabled.';
    void maybeSyncLogs(changed,info);
    void maybeRefreshOfficialCatalog(info);
   }catch(e){if(identityFromPage()?.id===account&&accountId===account)status.textContent=String(e?.message||'Unable to save key.').split(key).join('[KEY]').replace(/https?:\/\/\S+/g,'[URL]').slice(0,180);}
@@ -3890,7 +3900,7 @@
  function forgetLogKey(){
   const account=identityFromPage()?.id||'';
   if(!accountValid(account)||account!==accountId){syncSavedLogKey(true);return;}
-  try{localStorage.removeItem(LOG_KEY_ROOT+account);logSyncEpoch++;activeLogLease?.wake?.();syncSavedLogKey(true);priceModeChanged();$('log-key-state').textContent='Saved key removed from this browser.';logStatus('Automatic log sync off. Live reward tracking continues.');void maybeRefreshCatalog();}
+  try{localStorage.removeItem(LOG_KEY_ROOT+account);logSyncEpoch++;activeLogLease?.wake?.();syncSavedLogKey(true);syncHelperSlot();priceModeChanged();$('log-key-state').textContent='Saved key removed from this browser.';logStatus('Automatic log sync off. Live reward tracking continues.');void maybeRefreshCatalog();}
   catch(_){$('log-key-state').textContent='Could not remove saved key; check browser storage.';}
  }
  function decemberBounds(year,now=Date.now()){
@@ -4009,7 +4019,7 @@
    if(typeof v==='string'){
     if(/^\d{1,9}$/.test(v))return v;
     if(/^[\s]*[\[{]/.test(v)){try{return safe(JSON.parse(v),depth+1);}catch(_){}}
-    return /^(?:tornItems|items?|money|cash|christmasbucks|coupons?|ornaments?|keys?|hats?|bronze|silver|gold|combination|bronzeChest|silverChest|goldChest|combinationChest|santa|presentPick|spinTheWheel)$/i.test(v)?v:'[text omitted]';
+    return (typeof dailyTask==='function'&&(dailyTask(v)||dailyGame(v)))?v.slice(0,80):/^(?:tornItems|items?|money|cash|christmasbucks|coupons?|ornaments?|keys?|hats?|bronze|silver|gold|combination|bronzeChest|silverChest|goldChest|combinationChest|santa|presentPick|spinTheWheel)$/i.test(v)?v:'[text omitted]';
    }
    if(Array.isArray(v))return v.slice(0,100).map(x=>safe(x,depth+1));
    if(v&&typeof v==='object'){const o={};for(const [k,x] of Object.entries(v).slice(0,100))if(nested.has(k)||/^\d{1,8}$/.test(k))o[k]=safe(x,depth+1);return o;}
@@ -4288,12 +4298,13 @@
    await requestGuard();checkpoint('Requesting key verification');logStatus('Verifying API key ownership and permissions…');
    const info=acceptedInfo||(await apiLogRequest('key/info',{},key,2,requestGuard)).info;guard();verifyLogKeyInfo(info,account);
    checkpoint('Key verified');guard();
-   const dailyEvidence=[];const found=new Map(),foundKeys=new Map(),foundSpend=new Map(),unknown=new Set(),cursors=new Set(),seenLogs=new Map(),byType=new Map(),rewardDetails=[];let rewardDetailsTruncated=false;let cursor='',complete=false;
+   const found=new Map(),foundKeys=new Map(),foundSpend=new Map(),unknown=new Set(),cursors=new Set(),seenLogs=new Map(),byType=new Map(),rewardDetails=[];let rewardDetailsTruncated=false;let cursor='',complete=false;
    for(let page=0;page<60;page++){
     await requestGuard();logRequests++;checkpoint('Requesting page '+(page+1));logStatus('Scanning '+year+' Dec 19 09:00–Dec 31 17:00 TCT logs · page '+(page+1)+'…');
     const params={cat:210,limit:100,from:bounds.from,timestamp:Math.floor(Date.now()/1000)};if(cursor)params.nanostamp=cursor;else params.to=bounds.to;
     const response=await apiLogRequest('user/log',params,key,2,requestGuard);guard();pages++;
     if(!Array.isArray(response.log))throw Error('Unexpected Torn API log format.');
+    const dailyEvidence=[];
     for(const log of response.log){
      if(!log||typeof log!=='object')throw Error('Malformed log record. Inventory unchanged.');
      const ts=Number(log.timestamp);if(!Number.isSafeInteger(ts)||ts<=0)throw Error('Malformed log timestamp. Inventory unchanged.');if(ts<bounds.from||ts>bounds.to||new Date(ts*1000).getUTCFullYear()!==year)continue;
@@ -4310,6 +4321,7 @@
      }
      seenLogs.set(String(log.id),fingerprint);for(const r of result.rows)found.set(r.id,r);for(const r of result.keyRows||[])foundKeys.set(r.id,r);for(const r of result.spendRows||[])foundSpend.set(r.id,r);
     }
+    if(dailyDay(scanTime)===dailyDay())recordDaily(account,dailyEvidence,scanTime);
     outcome.audit={complete:false,from:bounds.from,to:bounds.to,logs:seenLogs.size,items:[...found.values()].reduce((n,r)=>n+r.qty,0),bucks:[...found.values(),...foundSpend.values()].reduce((n,r)=>n+r.bucks,0),types:[...byType.values()].slice(0,100)};checkpoint('Read page '+pages);
     if(!response._metadata?.links||!Object.prototype.hasOwnProperty.call(response._metadata.links,'prev'))throw Error('Missing pagination metadata. Inventory unchanged.');
     if(!response._metadata.links.prev){complete=true;break;}
@@ -4323,7 +4335,6 @@
    if(!complete)throw Error('Scan limit reached; inventory unchanged.');if(unknown.size)throw Error('Unrecognised reward logs: '+[...unknown].slice(0,5).join('; ')+'. Inventory unchanged.');
    if(year<new Date(scanTime).getUTCFullYear()&&!seenLogs.size)throw Error('No logs returned for '+year+'. Torn may not make this period available. Saved history retained.');
    await requestGuard();guard();
-   if(dailyDay(scanTime)===dailyDay())recordDaily(account,dailyEvidence,scanTime);
    const result=await inventoryAccess(account,rows=>{
     guard();const rebuilt=rebuildLogInventory(rows,[...found.values()],bounds.from,bounds.to,[...foundKeys.values()],[...foundSpend.values()]);
     if(!rebuilt)throw Error('The rebuild exceeds storage limits. Inventory unchanged.');
