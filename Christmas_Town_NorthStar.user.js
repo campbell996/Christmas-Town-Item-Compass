@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.7.37
+// @version      1.7.39
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -15,7 +15,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.7.37',ID='bftd-ct-v1737',STORE='bftd-ct-inline-v110';
+ var VERSION='1.7.39',ID='bftd-ct-v1739',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -634,7 +634,7 @@
  <a id="${ID}-log-create-key" class="cti-create-key" href="https://www.torn.com/preferences.php#tab=api?step=addNewKey&amp;title=Christmas%20Town%20NorthStar&amp;user=log&amp;logIds=210&amp;torn=items" target="_blank" rel="noopener noreferrer">Create custom API key &#8599;</a><p class="cti-muted">This opens Torn's key creation page requesting Christmas Town activity logs (user &rarr; log, category 210) and public item data (torn &rarr; items). Review the permissions, copy the key below and select Save Key. A full-access key is not needed. <a href="https://www.torn.com/api.html" target="_blank" rel="noopener noreferrer">Manual key builder</a></p>
  <label>API key <input id="${ID}-log-key" type="password" autocomplete="off" spellcheck="false" maxlength="64" placeholder="Enter your own API key"><button type="button" id="${ID}-log-save-key">Save Key</button><button type="button" id="${ID}-log-forget-key">Forget Key</button></label><div id="${ID}-log-key-state" class="cti-muted" role="status" aria-live="polite"></div>
  <p class="cti-muted"><strong>On-demand log updates:</strong> With a saved key, logs are checked when you open Inventory or load/reload Christmas Town on PC or PDA. Saving a key also starts a check. There are no scheduled log scans, and confirmed pickups update the local inventory without making log requests. Multiple triggers during the same scan are combined. An ongoing scan waits for the visible page to return instead of stopping on a temporary background switch. Actual Torn API rate-limit cooldowns still apply. Price lookups use cached data and rate limits. Each device uses its own saved key and storage. Use the Event year selector in Inventory to view and scan only that year. 2025 and 2026 rewards and totals are separate; other years are never replaced by a scan. Scans cover December 19 at 09:00 TCT through December 31 at 17:00 TCT of the selected year, or the current time if it is ongoing. Historical availability depends on Torn. Bucks, coupons and bonuses always show the live game. Fully verified results replace unconfirmed rewards in that period; history outside that period is retained. Incomplete or unrecognised results leave the inventory unchanged.</p>
- <details class="cti-log-refresh"><summary>Christmas Town log types checked</summary><div class="cti-muted">Chest open (legacy), coupon exchange, coupon receive, find item, find key, hat, items, money, ornament, pot deposit item, purchase item, purchase ornament, and reward (legacy). Confirmed key finds count separately in the Keys card. Currency, keys, hats, ornaments and outgoing pot deposits are not counted as market-valued item rewards.</div></details>
+ <details class="cti-log-refresh"><summary>Christmas Town log types checked</summary><div class="cti-muted">Chest open (legacy), coupon exchange, coupon receive, find item, find key, hat, items, money, ornament, pot deposit item, purchase item, purchase ornament, and reward (legacy). Confirmed key finds count separately in the Keys card. Gift-shop ornament and item purchases count towards Christmas Bucks spent, without counting ornaments as market items. Currency, keys, hats, ornaments and outgoing pot deposits are not counted as market-valued item rewards.</div></details>
  <p class="cti-muted"><strong>Privacy:</strong> Your key is stored locally for your Torn account, unencrypted, and sent only to Torn. Select Forget Key at any time to stop log syncing and return to free price estimates. Live reward tracking stays enabled.</p>
  <div id="${ID}-log-progress" role="status" aria-live="polite"></div>
  <details class="cti-log-refresh"><summary>Last log scan breakdown</summary><div id="${ID}-log-audit" class="cti-muted" style="white-space:pre-wrap;overflow-wrap:anywhere">No completed scan yet.</div><details class="cti-log-refresh"><summary>Item-by-item log diagnostics</summary><p class="cti-muted">Compare item names, quantities and IDs with your Torn activity logs. Item totals are also listed for easy comparison. Original numeric reward fields are retained below each entry. This diagnostic contains only Christmas Town reward fields, not your API key. It does not modify inventory.</p><button type="button" id="${ID}-log-copy-details">Copy item log diagnostics</button><textarea id="${ID}-log-details" readonly rows="10" style="width:100%;box-sizing:border-box;white-space:pre;font:11px monospace" aria-label="Item log diagnostics">Open Inventory or refresh Christmas Town to scan.</textarea></details></details></details>
@@ -1246,7 +1246,7 @@
   }
   const avg=findsPriced?Math.round(findsTotal/findsPriced):null;
   const summaryCard=([label,val])=>`<div class="cti-card">${esc(label)}<b>${esc(val)}</b>${label==='Chests'?'<small class="cti-muted" style="display:block;line-height:1.5">Combination: '+chestCounts['Combination chest']+' · Gold: '+chestCounts['Gold chest']+' · Silver: '+chestCounts['Silver chest']+' · Bronze: '+chestCounts['Bronze chest']+(chestCounts['Unclassified chest']?' · Unknown: '+chestCounts['Unclassified chest']:'')+'</small>':label==='Keys'?'<small class="cti-muted" style="display:block;line-height:1.5">Gold: '+typeCounts['Gold key']+' · Silver: '+typeCounts['Silver key']+' · Bronze: '+typeCounts['Bronze key']+(typeCounts['Unclassified key']?' · Unknown: '+typeCounts['Unclassified key']:'')+'</small>':''}</div>`;
-  stats.innerHTML=`<div class="cti-summary-primary"${existingTests?' data-has-tests="true"':''}>${summary.map(summaryCard).join('')}</div><div class="cti-market-summary">${[['Market Value',money(prized)],['Average Item Value',avg===null?'Unpriced':money(avg)],['Christmas Bucks spent',spent]].map(summaryCard).join('')}<div class="cti-card">Current Christmas Bucks<b id="${ID}-held-bucks">Not shown</b></div><div class="cti-card">Current Exchange Coupons<b id="${ID}-held-coupons">Not shown</b></div></div>`;
+  stats.innerHTML=`<div class="cti-summary-primary"${existingTests?' data-has-tests="true"':''}>${summary.map(summaryCard).join('')}</div><div class="cti-market-summary">${[['Market Value',money(prized)],['Average Item Value',avg===null?'Unpriced':money(avg)],['Christmas Bucks spent',spent]].map(summaryCard).join('')}<div class="cti-card">Current Christmas Bucks<b id="${ID}-held-bucks">Not shown</b></div><div class="cti-card">Current Exchange Coupons<b id="${ID}-held-coupons">Not shown</b><small class="cti-muted" style="display:block;line-height:1.5">Try to save these until you collect the last event day\u2019s coupons, then exchange them.</small></div></div>`;
   updateNativeCurrencyCards();
   const findsRows=[...finds.values()].sort((a,b)=>{
    let aValue=a[findsSort],bValue=b[findsSort];
@@ -1379,7 +1379,20 @@
   if(isOrnamentCount(name))return null;id=catalogItemId(name,id);if(!/^\d{1,8}$/.test(id)||Number(id)<1||!positiveRewardQty(qty)||isOrnamentCount(itemCatalog[id]?.name))return null;
   return {itemId:id,name:String(itemCatalog[id]?.name||name||('Item #'+id)).slice(0,100),qty,type,bucks};
  }
- function evidenceKey(r){return r.itemId?'item:'+r.itemId:'container:'+r.type;}
+ // A purchase cost is a transaction, not an item quantity or a currency balance.
+ function bucksCost(data,allowPlain=false,claimCost){
+  const keys=['bucksSpent','christmasBucksSpent','bucks_spent','christmas_bucks_spent','bucksCost','christmasBucksCost','bucks_cost','christmas_bucks_cost'];
+  if(allowPlain)keys.push('bucks','christmas_bucks','christmasBucks');
+  const values=keys.map(k=>data?.[k]).filter(v=>v!==undefined&&v!==null);
+  if(claimCost!==undefined&&claimCost!==null)values.push(claimCost);
+  if(!values.length)return {value:0,known:false};
+  const amounts=values.map(v=>(typeof v==='number'||typeof v==='string'&&/^\d+$/.test(v))?Number(v):NaN);
+  if(amounts.some(v=>!Number.isSafeInteger(v)||v<0||v>999999||v!==amounts[0]))return {value:0,invalid:true};
+  return {value:amounts[0],known:true};
+ }
+ function spendMarker(bucks){return {type:'Christmas Bucks purchase',name:'',itemId:'',qty:1,bucks};}
+ function isSpendMarker(r){return r.type==='Christmas Bucks purchase'&&!r.name&&!r.itemId&&r.bucks>0;}
+ function evidenceKey(r){return isSpendMarker(r)?'bucks-spent:'+r.bucks:r.itemId?'item:'+r.itemId:'container:'+r.type;}
  function evidenceSignature(r){return evidenceKey(r)+'|'+r.qty;}
  // Extract only explicit completed reward messages, not offers or ornament totals.
  function christmasRewardClaim(text){
@@ -1391,7 +1404,8 @@
   if((m=t.match(/^you picked out a present and received (.+)$/i)))return {body:m[1],type:'Present Pick',bucks:0};
   if((m=t.match(/^you (?:successfully )?(?:opened|unlocked) (?:a |an |the )?(bronze|silver|gold(?:en)?|combination|combo) chest and received (.+)$/i)))return {body:m[2],type:rewardKind(m[1].replace(/^combo$/i,'combination')+' chest'),bucks:0};
   if((m=t.match(/^you exchanged [\d,]+ coupons? and received (.+)$/i)))return {body:m[1],type:'Coupon exchange',bucks:0};
-  if((m=t.match(/^you exchanged ([\d,]+)\s*x?\s*Christmas bucks? (?:for|and received) (.+)$/i))){const bucks=Number(m[1].replace(/,/g,''));return Number.isSafeInteger(bucks)&&bucks<=999999?{body:m[2],type:'Christmas Bucks purchase',bucks}:null;}
+  if((m=t.match(/^you (?:exchanged ([\d,]+)\s*x?\s*Christmas bucks? (?:for|and received)|spent ([\d,]+)\s*x?\s*Christmas bucks? on) (.+)$/i))){const bucks=Number((m[1]||m[2]).replace(/,/g,''));return Number.isSafeInteger(bucks)&&bucks<=999999?{body:m[3],type:'Christmas Bucks purchase',bucks}:null;}
+  if((m=t.match(/^you (?:have )?(?:successfully )?(?:bought|purchased) (.+?) (?:for|costing) ([\d,]+)\s*x?\s*Christmas bucks?$/i))){const bucks=Number(m[2].replace(/,/g,''));return Number.isSafeInteger(bucks)&&bucks<=999999?{body:m[1],type:'Christmas Bucks purchase',bucks}:null;}
   if((m=t.match(/^you (?:found|find) (.+) in Christmas Town$/i)))return {body:m[1],type:'Mystery gift',bucks:0};
   return null;
  }
@@ -1419,18 +1433,18 @@
   if(t.length<8||t.length>6000)return [];
   const key=t.match(/^you (?:have )?(?:successfully )?(?:found|collected|picked up|obtained|received|find) (?:a |an |the )?(bronze|silver|gold(?:en)?) key(?: in Christmas Town)?[.!]?$/i);
   if(key){const color=key[1].toLowerCase().replace('golden','gold');return [{type:color[0].toUpperCase()+color.slice(1)+' key',name:'',itemId:'',qty:1,bucks:0}];}
-  const explicit=christmasRewardClaim(t);if(explicit)return parseClaimItems(explicit)||[];
+  const explicit=christmasRewardClaim(t);if(explicit){const rows=parseClaimItems(explicit)||[];return rows.length?rows:explicit.type==='Christmas Bucks purchase'&&explicit.bucks>0?[spendMarker(explicit.bucks)]:[];}
   const open=t.match(/^you (?:successfully )?(?:opened|unlocked|found|collected|picked up|obtained|received|find) (?:a |an |the )?(bronze|silver|gold(?:en)?|combination|combo) (chest|key)[.!]?$/i);
   if(open){let k=open[1].toLowerCase();k=k==='combo'?'Combination':k==='golden'?'Gold':k[0].toUpperCase()+k.slice(1);const type=k+' '+open[2].toLowerCase();return TYPES.includes(type)?[{type,name:'',itemId:'',qty:1,bucks:0}]:[];}
   if(/^you (?:found|collected|picked up|received|find) (?:a |an )?mystery (?:gift|present)[.!]?$/i.test(t))return [{type:'Mystery gift',name:'',itemId:'',qty:1,bucks:0}];
   const m=t.match(/^you (?:have )?(?:successfully )?(find|found|receive|received|win|won|were awarded|obtained|collected|picked up|bought|purchased|exchanged (?:your )?coupons? for|redeemed (?:your )?coupons? for)\s+(.+?)[.!]?$/i);
   if(!m)return [];
   let body=m[2],type=rewardKind(m[1],/find|found/i.test(m[1])?'Mystery gift':'Other reward'),bucks=0;
-  const purchase=body.match(/\s+(?:for|costing)\s+([\d,]+)\s+Christmas Bucks$/i);
+  const purchase=body.match(/\s+(?:for|costing)\s+([\d,]+)\s*x?\s*Christmas Bucks?$/i);
   if(purchase){bucks=Number(purchase[1].replace(/,/g,''));if(!Number.isSafeInteger(bucks)||bucks<0||bucks>999999)return [];type='Christmas Bucks purchase';body=body.slice(0,purchase.index);}
   const origin=body.match(/\s+(?:from|for|at|by)\s+(?:the |a |your )?(Santa(?: Claus)?(?:'s gift)?|(?:bronze|silver|gold|combination) chest|(?:coupon exchange|exchanging coupons|redeeming coupons)|Spin (?:the )?Wheel|Present Pick|mystery gift)$/i);
   if(origin){type=rewardKind(origin[1],type);body=body.slice(0,origin.index);}
-  return parseClaimItems({body,type,bucks})||[];
+  const rows=parseClaimItems({body,type,bucks})||[];return rows.length?rows:type==='Christmas Bucks purchase'&&bucks>0?[spendMarker(bucks)]:[];
  }
  function candidateVisible(el){
   if(!(el instanceof HTMLElement)||!el.isConnected||el.closest('#'+ID+'-hints-panel,#'+ID+'-panel'))return false;
@@ -1449,7 +1463,7 @@
  }
 
  function currentRewardEvidence(){
-  const out=new Map(),add=raw=>{for(const r of parseRewardText(raw)){const key=evidenceSignature(r),old=out.get(key);if(!old||r.bucks>old.bucks)out.set(key,r);}};
+  const out=new Map(),add=raw=>{for(const r of parseRewardText(raw)){const rows=r.bucks>0&&!isSpendMarker(r)?[spendMarker(r.bucks),{...r,bucks:0}]:[r];for(const row of rows){const key=evidenceSignature(row);if(!out.has(key))out.set(key,row);}}};
   const left=gameLeftPanel(), root=gameRoot();
   if(left&&root){
    const rr=root.getBoundingClientRect(),walker=document.createTreeWalker(left,NodeFilter.SHOW_TEXT);let node,limit=0;
@@ -1485,6 +1499,8 @@
   const result=evidenceQueue.then(work);evidenceQueue=result.catch(()=>{});return result;
  }
  function recordTextReward(r,now){
+  // Cost credit must be matched independently: a mirror can lack cost but still grant items.
+  if(r.bucks>0&&!isSpendMarker(r)){recordTextReward(spendMarker(r.bucks),now);r={...r,bucks:0};}
   const owner=accountId;
   return queueRewardWork(()=>{if(!ledgerAccountMatches(owner))return;
    const before=rewardCredits.map(x=>({...x})),qty=consumeRewardCredit(r,'response',now);if(!qty)return;
@@ -3544,7 +3560,10 @@
   // Mirror arrays within one response represent overlapping evidence, not separate collections.
   const combined=new Map();
   for(const group of groups)for(const [id,r] of group)if(positiveRewardQty(r.qty)&&(!combined.has(id)||combined.get(id).qty<r.qty))combined.set(id,r);
-  if(!combined.size)return;
+  const paidClaim=[data.message,data.text,trigger?.message].map(christmasRewardClaim).find(c=>c?.type==='Christmas Bucks purchase');
+  const cost=kind==='Christmas Bucks purchase'&&purchaseRoute&&success?bucksCost(data,false,paidClaim?.bucks):{value:0};
+  const spend=cost.value>0?spendMarker(cost.value):null;
+  if(!combined.size&&!spend)return;
   const serverId=String(data.transactionId??data.rewardId??cell?.rewardId??trigger?.rewardId??'');
   const transaction=/^[a-z0-9_-]{1,120}$/i.test(serverId)?'server:'+serverId:'request:'+request.token;
   if(!request.token)return;
@@ -3555,19 +3574,21 @@
    return inventoryResult(()=>inventoryAccess(owner,rows=>{
     if(rows.some(e=>e.id.startsWith('auto:reward:'+transaction+':')))return {value:0};
     pruneRewardEvidence(now);
-    let bucks=kind==='Christmas Bucks purchase'?Number(data.bucksSpent??data.christmasBucksSpent??0):0;
-    if(!Number.isSafeInteger(bucks)||bucks<0||bucks>999999)bucks=0;
     const staged=[];creditsBefore=rewardCredits.map(x=>({...x}));
+    if(spend&&consumeRewardCredit(spend,'text',now)){
+     staged.push({...spend,id:'auto:reward:'+transaction+':spend',date:new Date(now).toISOString(),source:'auto'});
+     addRewardCredit(spend,'response',now);
+    }
     for(const r of combined.values()){
      const qty=consumeRewardCredit(r,'text',now);
-     if(qty)staged.push({itemId:r.itemId,id:'auto:reward:'+transaction+':'+r.itemId,date:new Date(now).toISOString(),type:r.type,name:r.name,qty,bucks,source:'auto'});
-     if(qty){bucks=0;addRewardCredit({...r,qty},'response',now);}
+     if(qty)staged.push({itemId:r.itemId,id:'auto:reward:'+transaction+':'+r.itemId,date:new Date(now).toISOString(),type:r.type,name:r.name,qty,bucks:0,source:'auto'});
+     if(qty){addRewardCredit({...r,qty},'response',now);}
     }
     if(rows.length+staged.length>10000)throw Error('Inventory record limit reached.');
-    return staged.length?{rows:rows.concat(staged),value:staged.reduce((n,r)=>n+r.qty,0)}:{value:0};
+    return staged.length?{rows:rows.concat(staged),value:{items:staged.filter(r=>!isSpendMarker(r)).reduce((n,r)=>n+r.qty,0),spent:staged.reduce((n,r)=>n+r.bucks,0)}}:{value:0};
    }),count=>{
     if(!ledgerAccountMatches(owner))return;
-    if(count){renderLedger();refreshAfterReward();message('Recorded '+count+' confirmed Christmas Town item(s).');}
+    if(count){renderLedger();refreshAfterReward();message('Recorded '+(count.items?count.items+' confirmed Christmas Town item(s)':'')+(count.items&&count.spent?' and ':'')+(count.spent?count.spent+' Christmas Bucks spent':'')+'.');}
     recordedTransactions.set(transaction,now);
    },e=>{if(ledgerAccountMatches(owner)&&creditsBefore)rewardCredits=creditsBefore;reportInventoryStorage(e);});
   });
@@ -3722,15 +3743,20 @@
    const type=color?color[0].toUpperCase()+color.slice(1)+' key':'Unclassified key';
    return {rows:[],keyRows:[{id:'auto:log:'+id+':key',date:new Date(date*1000).toISOString(),itemId:'',name:'',type,qty:1,bucks:0,source:'auto'}]};
   }
-  const nonGrant=['coupon receive','hat','money','ornament','pot deposit item','purchase ornament'];
-  const grant=['chest open (legacy)','coupon exchange','find item','items','purchase item','reward (legacy)'];
-  if(nonGrant.includes(exact)||/\b(?:pot deposit|deposit.*pot|purchase ornaments?|ornaments? purchase|find keys?|keys? found|receive coupons?|coupons? received)\b/.test(exact))return {rows:[]};
   if(Number(log.details?.id)===8931||/(?:fail|lost|missed|unsuccessful|attempt|used key|key used|item (?:use|sell|send|spent)|purchase (?:failed|cancelled))/.test(title))return {rows:[]};
   const texts=[d.message,d.text,d.description,log.message,log.text,log.details?.description,log.details?.title].filter(x=>typeof x==='string');
   const claim=texts.map(christmasRewardClaim).find(Boolean);
+  const costClaim=claim?.type==='Christmas Bucks purchase'?claim.bucks:undefined;
+  const spendResult=cost=>cost.invalid?{unsupported:true,rows:[]}:cost.value>0?{rows:[],spendRows:[{...spendMarker(cost.value),id:'auto:log:'+id+':spend',date:new Date(date*1000).toISOString(),source:'auto'}]}:{rows:[]};
+  if(/^(?:purchase ornaments?|ornaments? purchase|buy ornaments?|ornaments? bought)(?: \(legacy\))?$/.test(exact)){const cost=bucksCost(d,true,costClaim);return cost.known?spendResult(cost):{unsupported:true,rows:[]};}
+  const nonGrant=['coupon receive','hat','money','ornament','pot deposit item'];
+  const grant=['chest open (legacy)','coupon exchange','find item','items','purchase item','reward (legacy)'];
+  if(nonGrant.includes(exact)||/\b(?:pot deposit|deposit.*pot|purchase ornaments?|ornaments? purchase|find keys?|keys? found|receive coupons?|coupons? received)\b/.test(exact))return {rows:[]};
   const supported=grant.includes(exact)||!!claim||/gift|chest|coupon|buck|santa|spin|wheel|present|item|find|found|pick|reward|prize/.test(title);
   const explicitTier=[d.chest_type,d.chestType,d.chest].find(v=>typeof v==='string'&&/^(?:bronze|silver|gold(?:en)?|combination|combo)$/i.test(v));
   const kind=claim?.type||rewardKind([title,explicitTier?explicitTier+' chest':'',d.chest_type,d.chestType,d.chest,d.source,d.game,d.gameType,d.minigame,d.type,d.activity,d.action,d.reward_type,d.rewardType].filter(v=>typeof v==='string').join(' '),/\bchest\b/.test(title)||/^(?:chest|openChest)$/i.test(String(d.minigame||''))?'Unclassified chest':/item|gift|find|found/.test(title)?'Mystery gift':'Other reward');
+  const cost=kind==='Christmas Bucks purchase'?bucksCost(d,true,costClaim):{value:0};
+  if(cost.invalid)return {unsupported:true,rows:[]};
   const rowMap=new Map();
   function add(item,qty){
    const itemId=String(item);qty=positiveRewardQty(qty);if(!/^\d{1,8}$/.test(itemId)||Number(itemId)<1||!qty)return false;
@@ -3785,6 +3811,7 @@
   }
   if(conflictingQty||!valid||rowMap.size&&!supported)return {unsupported:true,rows:[]};
   if(!rowMap.size){
+   if(kind==='Christmas Bucks purchase'&&cost.value>0&&(explicitNonItem||claim&&nonItemRewardText(claim.body)))return spendResult(cost);
    // Cash, currencies, ornament counts, keys, and activity-only entries are not item grants.
    const nonItemFields=['money','cash','christmas_bucks','christmasBucks','bucks','coupons','ornaments','snow_globes','snowglobes'].some(k=>Object.prototype.hasOwnProperty.call(d,k)&&d[k]!==null&&d[k]!==undefined);
    const nonItemTitle=/\b(?:ornaments?|snow\s*globes?|keys?)\b|(?:coupon|bucks?) (?:earn|find|receive|collect)|(?:earn|find|receive|collect) (?:coupon|bucks?)|game (?:start|play)|map (?:join|visit)|\bmovement\b/.test(title);
@@ -3797,13 +3824,13 @@
    if(supported||!title)return {unsupported:true,rows:[]};
    return {rows:[]};
   }
-  const bucks=kind==='Christmas Bucks purchase'?Number(claim?.bucks??d.bucks_spent??d.christmas_bucks_spent??d.christmas_bucks??d.bucks??0):0;
+  const bucks=cost.value;
   let first=true;
   return {rows:[...rowMap.values()].sort((a,b)=>a.itemId.localeCompare(b.itemId,'en',{numeric:true})).map(r=>{const row={...r,id:'auto:log:'+id+':'+r.itemId,date:new Date(date*1000).toISOString(),source:'auto',bucks:first&&Number.isSafeInteger(bucks)&&bucks>=0&&bucks<=999999?bucks:0};first=false;return row;})};
  }
  // Reward-only audit: retain numeric item IDs and quantities, not arbitrary log text, user IDs or credentials.
  function logRewardDiagnostic(log,result){
-  const keys=['items','received_items','reward_items','rewards','prizes','item','item_id','itemId','reward','quantity','qty','amount','count','item_quantity','item_amount','item_count','itemQuantity','itemAmount','itemCount','quantities','amounts','counts','item_quantities','item_amounts','minigame','game','gameType','chest_type','chestType','chest','type','source','activity','reward_type','rewardType','bucks','coupons','bucks_spent','christmas_bucks_spent'];
+  const keys=['items','received_items','reward_items','rewards','prizes','item','item_id','itemId','reward','quantity','qty','amount','count','item_quantity','item_amount','item_count','itemQuantity','itemAmount','itemCount','quantities','amounts','counts','item_quantities','item_amounts','minigame','game','gameType','chest_type','chestType','chest','type','source','activity','reward_type','rewardType','bucks','coupons','bucks_spent','christmas_bucks_spent','bucksSpent','christmasBucksSpent','christmas_bucks','christmasBucks','bucksCost','christmasBucksCost','bucks_cost','christmas_bucks_cost','ornament'];
   const nested=new Set([...keys,'id','type','category','name']);
   const safe=(v,depth=0)=>{
    if(depth>5)return '[depth limit]';
@@ -3819,7 +3846,7 @@
   };
   const fields={};for(const k of keys)if(Object.prototype.hasOwnProperty.call(log.data||{},k))fields[k]=safe(log.data[k]);
   const title=String(log.details?.title||'').toLowerCase().replace(/[^a-z0-9 ()_-]/g,'').slice(0,100);
-  return {ts:Number(log.timestamp),title,fields,rows:result.rows.map(r=>[String(r.itemId),r.qty]),unsupported:!!result.unsupported};
+  return {ts:Number(log.timestamp),title,fields,rows:result.rows.map(r=>[String(r.itemId),r.qty]),bucks:result.rows.concat(result.spendRows||[]).reduce((n,r)=>n+r.bucks,0),unsupported:!!result.unsupported};
  }
  function logDiagnosticItemName(id){
   const name=typeof itemCatalog==='object'&&itemCatalog?String(itemCatalog[String(id)]?.name||'').replace(/[\r\n\t]+/g,' ').trim().slice(0,120):'';
@@ -3828,14 +3855,14 @@
  function rewardDiagnosticText(audit){
   if(!audit||!Array.isArray(audit.rewardDetails))return 'Open Inventory or refresh Christmas Town to scan. No extra API requests are made.';
   const stamp=t=>new Date(t*1000).toISOString().replace('T',' ').slice(0,19)+' TCT';
-  const lines=['NorthStar reward log diagnostics','Scan: '+stamp(audit.from)+' to '+stamp(audit.to),'Unique logs: '+audit.logs+' | Counted units: '+audit.items,'Only reward data is included; no API key or account ID.'];
+  const lines=['NorthStar reward log diagnostics','Scan: '+stamp(audit.from)+' to '+stamp(audit.to),'Unique logs: '+audit.logs+' | Counted units: '+audit.items+(audit.bucks!==undefined?' | Christmas Bucks spent: '+audit.bucks:''),'Only reward data is included; no API key or account ID.'];
   const totals=new Map();
   for(const r of audit.rewardDetails)for(const [id,qty] of r.rows)totals.set(String(id),(totals.get(String(id))||0)+Number(qty));
   lines.push('',audit.rewardDetailsTruncated?'Item totals (shown log entries only)':'Item totals (all shown reward logs)');
   for(const [id,qty] of [...totals].sort((a,b)=>logDiagnosticItemName(a[0]).localeCompare(logDiagnosticItemName(b[0]))))lines.push('  '+qty+'x '+logDiagnosticItemName(id));
   lines.push('','Individual rewards (newest first)');
   for(const [i,r] of audit.rewardDetails.entries()){
-   lines.push((i+1)+'. '+stamp(r.ts)+' | '+r.title+' | '+r.rows.reduce((n,x)=>n+x[1],0)+' units'+(r.unsupported?' | UNRECOGNISED':''),
+   lines.push((i+1)+'. '+stamp(r.ts)+' | '+r.title+' | '+r.rows.reduce((n,x)=>n+x[1],0)+' units'+(r.bucks?' | Christmas Bucks spent: '+r.bucks:'')+(r.unsupported?' | UNRECOGNISED':''),
      '  Counted: '+(r.rows.map(([id,qty])=>qty+'x '+logDiagnosticItemName(String(id))).join(', ')||'None'),'  Source fields: '+JSON.stringify(r.fields));
   }
   if(audit.rewardDetailsTruncated)lines.push('Diagnostic truncated after 500 reward logs. Counts still include every verified log.');
@@ -3852,11 +3879,11 @@
    const value=rewardDiagnosticText(audit);if(detail.value!==value)detail.value=value;
   }catch(_){}
  }
- function rebuildLogInventory(old,confirmed,from,to,confirmedKeys=null){
+ function rebuildLogInventory(old,confirmed,from,to,confirmedKeys=null,confirmedSpend=null){
   const inWindow=e=>Date.parse(e.date)>=from*1000&&Date.parse(e.date)<=to*1000+999;
   const isKey=e=>!e.itemId&&!e.name&&/^(?:Bronze|Silver|Gold|Unclassified) key$/.test(e.type);
   const syncKeys=Array.isArray(confirmedKeys)&&confirmedKeys.length>0;
-  const affected=e=>((e.itemId||e.name)||(syncKeys&&isKey(e)))&&inWindow(e);
+  const affected=e=>((e.itemId||e.name)||(syncKeys&&isKey(e))||(Array.isArray(confirmedSpend)&&isSpendMarker(e)))&&inWindow(e);
   const verified=new Map();
   for(const r of confirmed){
    if(!inWindow(r)||!r.itemId||!positiveRewardQty(r.qty)||!/^auto:log:/.test(r.id)||isOrnamentCount(r.name))return null;
@@ -3869,12 +3896,17 @@
    const prior=verified.get(r.id);if(prior&&(prior.type!==r.type||prior.date!==r.date))return null;
    verified.set(r.id,{...r,bucks:0});
   }
+  if(Array.isArray(confirmedSpend))for(const r of confirmedSpend){
+   if(!isSpendMarker(r)||!inWindow(r)||r.qty!==1||!/^auto:log:[a-z0-9_-]+:spend$/i.test(r.id)||!Number.isSafeInteger(r.bucks)||r.bucks>999999)return null;
+   const prior=verified.get(r.id);if(prior&&(prior.bucks!==r.bucks||prior.date!==r.date))return null;
+   verified.set(r.id,{...r});
+  }
   const retained=[],seen=new Set(verified.keys());
   for(const r of old){if(affected(r)||isOrnamentCount(r.name)||seen.has(r.id))continue;seen.add(r.id);const clean={...r};delete clean.removedQty;delete clean.removals;retained.push(clean);}
   const replaced=old.filter(affected),newRows=[...verified.values()];
   const combined=retained.concat(newRows);if(combined.length>10000)return null;
-  const total=newRows.filter(r=>!isKey(r)).reduce((n,r)=>n+r.qty,0);
-  return {entries:combined,previous:replaced.filter(r=>!isKey(r)).reduce((n,r)=>n+r.qty,0),confirmed:total,net:total};
+  const total=newRows.filter(r=>!isKey(r)&&!isSpendMarker(r)).reduce((n,r)=>n+r.qty,0);
+  return {entries:combined,previous:replaced.filter(r=>!isKey(r)&&!isSpendMarker(r)).reduce((n,r)=>n+r.qty,0),confirmed:total,net:total};
  }
  function defaultLogYear(){return new Date().getUTCFullYear();}
  function priceModeChanged(){
@@ -3994,8 +4026,8 @@
   if(Number(meta?.rateUntil)>Date.now())lines.push('Torn API rate cooldown until '+stamp(meta.rateUntil/1000)+(meta.rateSource?' ('+meta.rateSource+')':''));
   if(attempt){lines.push('Last attempt: '+stamp(attempt.at/1000)+' · '+attempt.phase+' · '+(attempt.pages||0)+' page(s)'+(attempt.logRequests!==undefined?' · '+attempt.logRequests+' log request(s)':'')+(attempt.previousPhase?' · stopped at '+attempt.previousPhase:''));if(attempt.error)lines.push(attempt.error);}
   if(audit&&Array.isArray(audit.types)){
-   lines.push((audit.complete?(attempt?.phase==='Failed or interrupted'?'Logs read; inventory not committed':'Completed'):'Incomplete')+' scan: '+stamp(audit.from)+' to '+stamp(audit.to),audit.logs+' unique logs · '+audit.items+' item units');
-   for(const t of audit.types)lines.push(t.title+': '+t.logs+' logs, '+t.qty+' item units'+(t.unknown?' ('+t.unknown+' unrecognised)':'')+(t.fields?' · fields: '+t.fields:''));
+   lines.push((audit.complete?(attempt?.phase==='Failed or interrupted'?'Logs read; inventory not committed':'Completed'):'Incomplete')+' scan: '+stamp(audit.from)+' to '+stamp(audit.to),audit.logs+' unique logs · '+audit.items+' item units'+(audit.bucks!==undefined?' · '+audit.bucks+' Christmas Bucks spent':''));
+   for(const t of audit.types)lines.push(t.title+': '+t.logs+' logs, '+t.qty+' item units'+(t.bucks?' · '+t.bucks+' Bucks spent':'')+(t.unknown?' ('+t.unknown+' unrecognised)':'')+(t.fields?' · fields: '+t.fields:''));
   }else lines.push('No completed log breakdown yet.');
   node.textContent=lines.join('\n');
   const detail=$('log-details');if(detail){const value=rewardDiagnosticText(audit);if(detail.value!==value)detail.value=value;}
@@ -4085,7 +4117,7 @@
    await requestGuard();checkpoint('Requesting key verification');logStatus('Verifying API key ownership and permissions…');
    const info=acceptedInfo||(await apiLogRequest('key/info',{},key,2,requestGuard)).info;guard();verifyLogKeyInfo(info,account);
    checkpoint('Key verified');guard();
-   const found=new Map(),foundKeys=new Map(),unknown=new Set(),cursors=new Set(),seenLogs=new Map(),byType=new Map(),rewardDetails=[];let rewardDetailsTruncated=false;let cursor='',complete=false;
+   const found=new Map(),foundKeys=new Map(),foundSpend=new Map(),unknown=new Set(),cursors=new Set(),seenLogs=new Map(),byType=new Map(),rewardDetails=[];let rewardDetailsTruncated=false;let cursor='',complete=false;
    for(let page=0;page<60;page++){
     await requestGuard();logRequests++;checkpoint('Requesting page '+(page+1));logStatus('Scanning '+year+' Dec 19 09:00–Dec 31 17:00 TCT logs · page '+(page+1)+'…');
     const params={cat:210,limit:100,from:bounds.from,timestamp:Math.floor(Date.now()/1000)};if(cursor)params.nanostamp=cursor;else params.to=bounds.to;
@@ -4095,18 +4127,18 @@
      if(!log||typeof log!=='object')throw Error('Malformed log record. Inventory unchanged.');
      const ts=Number(log.timestamp);if(!Number.isSafeInteger(ts)||ts<=0)throw Error('Malformed log timestamp. Inventory unchanged.');if(ts<bounds.from||ts>bounds.to||new Date(ts*1000).getUTCFullYear()!==year)continue;
      const result=decodeChristmasLog(log);if(result.unsupported)unknown.add(String(log.details?.title||'Unrecognised log').slice(0,100));
-     const fingerprint=JSON.stringify([ts,log.details?.id,log.details?.title,result.rows.concat(result.keyRows||[]).map(r=>[r.id,r.qty,r.type,r.bucks])]);
+     const fingerprint=JSON.stringify([ts,log.details?.id,log.details?.title,result.rows.concat(result.keyRows||[],result.spendRows||[]).map(r=>[r.id,r.qty,r.type,r.bucks])]);
      if(seenLogs.has(String(log.id))&&seenLogs.get(String(log.id))!==fingerprint)throw Error('Conflicting duplicate log ID. Inventory unchanged.');
      if(!seenLogs.has(String(log.id))){
       const title=String(log.details?.title||'Unknown').slice(0,100),t=byType.get(title)||{title,logs:0,qty:0,unknown:0,fields:''};
-      t.logs++;t.qty+=result.rows.reduce((n,r)=>n+r.qty,0);if(result.unsupported)t.unknown++;
+      t.logs++;t.qty+=result.rows.reduce((n,r)=>n+r.qty,0);t.bucks=(t.bucks||0)+result.rows.concat(result.spendRows||[]).reduce((n,r)=>n+r.bucks,0);if(result.unsupported)t.unknown++;
       if(result.unsupported||!result.rows.length){const keys=Object.keys(log.data||{}).filter(k=>/^[a-zA-Z_][a-zA-Z0-9_]{0,40}$/.test(k)).slice(0,20).join(', ');if(keys)t.fields=keys;}
       byType.set(title,t);
-      if(result.rows.length||result.unsupported){if(rewardDetails.length<500)rewardDetails.push(logRewardDiagnostic(log,result));else rewardDetailsTruncated=true;}
+      if(result.rows.length||result.spendRows?.length||result.unsupported){if(rewardDetails.length<500)rewardDetails.push(logRewardDiagnostic(log,result));else rewardDetailsTruncated=true;}
      }
-     seenLogs.set(String(log.id),fingerprint);for(const r of result.rows)found.set(r.id,r);for(const r of result.keyRows||[])foundKeys.set(r.id,r);
+     seenLogs.set(String(log.id),fingerprint);for(const r of result.rows)found.set(r.id,r);for(const r of result.keyRows||[])foundKeys.set(r.id,r);for(const r of result.spendRows||[])foundSpend.set(r.id,r);
     }
-    outcome.audit={complete:false,from:bounds.from,to:bounds.to,logs:seenLogs.size,items:[...found.values()].reduce((n,r)=>n+r.qty,0),types:[...byType.values()].slice(0,100)};checkpoint('Read page '+pages);
+    outcome.audit={complete:false,from:bounds.from,to:bounds.to,logs:seenLogs.size,items:[...found.values()].reduce((n,r)=>n+r.qty,0),bucks:[...found.values(),...foundSpend.values()].reduce((n,r)=>n+r.bucks,0),types:[...byType.values()].slice(0,100)};checkpoint('Read page '+pages);
     if(!response._metadata?.links||!Object.prototype.hasOwnProperty.call(response._metadata.links,'prev'))throw Error('Missing pagination metadata. Inventory unchanged.');
     if(!response._metadata.links.prev){complete=true;break;}
     if(!response.log.length)throw Error('Empty page with a remaining cursor. Inventory unchanged.');
@@ -4114,18 +4146,18 @@
     if(!/^\d{1,30}$/.test(next)||cursors.has(next))throw Error('Pagination cursor missing or repeated. No inventory changes made.');
     cursors.add(next);cursor=next;await new Promise(resolve=>setTimeout(resolve,LOG_PAGE_DELAY));
    }
-   outcome.audit={complete:complete&&!unknown.size,from:bounds.from,to:bounds.to,logs:seenLogs.size,items:[...found.values()].reduce((n,r)=>n+r.qty,0),types:[...byType.values()].slice(0,100),rewardDetails,rewardDetailsTruncated};
+   outcome.audit={complete:complete&&!unknown.size,from:bounds.from,to:bounds.to,logs:seenLogs.size,items:[...found.values()].reduce((n,r)=>n+r.qty,0),bucks:[...found.values(),...foundSpend.values()].reduce((n,r)=>n+r.bucks,0),types:[...byType.values()].slice(0,100),rewardDetails,rewardDetailsTruncated};
    checkpoint('Validating complete scan'); // persist incomplete scan too
    if(!complete)throw Error('Scan limit reached; inventory unchanged.');if(unknown.size)throw Error('Unrecognised reward logs: '+[...unknown].slice(0,5).join('; ')+'. Inventory unchanged.');
    if(year<new Date(scanTime).getUTCFullYear()&&!seenLogs.size)throw Error('No logs returned for '+year+'. Torn may not make this period available. Saved history retained.');
    await requestGuard();guard();
    const result=await inventoryAccess(account,rows=>{
-    guard();const rebuilt=rebuildLogInventory(rows,[...found.values()],bounds.from,bounds.to,[...foundKeys.values()]);
+    guard();const rebuilt=rebuildLogInventory(rows,[...found.values()],bounds.from,bounds.to,[...foundKeys.values()],[...foundSpend.values()]);
     if(!rebuilt)throw Error('The rebuild exceeds storage limits. Inventory unchanged.');
     return {rows:rebuilt.entries,value:rebuilt};
    });
    if(ledgerAccountMatches(account))for(const [k,v] of pendingRewards)if(v.at<=bounds.to*1000+999)pendingRewards.delete(k);
-   outcome={...outcome,lastError:'',logDecoder:4,lastSuccess:Date.now(),through:bounds.to,finalYear:bounds.to===end&&scanTime>=end*1000+60000?year:0};
+   outcome={...outcome,lastError:'',logDecoder:5,lastSuccess:Date.now(),through:bounds.to,finalYear:bounds.to===end&&scanTime>=end*1000+60000?year:0};
    checkpoint('Completed');if(!ledgerAccountMatches(account)||selectedLogYear()!==year)return;renderLedger();void maybeRefreshCatalog();logSyncSummary('Synced');logStatus('Updated '+year+' from '+seenLogs.size+' Christmas Town logs: '+result.confirmed+' confirmed items. Reopen Inventory or refresh the page to check again.');
 
 
