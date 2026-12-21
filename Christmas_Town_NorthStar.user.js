@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.7.22
+// @version      1.7.24
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -15,7 +15,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.7.22',ID='bftd-ct-v1722',STORE='bftd-ct-inline-v110';
+ var VERSION='1.7.24',ID='bftd-ct-v1724',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -640,11 +640,11 @@
  <p class="cti-muted"><strong>Why add a key?</strong> NorthStar can check its inventory against your official Torn activity logs to recover missed rewards, correct quantities and remove duplicates. It also switches exclusively to Torn's official item market values.</p>
  <a id="${ID}-log-create-key" class="cti-create-key" href="https://www.torn.com/preferences.php#tab=api?step=addNewKey&amp;title=Christmas%20Town%20NorthStar&amp;user=log&amp;logIds=210&amp;torn=items" target="_blank" rel="noopener noreferrer">Create custom API key &#8599;</a><p class="cti-muted">This opens Torn's key creation page requesting Christmas Town activity logs (user &rarr; log, category 210) and public item data (torn &rarr; items). Review the permissions, copy the key below and select Save Key. A full-access key is not needed. <a href="https://www.torn.com/api.html" target="_blank" rel="noopener noreferrer">Manual key builder</a></p>
  <label>API key <input id="${ID}-log-key" type="password" autocomplete="off" spellcheck="false" maxlength="64" placeholder="Enter your own API key"><button type="button" id="${ID}-log-save-key">Save Key</button><button type="button" id="${ID}-log-forget-key">Forget Key</button></label><div id="${ID}-log-key-state" class="cti-muted" role="status" aria-live="polite"></div><label>Current event year (TCT) <input id="${ID}-log-from" type="number" readonly aria-readonly="true"></label>
- <p class="cti-muted"><strong>Automatic updates:</strong> Once accepted, your key enables log checks while Christmas Town is visible. Confirmed pickups and opening Inventory immediately refresh local rewards and prices and start any due log scan. Official log requests start a 15-minute scan interval; a failed preflight without a log request retries sooner. Price lookups use cached data and rate limits. Each device uses its own saved key and storage. Only the current year is checked, from December 19 at 09:00 TCT until December 31 at 17:00 TCT, or the current time if the event is still running. Fully verified results replace unconfirmed rewards in that period; history outside that period is retained. Incomplete or unrecognised results leave the inventory unchanged.</p>
+ <p class="cti-muted"><strong>On-demand log updates:</strong> With a saved key, logs are checked when you open Inventory or load/reload Christmas Town on PC or PDA. Saving a key also starts a check. There are no scheduled log scans, and confirmed pickups update the local inventory without making log requests. Multiple triggers during the same scan are combined. Actual Torn API rate-limit cooldowns still apply. Price lookups use cached data and rate limits. Each device uses its own saved key and storage. Only the current year is checked, from December 19 at 09:00 TCT until December 31 at 17:00 TCT, or the current time if the event is still running. Fully verified results replace unconfirmed rewards in that period; history outside that period is retained. Incomplete or unrecognised results leave the inventory unchanged.</p>
  <details class="cti-log-refresh"><summary>Christmas Town log types checked</summary><div class="cti-muted">Chest open (legacy), coupon exchange, coupon receive, find item, find key, hat, items, money, ornament, pot deposit item, purchase item, purchase ornament, and reward (legacy). Currency, keys, hats, ornaments and outgoing pot deposits are checked but are not counted as market-valued item rewards.</div></details>
  <p class="cti-muted"><strong>Privacy:</strong> Your key is stored locally for your Torn account, unencrypted, and sent only to Torn. Select Forget Key at any time to stop log syncing and return to free price estimates. Live reward tracking stays enabled.</p>
  <div id="${ID}-log-progress" role="status" aria-live="polite"></div>
- <details class="cti-log-refresh"><summary>Last log scan breakdown</summary><div id="${ID}-log-audit" class="cti-muted" style="white-space:pre-wrap;overflow-wrap:anywhere">No completed scan yet.</div><details class="cti-log-refresh"><summary>Item-by-item log diagnostics</summary><p class="cti-muted">Compare the original reward fields with the counted item IDs and quantities. This diagnostic contains only Christmas Town reward fields, not your API key. It does not modify inventory.</p><button type="button" id="${ID}-log-copy-details">Copy item log diagnostics</button><textarea id="${ID}-log-details" readonly rows="10" style="width:100%;box-sizing:border-box;white-space:pre;font:11px monospace" aria-label="Item log diagnostics">Waiting for the next due scan.</textarea></details></details></details>
+ <details class="cti-log-refresh"><summary>Last log scan breakdown</summary><div id="${ID}-log-audit" class="cti-muted" style="white-space:pre-wrap;overflow-wrap:anywhere">No completed scan yet.</div><details class="cti-log-refresh"><summary>Item-by-item log diagnostics</summary><p class="cti-muted">Compare item names, quantities and IDs with your Torn activity logs. Item totals are also listed for easy comparison. Original numeric reward fields are retained below each entry. This diagnostic contains only Christmas Town reward fields, not your API key. It does not modify inventory.</p><button type="button" id="${ID}-log-copy-details">Copy item log diagnostics</button><textarea id="${ID}-log-details" readonly rows="10" style="width:100%;box-sizing:border-box;white-space:pre;font:11px monospace" aria-label="Item log diagnostics">Open Inventory or refresh Christmas Town to scan.</textarea></details></details></details>
  <div class="cti-inventory-toolbar"><strong>Items found</strong><label>Sort <select id="${ID}-finds-sort"><option value="total">Total value</option><option value="qty">Quantity</option><option value="unit">Market value</option><option value="name">Name</option></select></label></div>
  <div class="cti-finds-grid" id="${ID}-finds-rows"></div>
  <details id="${ID}-ornaments" class="cti-log-refresh"><summary>Ornaments <span id="${ID}-ornament-count" class="cti-muted"></span></summary>
@@ -701,6 +701,7 @@
    const name=normalizeItemName(row.name);if(!name)continue;
    catalogNames.set(name,catalogNames.has(name)?null:id);
   }
+  if(typeof refreshLogDiagnosticNames==='function')refreshLogDiagnosticNames();
  }
  function catalogItemId(name,id){return /^\d{1,8}$/.test(String(id||''))?String(id):catalogNames.get(normalizeItemName(name))||'';}
  function catalogStatus(){
@@ -1007,10 +1008,9 @@
  $('inventory-toggle').addEventListener('click',()=>{const open=panel.classList.toggle('cti-open');$('inventory-toggle').textContent='📦 Inventory '+(open?'▴':'▾');$('inventory-toggle').setAttribute('aria-expanded',String(open));if(open)safeTask('Inventory opened',refreshInventoryOnOpen);});
  let rewardRefreshTimer=null;
  function refreshAfterReward(){
-  // Coalesce nearby confirmed rewards. Use cached prices immediately; only
-  // missing or due values and due logs generate network requests.
+  // Confirmed pickups update the local ledger and prices, never the log endpoint.
   if(rewardRefreshTimer!==null)clearTimeout(rewardRefreshTimer);
-  rewardRefreshTimer=setTimeout(()=>{rewardRefreshTimer=null;void maybeSyncLogs();void maybeRefreshCatalog();},1000);
+  rewardRefreshTimer=setTimeout(()=>{rewardRefreshTimer=null;void maybeRefreshCatalog();},1000);
  }
  function refreshInventoryOnOpen(){
   refreshIdentity();
@@ -1051,6 +1051,7 @@
   catalogStatus();void maybeRefreshCatalog();
   if(!accountId)message('Cannot verify your current Torn account from #torn-user. Inventory capture disabled.',true);
   else message('Using the logged-in Torn account ['+accountId+'].');
+  if(runtime.ready)tryPageLoadLogSync();
  }
  refreshIdentity();
  const identityTimer=setInterval(()=>safeTask('Account',refreshIdentity),2500);
@@ -3136,8 +3137,13 @@
   }
  };
  // Optional automatic, read-only reconciliation; key acceptance is explicit and account scoped.
- let logBusy=false,logSyncQueued=false,logRejectedAccount='',logRejectedKey='',activeLogLease=null;
- const LOG_INTERVAL=15*60*1000,LOG_PAGE_DELAY=2000,LOG_LEASE=90*1000;
+ let logBusy=false,logSyncQueued=false,logRejectedAccount='',logRejectedKey='',activeLogLease=null,pageLoadLogPending=true;
+ const LOG_PAGE_DELAY=2000,LOG_LEASE=90*1000;
+ function logPageVisible(){return onRoute()&&!document.hidden&&document.visibilityState!=='hidden';}
+ function tryPageLoadLogSync(){
+  if(!pageLoadLogPending||!runtime.ready||!logPageVisible()||!accountValid(accountId)||identityFromPage()?.id!==accountId)return;
+  pageLoadLogPending=false;void maybeSyncLogs();
+ }
  const logStatus=(s)=>{try{const el=$('log-progress');if(el)el.textContent=s;}catch(_){}};
  async function apiLogRequest(path,params,key,version=2,requestGuard=()=>{}){
   const legacy=version===1;
@@ -3344,16 +3350,36 @@
   const title=String(log.details?.title||'').toLowerCase().replace(/[^a-z0-9 ()_-]/g,'').slice(0,100);
   return {ts:Number(log.timestamp),title,fields,rows:result.rows.map(r=>[String(r.itemId),r.qty]),unsupported:!!result.unsupported};
  }
+ function logDiagnosticItemName(id){
+  const name=typeof itemCatalog==='object'&&itemCatalog?String(itemCatalog[String(id)]?.name||'').replace(/[\r\n\t]+/g,' ').trim().slice(0,120):'';
+  return (name&&name!=='Item #'+id?name:'Unknown item')+' (#'+id+')';
+ }
  function rewardDiagnosticText(audit){
-  if(!audit||!Array.isArray(audit.rewardDetails))return 'Waiting for the next due scan. No extra API requests are made.';
+  if(!audit||!Array.isArray(audit.rewardDetails))return 'Open Inventory or refresh Christmas Town to scan. No extra API requests are made.';
   const stamp=t=>new Date(t*1000).toISOString().replace('T',' ').slice(0,19)+' TCT';
   const lines=['NorthStar reward log diagnostics','Scan: '+stamp(audit.from)+' to '+stamp(audit.to),'Unique logs: '+audit.logs+' | Counted units: '+audit.items,'Only reward data is included; no API key or account ID.'];
+  const totals=new Map();
+  for(const r of audit.rewardDetails)for(const [id,qty] of r.rows)totals.set(String(id),(totals.get(String(id))||0)+Number(qty));
+  lines.push('',audit.rewardDetailsTruncated?'Item totals (shown log entries only)':'Item totals (all shown reward logs)');
+  for(const [id,qty] of [...totals].sort((a,b)=>logDiagnosticItemName(a[0]).localeCompare(logDiagnosticItemName(b[0]))))lines.push('  '+qty+'x '+logDiagnosticItemName(id));
+  lines.push('','Individual rewards (newest first)');
   for(const [i,r] of audit.rewardDetails.entries()){
    lines.push((i+1)+'. '+stamp(r.ts)+' | '+r.title+' | '+r.rows.reduce((n,x)=>n+x[1],0)+' units'+(r.unsupported?' | UNRECOGNISED':''),
-     '  Counted: '+JSON.stringify(r.rows),'  Source fields: '+JSON.stringify(r.fields));
+     '  Counted: '+(r.rows.map(([id,qty])=>qty+'x '+logDiagnosticItemName(String(id))).join(', ')||'None'),'  Source fields: '+JSON.stringify(r.fields));
   }
   if(audit.rewardDetailsTruncated)lines.push('Diagnostic truncated after 500 reward logs. Counts still include every verified log.');
+  if([...totals.keys()].some(id=>logDiagnosticItemName(id).startsWith('Unknown item (#')))lines.push('Unknown item names will fill in when the existing item catalog becomes available; numeric IDs remain visible.');
   return lines.join('\n');
+ }
+ // Refresh names for stored diagnostics without rescanning logs or requesting prices.
+ function refreshLogDiagnosticNames(){
+  try{
+   if(!accountValid(accountId)||identityFromPage()?.id!==accountId)return;
+   const detail=$('log-details');if(!detail)return;
+   const audit=readLogSyncMeta(accountId).audit;
+   if(!audit||!Array.isArray(audit.rewardDetails))return;
+   const value=rewardDiagnosticText(audit);if(detail.value!==value)detail.value=value;
+  }catch(_){}
  }
  function rebuildLogInventory(old,confirmed,from,to){
   const inWindow=e=>Date.parse(e.date)>=from*1000&&Date.parse(e.date)<=to*1000+999;
@@ -3472,21 +3498,10 @@
  function readLogSyncMeta(account){
   try{const m=JSON.parse(readLocal(LOG_SYNC_ROOT+account)||'{}');return m&&typeof m==='object'?m:{};}catch(_){return {};}
  }
- // Older versions could persist a future nextAt without a recorded scan.
- // Migrate this specific orphaned state once, keeping known successes, actual
- // attempts, active leases and API rate-limit backoff intact.
+ // Retire the previous periodic schedule. Preserve real rate limits, verified data and active request leases.
  function recoverLogSchedule(account,meta,now){
-  if(meta.scheduleVersion===3)return meta;
-  if(Number(meta.leaseUntil)>now)return meta;
-  const knownAttempt=Number(meta.attempt?.at)||0,success=Number(meta.lastSuccess)||0;
-  let recovered={...meta,scheduleVersion:3};
-  if(meta.attempt?.phase==='Interrupted'&&Number(meta.attempt.pages||0)===0&&!meta.attempt.logRequests&&knownAttempt>0&&knownAttempt+90000<=now&&Number(meta.rateUntil||0)<=now){
-   recovered.nextAt=now;recovered.recovery='Recovered a previous interrupted zero-page scan; retrying now.';
-  }
-  if(!knownAttempt&&!meta.token&&success>0&&success+LOG_INTERVAL<=now){
-   recovered.nextAt=success+LOG_INTERVAL;
-   recovered.recovery='Recovered legacy schedule with no recorded attempt; next log scan is due.';
-  }
+  if(meta.scheduleVersion===4&&!Object.prototype.hasOwnProperty.call(meta,'nextAt'))return meta;
+  const recovered={...meta,scheduleVersion:4};delete recovered.nextAt;delete recovered.recovery;
   try{localStorage.setItem(LOG_SYNC_ROOT+account,JSON.stringify(recovered));}catch(_){return meta;}
   return recovered;
  }
@@ -3505,10 +3520,11 @@
    for(const t of audit.types)lines.push(t.title+': '+t.logs+' logs, '+t.qty+' item units'+(t.unknown?' ('+t.unknown+' unrecognised)':'')+(t.fields?' · fields: '+t.fields:''));
   }else lines.push('No completed log breakdown yet.');
   node.textContent=lines.join('\n');
-  const detail=$('log-details');if(detail)detail.value=rewardDiagnosticText(audit);
+  const detail=$('log-details');if(detail){const value=rewardDiagnosticText(audit);if(detail.value!==value)detail.value=value;}
  }
  function interruptedLogMeta(meta,reason){
-  return {...meta,token:'',leaseUntil:0,nextAt:meta.scheduleVersion===3&&!meta.attempt?.logRequests?Math.max(Date.now()+60000,Number(meta.rateUntil)||0):meta.nextAt,lastError:reason,attempt:{...(meta.attempt||{}),at:meta.attempt?.at||Math.max(0,(Number(meta.nextAt)||Date.now())-LOG_INTERVAL),previousPhase:meta.attempt?.phase==='Interrupted'?meta.attempt?.previousPhase:meta.attempt?.phase,phase:'Interrupted',error:reason}};
+  const updated={...meta,token:'',leaseUntil:0,lastError:reason,attempt:{...(meta.attempt||{}),at:meta.attempt?.at||Date.now(),previousPhase:meta.attempt?.phase==='Interrupted'?meta.attempt?.previousPhase:meta.attempt?.phase,phase:'Interrupted',error:reason}};
+  delete updated.nextAt;return updated;
  }
  function releaseLogLease(){
   const owner=activeLogLease;if(!owner)return;
@@ -3520,7 +3536,7 @@
  }
  function autoLogError(e){return !!e?.keyRejected||[1,2,10,13,16,18].includes(e?.apiCode);}
  async function maybeSyncLogs(force=false,acceptedInfo=null){
-  // Log and price requests have independent due times; price refresh cannot starve a due log scan.
+  // Called only by an explicit Inventory opening, initial page load or Save Key. No periodic scan.
   if(logBusy){if(force)logSyncQueued=true;return;}
   const scanTime=Date.now(),year=new Date(scanTime).getUTCFullYear(),account=identityFromPage()?.id||'',bounds=decemberBounds(year,scanTime);
   $('log-from').value=String(year);
@@ -3529,33 +3545,25 @@
   if(!key){renderLogAudit(null);logSyncSummary('Live tracking only');logStatus('No API key needed for live tracking or free price estimates.');return;}
   if(logRejectedAccount===account&&logRejectedKey===key){logSyncSummary('Key rejected');return;}
   if(!bounds){logSyncSummary('Outside event');logStatus('Log sync starts December 19 at 09:00 TCT for the current year.');return;}
-  if(!pricePageActive()){logSyncSummary('Waiting for active page');return;}
+  if(!logPageVisible()){logSyncSummary('Open Inventory on a visible Christmas Town page to sync');return;}
   let meta=readLogSyncMeta(account);const end=Date.UTC(year,11,31,17)/1000;
-  if(Number(meta.leaseUntil)>scanTime){renderLogAudit(meta);logSyncSummary('Sync in progress');logStatus('A log scan is already running on this browser.');return;}
+  if(meta.token&&Number(meta.leaseUntil)>scanTime){renderLogAudit(meta);logSyncSummary('Sync in progress');logStatus('A log scan is already running on this browser.');return;}
   if(meta.token){meta=interruptedLogMeta(meta,'Previous log scan did not finish. Inventory unchanged.');try{localStorage.setItem(LOG_SYNC_ROOT+account,JSON.stringify(meta));}catch(_){}}
   meta=recoverLogSchedule(account,meta,scanTime);
 
   renderLogAudit(meta);
-  if(!force&&meta.finalYear===year&&meta.logDecoder===4){logSyncSummary('Event synced');logStatus('Final current-year log sync completed.');return;}
-  if(Number(meta.rateUntil)>scanTime){logSyncSummary('Torn API rate cooldown');logStatus('Torn API rate cooldown until '+new Date(Number(meta.rateUntil)).toLocaleString()+'. Last verified inventory retained.');return;}
-  if(Number(meta.nextAt)>scanTime){
-   const due=new Date(Number(meta.nextAt)).toLocaleString();
-   if(meta.lastError){logSyncSummary('Sync paused');logStatus(meta.lastError+' Next retry after '+due+'.');}
-   else if(meta.lastSuccess){logSyncSummary('Last successful sync '+new Date(meta.lastSuccess).toLocaleString());logStatus('Logs confirmed through '+new Date((meta.through||0)*1000).toISOString().replace('T',' ').slice(0,19)+' TCT. Next automatic scan after '+due+'. Newer rewards may still be pending.');}
-   else{logSyncSummary('Waiting to sync');logStatus('Next automatic scan after '+due+'.');}
-   return;
-  }
+  if(Number(meta.rateUntil)>scanTime){logSyncSummary('Torn API rate cooldown');logStatus('Torn API rate cooldown until '+new Date(Number(meta.rateUntil)).toLocaleString()+'. Reopen Inventory or refresh the page after the cooldown. Last verified inventory retained.');return;}
   const token=String(scanTime)+':'+Math.random().toString(36).slice(2),epoch=logSyncEpoch;
-  const lease={...meta,scheduleVersion:3,token,leaseUntil:scanTime+LOG_LEASE,nextAt:scanTime+60000,attempt:{at:scanTime,phase:'Starting',pages:0,logRequests:0,error:''}};
+  const lease={...meta,scheduleVersion:4,token,leaseUntil:scanTime+LOG_LEASE,attempt:{at:scanTime,phase:'Starting',pages:0,logRequests:0,error:''}};
   try{localStorage.setItem(LOG_SYNC_ROOT+account,JSON.stringify(lease));if(readLogSyncMeta(account).token!==token)return;}
   catch(_){logSyncSummary('Storage unavailable');logStatus('Automatic sync needs browser storage. Live tracking continues.');return;}
   logBusy=true;activeLogLease={account,token};
-  let outcome={attempt:lease.attempt},pages=0,logRequests=0,firstLogAt=0;
+  let outcome={attempt:lease.attempt},pages=0,logRequests=0;
   const guard=()=>{if(new Date().getUTCFullYear()!==year||logSyncEpoch!==epoch||!onRoute()||identityFromPage()?.id!==account||accountId!==account||readSavedLogKey(account)!==key||readLogSyncMeta(account).token!==token||Date.now()>=Number(readLogSyncMeta(account).leaseUntil))throw Error('Log sync paused: route, account, key or scan lease changed.');};
-  const requestGuard=()=>{guard();if(!pricePageActive())throw Error('Log sync paused because Christmas Town is no longer visible.');};
+  const requestGuard=()=>{guard();if(!logPageVisible())throw Error('Log sync paused because Christmas Town is no longer visible.');};
   const checkpoint=(phase,error='')=>{
    outcome.attempt={at:scanTime,phase,pages,logRequests,error};
-   try{const m=readLogSyncMeta(account);if(m.token===token)localStorage.setItem(LOG_SYNC_ROOT+account,JSON.stringify({...m,leaseUntil:Date.now()+LOG_LEASE,nextAt:firstLogAt?firstLogAt+LOG_INTERVAL:m.nextAt,attempt:outcome.attempt,...(outcome.audit?{audit:outcome.audit}:{})}));}catch(_){}
+   try{const m=readLogSyncMeta(account);if(m.token===token)localStorage.setItem(LOG_SYNC_ROOT+account,JSON.stringify({...m,leaseUntil:Date.now()+LOG_LEASE,attempt:outcome.attempt,...(outcome.audit?{audit:outcome.audit}:{})}));}catch(_){}
    try{if(identityFromPage()?.id===account&&accountId===account)renderLogAudit({...readLogSyncMeta(account),...outcome});}catch(_){}
   };
   try{
@@ -3565,7 +3573,7 @@
    checkpoint('Key verified');guard();
    const found=new Map(),unknown=new Set(),cursors=new Set(),seenLogs=new Map(),byType=new Map(),rewardDetails=[];let rewardDetailsTruncated=false;let cursor='',complete=false;
    for(let page=0;page<60;page++){
-    requestGuard();if(!firstLogAt)firstLogAt=Date.now();logRequests++;checkpoint('Requesting page '+(page+1));logStatus('Scanning Dec 19 09:00–Dec 31 17:00 TCT logs · page '+(page+1)+'…');
+    requestGuard();logRequests++;checkpoint('Requesting page '+(page+1));logStatus('Scanning Dec 19 09:00–Dec 31 17:00 TCT logs · page '+(page+1)+'…');
     const params={cat:210,limit:100,from:bounds.from,timestamp:Math.floor(Date.now()/1000)};if(cursor)params.nanostamp=cursor;else params.to=bounds.to;
     const response=await apiLogRequest('user/log',params,key,2,requestGuard);guard();pages++;
     if(!Array.isArray(response.log))throw Error('Unexpected Torn API log format.');
@@ -3601,7 +3609,7 @@
    const previous=ledger;ledger=result.entries;if(!saveLedger()){ledger=previous;throw Error('Could not save rebuilt inventory.');}
    for(const [k,v] of pendingRewards)if(v.at<=bounds.to*1000+999)pendingRewards.delete(k);
    outcome={...outcome,lastError:'',logDecoder:4,lastSuccess:Date.now(),through:bounds.to,finalYear:bounds.to===end&&scanTime>=end*1000+60000?year:0};
-   checkpoint('Completed');renderLedger();void maybeRefreshCatalog();logSyncSummary('Synced');logStatus('Updated from '+seenLogs.size+' Christmas Town logs: '+result.confirmed+' confirmed items.');
+   checkpoint('Completed');renderLedger();void maybeRefreshCatalog();logSyncSummary('Synced');logStatus('Updated from '+seenLogs.size+' Christmas Town logs: '+result.confirmed+' confirmed items. Reopen Inventory or refresh the page to check again.');
 
 
   }catch(e){
@@ -3609,11 +3617,11 @@
    outcome.lastError=error;checkpoint('Failed or interrupted',error);
    if(identityFromPage()?.id===account&&accountId===account&&readSavedLogKey(account)===key&&logSyncEpoch===epoch){
     if(autoLogError(e)){logRejectedAccount=account;logRejectedKey=key;try{localStorage.removeItem(LOG_KEY_ROOT+account);}catch(_){}logSyncEpoch++;syncSavedLogKey(true);priceModeChanged();logSyncSummary('Key rejected');logStatus('Saved key rejected; automatic sync stopped. Save a valid key. Live tracking continues.');}
-    else{logSyncSummary('Sync paused');outcome.lastError=String(e?.message||'Log sync failed.').split(key).join('[KEY]').replace(/https?:\/\/\S+/g,'[URL]').slice(0,350);logStatus(outcome.lastError+' Retrying when active.');}
-    if([5,8,14].includes(e?.apiCode)||e?.httpStatus===429){outcome.rateUntil=Date.now()+30*60*1000;outcome.rateSource='Christmas Town logs';outcome.nextAt=outcome.rateUntil;}
+    else{logSyncSummary('Sync paused');outcome.lastError=String(e?.message||'Log sync failed.').split(key).join('[KEY]').replace(/https?:\/\/\S+/g,'[URL]').slice(0,350);logStatus(outcome.lastError+' Reopen Inventory or refresh the page to try again.');}
+    if([5,8,14].includes(e?.apiCode)||e?.httpStatus===429){outcome.rateUntil=Date.now()+30*60*1000;outcome.rateSource='Christmas Town logs';}
    }
   }finally{
-   try{const m=readLogSyncMeta(account);if(m.token===token)localStorage.setItem(LOG_SYNC_ROOT+account,JSON.stringify({...m,...outcome,leaseUntil:0,token:'',nextAt:Math.max(firstLogAt?firstLogAt+LOG_INTERVAL:Date.now()+60000,Number(outcome.nextAt)||0,Number(m.rateUntil)||0)}));}catch(_){}
+   try{const m=readLogSyncMeta(account);if(m.token===token)localStorage.setItem(LOG_SYNC_ROOT+account,JSON.stringify({...m,...outcome,leaseUntil:0,token:'',rateUntil:Math.max(Number(outcome.rateUntil)||0,Number(m.rateUntil)||0)}));}catch(_){}
    activeLogLease=null;logBusy=false;if(logSyncQueued){logSyncQueued=false;void maybeSyncLogs(true);}
   }
  }
@@ -3622,12 +3630,11 @@
  $('log-save-key').addEventListener('click',()=>{void saveLogKey();});
  $('log-forget-key').addEventListener('click',forgetLogKey);
  $('log-copy-details').addEventListener('click',async()=>{const el=$('log-details'),btn=$('log-copy-details');if(!el)return;try{await navigator.clipboard.writeText(el.value);btn.textContent='Copied item log diagnostics';}catch(_){try{el.focus();el.select();}catch(_){}btn.textContent='Select and copy the diagnostic text';}});
- window.addEventListener('storage',e=>{if(e.key===LOG_KEY_ROOT+accountId){logSyncEpoch++;syncSavedLogKey(true);priceModeChanged();void maybeRefreshCatalog();void maybeSyncLogs();}});
- const logSyncTimer=setInterval(()=>safeTask('Log sync timer',maybeSyncLogs),15000);
- window.addEventListener('focus',()=>void maybeSyncLogs());
+ window.addEventListener('storage',e=>{if(e.key===LOG_KEY_ROOT+accountId){logSyncEpoch++;syncSavedLogKey(true);priceModeChanged();void maybeRefreshCatalog();}});
  window.addEventListener('pagehide',releaseLogLease);
- window.addEventListener('pageshow',()=>void maybeSyncLogs());
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)void maybeSyncLogs();});
+ // A page initially hidden may perform its single load scan once it becomes visible.
+ window.addEventListener('pageshow',tryPageLoadLogSync);
+ document.addEventListener('visibilitychange',tryPageLoadLogSync);
  installResponseObserver();
  function refreshTownFeatures(){
   safeTask('Hints placement',syncHelperSlot);
@@ -3647,7 +3654,7 @@
  window.addEventListener('pagehide',clearGarlandGuide);
 
  window.addEventListener('pagehide',()=>{releaseDirection();joystick.style.display='none';});
- runtime.phase='ready';runtime.ready=true;void maybeRefreshCatalog();void maybeSyncLogs();
+ runtime.phase='ready';runtime.ready=true;void maybeRefreshCatalog();tryPageLoadLogSync();
  recoverPanel=()=>{if(!onRoute())return;mountPanel();safeTask('Compass',scan);safeTask('Town tools',refreshTownFeatures);updateDiagnostics();
   if(panel.isConnected&&isDrawn(panel)){if(bootNotice)bootNotice.remove();bootNotice=null;}
   else if(!document.hidden)showBootNotice('Christmas Town NorthStar '+VERSION+' is running but the inline panel is not visible. Screenshot this message for diagnosis.');
