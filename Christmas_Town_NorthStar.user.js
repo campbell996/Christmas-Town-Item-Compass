@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.7.31
+// @version      1.7.32
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -15,7 +15,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.7.31',ID='bftd-ct-v1731',STORE='bftd-ct-inline-v110';
+ var VERSION='1.7.32',ID='bftd-ct-v1732',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -643,7 +643,7 @@
  <p class="cti-muted"><strong>Why add a key?</strong> NorthStar can check its inventory against your official Torn activity logs to recover missed rewards, correct quantities and remove duplicates. It also switches exclusively to Torn's official item market values.</p>
  <a id="${ID}-log-create-key" class="cti-create-key" href="https://www.torn.com/preferences.php#tab=api?step=addNewKey&amp;title=Christmas%20Town%20NorthStar&amp;user=log&amp;logIds=210&amp;torn=items" target="_blank" rel="noopener noreferrer">Create custom API key &#8599;</a><p class="cti-muted">This opens Torn's key creation page requesting Christmas Town activity logs (user &rarr; log, category 210) and public item data (torn &rarr; items). Review the permissions, copy the key below and select Save Key. A full-access key is not needed. <a href="https://www.torn.com/api.html" target="_blank" rel="noopener noreferrer">Manual key builder</a></p>
  <label>API key <input id="${ID}-log-key" type="password" autocomplete="off" spellcheck="false" maxlength="64" placeholder="Enter your own API key"><button type="button" id="${ID}-log-save-key">Save Key</button><button type="button" id="${ID}-log-forget-key">Forget Key</button></label><div id="${ID}-log-key-state" class="cti-muted" role="status" aria-live="polite"></div>
- <p class="cti-muted"><strong>On-demand log updates:</strong> With a saved key, logs are checked when you open Inventory or load/reload Christmas Town on PC or PDA. Saving a key also starts a check. There are no scheduled log scans, and confirmed pickups update the local inventory without making log requests. Multiple triggers during the same scan are combined. An ongoing scan waits for the visible page to return instead of stopping on a temporary background switch. Actual Torn API rate-limit cooldowns still apply. Price lookups use cached data and rate limits. Each device uses its own saved key and storage. Choose an event year above to view and scan that year. Scans cover December 19 at 09:00 TCT through December 31 at 17:00 TCT of the selected year, or the current time if it is ongoing. Historical availability depends on Torn. Bucks, coupons and bonuses always show the live game. Fully verified results replace unconfirmed rewards in that period; history outside that period is retained. Incomplete or unrecognised results leave the inventory unchanged.</p>
+ <p class="cti-muted"><strong>On-demand log updates:</strong> With a saved key, logs are checked when you open Inventory or load/reload Christmas Town on PC or PDA. Saving a key also starts a check. There are no scheduled log scans, and confirmed pickups update the local inventory without making log requests. Multiple triggers during the same scan are combined. An ongoing scan waits for the visible page to return instead of stopping on a temporary background switch. Actual Torn API rate-limit cooldowns still apply. Price lookups use cached data and rate limits. Each device uses its own saved key and storage. Choose an event year above to view and scan only that year. 2025 and 2026 rewards and totals are separate; other years are never replaced by a scan. Scans cover December 19 at 09:00 TCT through December 31 at 17:00 TCT of the selected year, or the current time if it is ongoing. Historical availability depends on Torn. Bucks, coupons and bonuses always show the live game. Fully verified results replace unconfirmed rewards in that period; history outside that period is retained. Incomplete or unrecognised results leave the inventory unchanged.</p>
  <details class="cti-log-refresh"><summary>Christmas Town log types checked</summary><div class="cti-muted">Chest open (legacy), coupon exchange, coupon receive, find item, find key, hat, items, money, ornament, pot deposit item, purchase item, purchase ornament, and reward (legacy). Currency, keys, hats, ornaments and outgoing pot deposits are checked but are not counted as market-valued item rewards.</div></details>
  <p class="cti-muted"><strong>Privacy:</strong> Your key is stored locally for your Torn account, unencrypted, and sent only to Torn. Select Forget Key at any time to stop log syncing and return to free price estimates. Live reward tracking stays enabled.</p>
  <div id="${ID}-log-progress" role="status" aria-live="polite"></div>
@@ -654,7 +654,7 @@
  <div id="${ID}-ornament-status" class="cti-muted" role="status">Waiting for your Christmas Town inventory.</div>
  <div class="cti-finds-grid" id="${ID}-ornament-rows"></div>
  </details>
- <p class="cti-muted">Inventory is stored locally for this Torn account. Automatic log sync can rebuild the selected event on each device with its own accepted key; there is no cloud storage or transfer tool.</p>
+ <p class="cti-muted">Inventory is stored in a dedicated local database for this Torn account (browser storage fallback where unavailable). Automatic log sync can rebuild the selected event on each device with its own accepted key; there is no cloud storage or transfer tool.</p>
  <div id="${ID}-notice" class="cti-alert" role="status"></div>
  <div class="cti-clear-zone"><button id="${ID}-clear" class="cti-danger" type="button">Clear Inventory</button><div id="${ID}-clear-confirm" class="cti-confirm" hidden role="group" aria-label="Confirm clearing inventory"><strong>Are you sure?</strong><p class="cti-muted">This will permanently clear the selected event year for your currently logged-in Torn account on this browser. Other event years are retained. This cannot be undone. Saved item prices, compass settings and alert sounds will stay unchanged. If automatic log sync is enabled, the next successful sync will restore logged rewards. Use Forget Key first to keep the inventory cleared.</p><div class="cti-confirm-actions"><button id="${ID}-clear-yes" class="cti-danger" type="button">Yes, clear inventory</button><button id="${ID}-clear-no" type="button">No, keep inventory</button></div></div></div>`;
  panel.append(inv);
@@ -1043,6 +1043,7 @@
    try{const saved=JSON.parse(localStorage.getItem(PRICE_ROOT+accountId)||'{}');if(saved&&typeof saved==='object'&&!Array.isArray(saved))customPrices=saved;}catch(_){}
   }
   accountState.textContent=accountValid(accountId)?('Active Torn account: '+(identity?.name||'Player')+' ['+accountId+']'):'Account not detected — inventory locked';renderLedger();loadOrnaments();
+  const owner=accountId;if(accountValid(owner)&&inventoryDBAvailable())inventoryResult(()=>inventoryAccess(owner,()=>({})),()=>{if(ledgerAccountMatches(owner)){renderLedger();void maybeRefreshCatalog();}},reportInventoryStorage);
  }
  let lastLedgerSaveError='';
  function storageQuotaError(e){return e?.name==='QuotaExceededError'||e?.name==='NS_ERROR_DOM_QUOTA_REACHED'||e?.code===22||e?.code===1014||/quota|storage (?:is )?full/i.test(String(e?.message||''));}
@@ -1052,7 +1053,7 @@
   return {...meta,audit};
  }
  function writeLogSyncMeta(account,meta){
-  try{localStorage.setItem(LOG_SYNC_ROOT+account,JSON.stringify(meta));return true;}
+  try{const raw=JSON.stringify(meta);localStorage.setItem(LOG_SYNC_ROOT+account,raw.length>24000?JSON.stringify(compactLogAudit(meta)):raw);return true;}
   catch(e){if(!storageQuotaError(e))return false;}
   try{localStorage.setItem(LOG_SYNC_ROOT+account,JSON.stringify(compactLogAudit(meta)));return true;}catch(_){return false;}
  }
@@ -1090,6 +1091,81 @@
    ledger=raw.map(safeEntry).filter(Boolean).slice(-10000);return true;
   }catch(_){return false;}
  }
+ // The ledger lives in a dedicated origin-local IndexedDB database when available.
+ // LocalStorage is retained for preferences, API key and tiny scan-lock metadata.
+ let inventoryDBPromise=null,inventoryQueue=Promise.resolve();
+ const inventoryMarker='{"northstarLedger":"indexeddb-v1"}';
+ function inventoryDBAvailable(){try{return typeof indexedDB!=='undefined'&&!!indexedDB;}catch(_){return false;}}
+ function openInventoryDB(){
+  if(inventoryDBPromise)return inventoryDBPromise;
+  inventoryDBPromise=new Promise((resolve,reject)=>{
+   let request,done=false,timer;
+   const fail=()=>{if(done)return;done=true;clearTimeout(timer);reject(Error('Inventory database could not be opened. Existing inventory retained.'));};
+   try{
+    request=indexedDB.open('ChristmasTownNorthStarInventory',1);
+    request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('accounts'))request.result.createObjectStore('accounts');};
+    request.onerror=fail;request.onblocked=fail;
+    request.onsuccess=()=>{if(done){request.result.close();return;}done=true;clearTimeout(timer);const db=request.result;db.onversionchange=()=>{db.close();inventoryDBPromise=null;};resolve(db);};
+    timer=setTimeout(fail,10000);
+   }catch(_){fail();}
+  });
+  inventoryDBPromise.catch(()=>{inventoryDBPromise=null;});
+  return inventoryDBPromise;
+ }
+ function ledgerAccountMatches(account){return accountValid(account)&&accountId===account&&identityFromPage()?.id===account;}
+ function readLegacyLedger(account){
+  const raw=localStorage.getItem(LEDGER_ROOT+account);
+  if(raw===inventoryMarker)return {raw,rows:null};
+  const parsed=JSON.parse(raw||'[]');if(!Array.isArray(parsed))throw Error('Existing inventory storage is invalid.');
+  return {raw,rows:parsed.map(safeEntry).filter(Boolean).slice(-10000)};
+ }
+ function databaseInventoryOperation(account,change){
+  return openInventoryDB().then(db=>new Promise((resolve,reject)=>{
+   if(!ledgerAccountMatches(account)){reject(Error('Active Torn account changed. Inventory unchanged.'));return;}
+   let tx,output,rows,legacy=null,failure=null;
+   try{
+    tx=db.transaction('accounts','readwrite');
+    const store=tx.objectStore('accounts'),get=store.get(account);
+    const abort=e=>{failure=e;try{tx.abort();}catch(_){}};
+    get.onsuccess=()=>{
+     try{
+      if(!ledgerAccountMatches(account))throw Error('Active Torn account changed. Inventory unchanged.');
+      const existing=get.result;
+      if(existing===undefined){legacy=readLegacyLedger(account);if(legacy.rows===null)throw Error('Inventory database record is missing; no history was overwritten.');rows=legacy.rows;}
+      else{if(!Array.isArray(existing)||existing.length>10000)throw Error('Stored inventory format is invalid.');rows=existing.map(safeEntry);if(rows.some(r=>!r))throw Error('Stored inventory rows are invalid; no history was overwritten.');}
+      output=change(rows)||{};
+      if(output.rows!==undefined){if(!Array.isArray(output.rows)||output.rows.length>10000)throw Error('Inventory record limit exceeded.');rows=output.rows;}
+      if(existing===undefined||output.rows!==undefined)store.put(rows,account);
+     }catch(e){abort(e);}
+    };
+    tx.oncomplete=()=>{
+     // The transaction is durable before retiring the legacy copy. Never erase an unrelated/newer local record.
+     try{const current=localStorage.getItem(LEDGER_ROOT+account);if(legacy!==null&&current!==inventoryMarker&&current===legacy.raw)localStorage.setItem(LEDGER_ROOT+account,inventoryMarker);}catch(_){}
+     if(ledgerAccountMatches(account))ledger=rows;
+     resolve(output?.value);
+    };
+    tx.onabort=()=>reject(failure||Error('Inventory database write failed ('+(tx.error?.name||'transaction aborted')+'). Existing inventory retained.'));
+    tx.onerror=()=>{}; // onabort supplies the transaction error, not an early success.
+   }catch(e){reject(e);}
+  }));
+ }
+ // Change callbacks return {rows,value} to commit or {value} to leave unchanged.
+ // The same API supports older WebViews without IndexedDB using the existing local storage writer.
+ function inventoryAccess(account,change){
+  if(inventoryDBAvailable()){
+   const task=inventoryQueue.then(()=>databaseInventoryOperation(account,change));
+   inventoryQueue=task.catch(()=>{});return task;
+  }
+  if(!ledgerAccountMatches(account)||!reloadInventory())throw Error('Cannot read inventory. Existing inventory retained.');
+  const previous=ledger,output=change(ledger)||{};
+  if(output.rows!==undefined){ledger=output.rows;if(!saveLedger()){ledger=previous;throw Error(lastLedgerSaveError||'Could not save inventory.');}}
+  return output.value;
+ }
+ function inventoryResult(operation,success,failure){
+  try{const result=operation();return result&&typeof result.then==='function'?result.then(success,failure):success(result);}
+  catch(e){return failure(e);}
+ }
+ function reportInventoryStorage(e){message(String(e?.message||'Inventory storage failed. Existing inventory retained.').slice(0,240),true);return false;}
  function remainingQty(entry){return Math.max(0,entry.qty);}
  function rewardKey(entry){const id=catalogItemId(entry.name,entry.itemId);return id?'id:'+id:'name:'+normalizeItemName(entry.name);}
  function getPrice(name,id){
@@ -1177,7 +1253,7 @@
   $('finds-rows').innerHTML=findsRows.map(row=>`<article class="cti-find-card"><div class="cti-find-image">${row.id?`<img loading="lazy" width="76" height="76" alt="" src="/images/items/${row.id}/medium.png">`:'🎁'}<span class="cti-find-count">×${row.qty.toLocaleString()}</span></div><strong class="cti-find-name">${renderMarketItemName(row)}</strong><div class="cti-find-prices"><span>Each <b>${row.unit===null?'Unpriced':money(row.unit)}</b></span><span>Total <b>${row.total===null?'Unpriced':money(row.total)}</b></span></div></article>`).join('')||'<div class="cti-empty">No recorded Torn items yet.</div>';
 
  }
- window.addEventListener('storage',e=>{if(e.key===LEDGER_ROOT+accountId&&reloadInventory())renderLedger();if(e.key===ORNAMENT_ROOT+accountId&&identityFromPage()?.id===accountId)loadOrnaments();});
+ window.addEventListener('storage',e=>{if(e.key===LEDGER_ROOT+accountId&&accountValid(accountId))inventoryResult(()=>inventoryAccess(accountId,()=>({})),renderLedger,reportInventoryStorage);if(e.key===ORNAMENT_ROOT+accountId&&identityFromPage()?.id===accountId)loadOrnaments();});
  $('inventory-toggle').addEventListener('click',()=>{const open=panel.classList.toggle('cti-open');$('inventory-toggle').textContent='📦 Inventory '+(open?'▴':'▾');$('inventory-toggle').setAttribute('aria-expanded',String(open));if(open)safeTask('Inventory opened',refreshInventoryOnOpen);});
  let rewardRefreshTimer=null;
  function refreshAfterReward(){
@@ -1188,8 +1264,12 @@
  function refreshInventoryOnOpen(){
   refreshIdentity();
   if(!accountValid(accountId)||identityFromPage()?.id!==accountId)return;
-  reloadInventory();refreshCatalogFromLocal();renderLedger();catalogStatus();loadOrnaments();readNativeOrnaments();syncSavedLogKey();
-  void maybeSyncLogs();void maybeRefreshCatalog();
+  const owner=accountId;
+  return inventoryResult(()=>inventoryAccess(owner,()=>({})),()=>{
+   if(!ledgerAccountMatches(owner))return;
+   refreshCatalogFromLocal();renderLedger();catalogStatus();loadOrnaments();readNativeOrnaments();syncSavedLogKey();
+   void maybeSyncLogs();void maybeRefreshCatalog();
+  },e=>{reportInventoryStorage(e);void maybeSyncLogs();});
  }
  
  // Inline two-step confirmation: never clear another account's inventory on an identity change.
@@ -1203,15 +1283,13 @@
   $('clear-no').focus();
  });
  $('clear-no').addEventListener('click',()=>{cancelClear();message('Clear cancelled. Your inventory is unchanged.');});
- $('clear-yes').addEventListener('click',()=>{
+ $('clear-yes').addEventListener('click',async()=>{
   const current=identityFromPage(),id=clearPendingFor;
   if(!id||!current||!accountValid(id)||current.id!==id||accountId!==id||clearPendingYear!==selectedLogYear()){cancelClear();message('Account changed or could not be verified. Inventory was not cleared.',true);return;}
-  try{
-   if(!reloadInventory())throw Error('Inventory unavailable');
-   const kept=ledger.filter(r=>new Date(r.date).getUTCFullYear()!==clearPendingYear);
-   const previous=ledger;ledger=kept;if(!saveLedger()){ledger=previous;throw Error('Storage unavailable');}
-  }catch(_){cancelClear();message('Could not clear inventory: browser storage is unavailable.',true);return;}
-  logSyncEpoch++;activeLogLease?.wake?.();
+  const year=clearPendingYear;logSyncEpoch++;activeLogLease?.wake?.();
+  try{await inventoryAccess(id,rows=>({rows:rows.filter(r=>new Date(r.date).getUTCFullYear()!==year)}));}
+  catch(e){cancelClear();reportInventoryStorage(e);return;}
+  if(!ledgerAccountMatches(id))return;
   cancelClear();renderLedger();message('Selected event year cleared for Torn account #'+id+'.'+(readSavedLogKey(id)?' Automatic log sync can restore logged rewards.':''));
  });
  // Resolve identity from Torn's page bootstrap and fail closed on absent identity.
@@ -1231,13 +1309,12 @@
  refreshIdentity();
  const identityTimer=setInterval(()=>safeTask('Account',refreshIdentity),2500);
  function uniqueEntry(type,name,qty,bucks,signature,itemId=''){
-  if(!identity||!reloadInventory()||ledger.length>=10000)return false;
-  if(isOrnamentCount(name)||!TYPES.includes(type)||!Number.isInteger(qty)||qty<=0||qty>9999)return false;
-  const entryId=('auto:'+signature).slice(0,1024);
-  if(ledger.some(e=>e.id===entryId||(e.id.length===100&&entryId.startsWith(e.id))))return false;
-  ledger.push({itemId:/^\d{1,8}$/.test(String(itemId))?String(itemId):'',id:entryId,date:new Date().toISOString(),type,name:String(name||'').slice(0,100),qty,bucks,source:'auto'});
-  if(saveLedger()){renderLedger();refreshAfterReward();message('Recorded: '+type+(name?' — '+name:'')+' ×'+qty);return true;}
-  ledger.pop();return false;
+  const owner=accountId;if(!identity||!ledgerAccountMatches(owner)||isOrnamentCount(name)||!TYPES.includes(type)||!Number.isInteger(qty)||qty<=0||qty>9999)return false;
+  const entryId=('auto:'+signature).slice(0,1024),at=new Date().toISOString();
+  return inventoryResult(()=>inventoryAccess(owner,rows=>{
+   if(rows.length>=10000||rows.some(e=>e.id===entryId||(e.id.length===100&&entryId.startsWith(e.id))))return {value:false};
+   return {rows:rows.concat({itemId:/^\d{1,8}$/.test(String(itemId))?String(itemId):'',id:entryId,date:at,type,name:String(name||'').slice(0,100),qty,bucks,source:'auto'}),value:true};
+  }),committed=>{if(committed&&ledgerAccountMatches(owner)){renderLedger();refreshAfterReward();message('Recorded: '+type+(name?' — '+name:'')+' ×'+qty);return true;}return false;},reportInventoryStorage);
  }
  // Explicit, newly added outcome messages only. No map-disappearance or shop-stock inference.
  const REWARD_WINDOW=30000, REWARD_WAIT=4500;
@@ -1363,9 +1440,19 @@
   return remaining;
  }
  function addRewardCredit(r,channel,now){rewardCredits.push({key:evidenceKey(r),left:r.qty,channel,at:now});}
+ let evidenceQueue=Promise.resolve();
+ function queueRewardWork(work){
+  if(!inventoryDBAvailable())return work();
+  const result=evidenceQueue.then(work);evidenceQueue=result.catch(()=>{});return result;
+ }
  function recordTextReward(r,now){
-  const qty=consumeRewardCredit(r,'response',now);if(!qty)return;
-  if(uniqueEntry(r.type,r.name,qty,r.bucks,'text:'+rewardRun+':'+(++rewardSeq),r.itemId))addRewardCredit({...r,qty},'text',now);
+  const owner=accountId;
+  return queueRewardWork(()=>{if(!ledgerAccountMatches(owner))return;
+   const before=rewardCredits.map(x=>({...x})),qty=consumeRewardCredit(r,'response',now);if(!qty)return;
+   return inventoryResult(()=>uniqueEntry(r.type,r.name,qty,r.bucks,'text:'+rewardRun+':'+(++rewardSeq),r.itemId),ok=>{
+    if(ledgerAccountMatches(owner)){if(ok)addRewardCredit({...r,qty},'text',now);else rewardCredits=before;}
+   },e=>{if(ledgerAccountMatches(owner))rewardCredits=before;reportInventoryStorage(e);});
+  });
  }
  function scanActiveReward(){
   if(!rewardContext()||!document.querySelector('.items-layer'))return;
@@ -1538,7 +1625,8 @@
  #${ID}-panel .ct-typo-card,#${ID}-hints-panel .ct-typo-card{cursor:pointer;min-height:44px;touch-action:manipulation;border-width:2px} 
  #${ID}-panel .ct-typo-card:active,#${ID}-hints-panel .ct-typo-card:active{filter:brightness(1.25)}
  [data-northstar-garland-row]{outline:3px solid #53ff72!important;outline-offset:0!important;box-shadow:0 0 0 2px #073315,0 0 12px 2px #39ff76!important}
- [data-northstar-claw-target], [data-northstar-garland-tile]{outline:4px solid #8aff00!important;outline-offset:-4px!important;box-shadow:inset 0 0 0 6px #042b0a,0 0 0 2px #0a3010,0 0 13px 3px #58ff00!important}
+ [data-northstar-claw-target="pending"]{outline:4px solid #29b6ff!important;outline-offset:-4px!important;box-shadow:inset 0 0 0 6px #072747,0 0 0 2px #124e91,0 0 13px 3px #2998ff!important}
+ [data-northstar-claw-target="clicked"], [data-northstar-garland-tile]{outline:4px solid #8aff00!important;outline-offset:-4px!important;box-shadow:inset 0 0 0 6px #042b0a,0 0 0 2px #0a3010,0 0 13px 3px #58ff00!important}
  /* Suppress obsolete floating panels from an accidentally retained older Compass copy. */
  [id^="bftd-ct-v"][id$="-decoder"]{display:none!important}
  #${ID}-chest-inline{border-top:1px solid var(--ct-theme-border,#445b69);padding:7px 10px;background:var(--ct-theme-surface,#1b3441);color:var(--ct-theme-text,#d8f5e1)}
@@ -2454,10 +2542,10 @@
  // No image payloads, hidden game state, game requests, or automated clicks.
  const clawPngHead='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAMAAABHPGVmAA';
  const clawNonTargets=["ADAFBMVEUAAADuy","ADAFBMVEUAAADu4","ADAFBMVEUAAADms","ADAFBMVEUAAADjr","ADAFBMVEUAAADj4","ADAFBMVEUAAADSx","ADAFBMVEUAAADPy","ADAFBMVEUAAADOx","ADAFBMVEUAAADLx","ADAFBMVEUAAADKq","ADAFBMVEUAAADCS","ADAFBMVEUAAAD03","ADAFBMVEUAAACun","ADAFBMVEUAAACnk","ADAFBMVEUAAACmg","ADAFBMVEUAAACSe","ADAFBMVEUAAACGL","ADAFBMVEUAAAC1U","ADAFBMVEUAAAC0w","ADAFBMVEUAAAByX","ADAFBMVEUAAABsX","ADAFBMVEUAAAB7g","ACzVBMVEUAAACTM","AC9FBMVEUAAADlw","AC9FBMVEUAAAD67","AC9FBMVEUAAACnR","AC91BMVEUAAADy2","AC91BMVEUAAADrw","AC91BMVEUAAADlt","AC91BMVEUAAADl5","AC91BMVEUAAADgp","AC91BMVEUAAADgo","AC91BMVEUAAADak","AC91BMVEUAAADKx","AC91BMVEUAAADJn","AC91BMVEUAAAD9+","AC91BMVEUAAAD57","AC91BMVEUAAAD16","AC91BMVEUAAAClR","AC91BMVEUAAACdN","AC91BMVEUAAAC0R","AC91BMVEUAAABxW","AC8VBMVEUAAADKe","AC8VBMVEUAAADKc","AC7lBMVEUAAACXN","AC/VBMVEUAAADy1","AC/VBMVEUAAADw7","AC/VBMVEUAAADvz","AC/VBMVEUAAADu6","AC/VBMVEUAAADsx","AC/VBMVEUAAADrx","AC/VBMVEUAAADr1","AC/VBMVEUAAADpv","AC/VBMVEUAAADnt","AC/VBMVEUAAADe6","AC/VBMVEUAAADc2","AC/VBMVEUAAADVg","AC/VBMVEUAAADOv","AC/VBMVEUAAADLh","AC/VBMVEUAAADFV","AC/VBMVEUAAADEx","AC/VBMVEUAAAD68","AC/VBMVEUAAAD28","AC/VBMVEUAAACup","AC/VBMVEUAAACQN","AC/VBMVEUAAAC0p","AC/VBMVEUAAAC0l","AC/VBMVEUAAABsX","AC/VBMVEUAAABpe","AC/VBMVEUAAAB2V","AC/VBMVEUAAAB/e","AC+lBMVEUAAADy1","AC+lBMVEUAAADt5","AC+lBMVEUAAADj4","AC+lBMVEUAAADf0","AC+lBMVEUAAADcr","AC+lBMVEUAAADal","AC+lBMVEUAAADLv","AC+lBMVEUAAADJx","AC+lBMVEUAAAD9+","AC+lBMVEUAAACnl","AC+lBMVEUAAACWM","AC+lBMVEUAAACMh","AC+lBMVEUAAAC+Y"];
- let clawMarked=new Set(),clawLegacySeen=false;
+ let clawMarked=new Set(),clawLegacySeen=false,clawScopeNode=null,clawSlots=new Map(),clawClicked=new Map();
  function clearClawGuide(reset=false){
   for(const img of clawMarked)img.removeAttribute('data-northstar-claw-target');
-  clawMarked.clear();if(reset)clawLegacySeen=false;
+  clawMarked.clear();clawSlots.clear();if(reset){clawLegacySeen=false;clawScopeNode=null;clawClicked.clear();}
  }
  function clawImageLabel(img){
   const src=img.getAttribute('src')||'';
@@ -2467,18 +2555,35 @@
   if(/(?:^|[^a-z])(?:bird|fish|rabbit|hamster|horse|pig|cow|sheep|mouse|rat|insect|reptile|snake|frog|bear|fox|deer|animal-other)(?:[^a-z]|$)/.test(label))return 'other';
   return '';
  }
+ function markClawClicked(event){
+  if(!event?.isTrusted||!townPrefs.clawHints||!active()||!clawScopeNode)return;
+  const target=event.target;let img=clawMarked.has(target)?target:null;
+  if(!img){const cell=target?.closest?.('[class^="cell"],[class*=" cell___"],[class*=" cell "]');if(cell){const matches=[...clawMarked].filter(n=>cell.contains(n));if(matches.length===1)img=matches[0];}}
+  if(!img||img.getAttribute('data-northstar-claw-target')!=='pending')return;
+  const slot=clawSlots.get(img);if(!slot||slot.src!==(img.getAttribute('src')||''))return;
+  clawClicked.set(slot.index,slot.src);img.setAttribute('data-northstar-claw-target','clicked');
+  // Passive feedback for the actual user's click. No game events are generated.
+ }
  function observeClaw(node){
   if(!townPrefs.clawHints||!active()||!node){clearClawGuide(true);return;}
   const scope=node.closest?.('[class*="ctMiniGameWrapper"],[class*="miniGameWrapper"]')||node;
+  if(scope!==clawScopeNode){clearClawGuide(true);clawScopeNode=scope;}
   const selector='[class^="cell"] img,[class*=" cell___"] img,[class*=" cell "] img';
-  const images=[...new Set(scope.querySelectorAll(selector))].filter(img=>isDrawn(img)&&!img.closest?.('[hidden],[aria-hidden="true"],.items-layer,[disabled],[aria-disabled="true"]'));
-  const records=images.map(img=>{const src=img.getAttribute('src')||'';return {img,src,label:clawImageLabel(img),known:src.startsWith(clawPngHead)&&clawNonTargets.some(id=>src.startsWith(clawPngHead+id))};});
+  const images=[...new Set(scope.querySelectorAll(selector))];
+  const records=images.map((img,index)=>{const src=img.getAttribute('src')||'';return {img,index,src,label:clawImageLabel(img),known:src.startsWith(clawPngHead)&&clawNonTargets.some(id=>src.startsWith(clawPngHead+id))};});
   if(records.some(x=>x.known))clawLegacySeen=true;
-  const next=new Set(records.filter(x=>x.label==='target'||(!x.label&&clawLegacySeen&&x.src.startsWith(clawPngHead)&&!x.known)).map(x=>x.img));
+  for(const [index,src] of clawClicked)if(records[index]?.src!==src)clawClicked.delete(index);
+  const next=new Set();clawSlots.clear();
+  for(const r of records){
+   const clicked=clawClicked.get(r.index)===r.src&&clawClicked.has(r.index);
+   if(!isDrawn(r.img)||r.img.closest?.('[hidden],[aria-hidden="true"],.items-layer')||(!clicked&&r.img.closest?.('[disabled],[aria-disabled="true"]')))continue;
+   if(r.label!=='target'&&(r.label||!clawLegacySeen||!r.src.startsWith(clawPngHead)||r.known))continue;
+   next.add(r.img);clawSlots.set(r.img,{index:r.index,src:r.src});const state=clicked?'clicked':'pending';if(r.img.getAttribute('data-northstar-claw-target')!==state)r.img.setAttribute('data-northstar-claw-target',state);
+  }
   for(const img of clawMarked)if(!next.has(img))img.removeAttribute('data-northstar-claw-target');
-  for(const img of next)if(!clawMarked.has(img))img.setAttribute('data-northstar-claw-target','true');
   clawMarked=next;
  }
+ document.addEventListener('click',markClawClicked,true);
  function refreshMiniGame(){
   if(!chestInline.hidden){clearClawGuide(true);clearGarlandGuide();liveHints.hidden=true;syncHelperSlot();return;}
   if(!townPrefs.autoGameHints||!active()){clearClawGuide(true);clearGarlandGuide();liveHints.hidden=true;syncHelperSlot();return;}
@@ -3400,26 +3505,30 @@
   if(!combined.size)return;
   const serverId=String(data.transactionId??data.rewardId??cell?.rewardId??trigger?.rewardId??'');
   const transaction=/^[a-z0-9_-]{1,120}$/i.test(serverId)?'server:'+serverId:'request:'+request.token;
-  if(!request.token||recordedTransactions.has(transaction)||!reloadInventory())return;
-  // Preserve confirmed transaction identities even when their items have been locally removed.
-  if(ledger.some(e=>e.id.startsWith('auto:reward:'+transaction+':')))return;
-  const now=Date.now();pruneRewardEvidence(now);
-  let bucks=kind==='Christmas Bucks purchase'?Number(data.bucksSpent??data.christmasBucksSpent??0):0;
-  if(!Number.isSafeInteger(bucks)||bucks<0||bucks>999999)bucks=0;
-  const staged=[],creditsBefore=rewardCredits.map(x=>({...x}));
-  for(const r of combined.values()){
-   const qty=consumeRewardCredit(r,'text',now),matched=r.qty-qty;
-   if(qty)staged.push({itemId:r.itemId,id:'auto:reward:'+transaction+':'+r.itemId,date:new Date().toISOString(),type:r.type,name:r.name,qty,bucks,source:'auto'});
-   if(qty)bucks=0;
-   // Credit only quantities not already matched with a committed UI message.
-   if(qty)addRewardCredit({...r,qty},'response',now);
-  }
-  if(staged.length){
-   const length=ledger.length;if(length+staged.length>10000){rewardCredits=creditsBefore;return;}
-   ledger.push(...staged);if(!saveLedger()){ledger.splice(length);rewardCredits=creditsBefore;return;}
-   renderLedger();refreshAfterReward();message('Recorded '+staged.reduce((n,r)=>n+r.qty,0)+' confirmed Christmas Town item(s).');
-  }
-  recordedTransactions.set(transaction,now);
+  if(!request.token)return;
+  const owner=accountId,now=Date.now();
+  return queueRewardWork(()=>{
+   if(!ledgerAccountMatches(owner)||recordedTransactions.has(transaction))return;
+   let creditsBefore=null;
+   return inventoryResult(()=>inventoryAccess(owner,rows=>{
+    if(rows.some(e=>e.id.startsWith('auto:reward:'+transaction+':')))return {value:0};
+    pruneRewardEvidence(now);
+    let bucks=kind==='Christmas Bucks purchase'?Number(data.bucksSpent??data.christmasBucksSpent??0):0;
+    if(!Number.isSafeInteger(bucks)||bucks<0||bucks>999999)bucks=0;
+    const staged=[];creditsBefore=rewardCredits.map(x=>({...x}));
+    for(const r of combined.values()){
+     const qty=consumeRewardCredit(r,'text',now);
+     if(qty)staged.push({itemId:r.itemId,id:'auto:reward:'+transaction+':'+r.itemId,date:new Date(now).toISOString(),type:r.type,name:r.name,qty,bucks,source:'auto'});
+     if(qty){bucks=0;addRewardCredit({...r,qty},'response',now);}
+    }
+    if(rows.length+staged.length>10000)throw Error('Inventory record limit reached.');
+    return staged.length?{rows:rows.concat(staged),value:staged.reduce((n,r)=>n+r.qty,0)}:{value:0};
+   }),count=>{
+    if(!ledgerAccountMatches(owner))return;
+    if(count){renderLedger();refreshAfterReward();message('Recorded '+count+' confirmed Christmas Town item(s).');}
+    recordedTransactions.set(transaction,now);
+   },e=>{if(ledgerAccountMatches(owner)&&creditsBefore)rewardCredits=creditsBefore;reportInventoryStorage(e);});
+  });
  }
  responseHandler=(args,responsePromise)=>{
   if(!active())return;
@@ -3928,7 +4037,7 @@
     if(!Array.isArray(response.log))throw Error('Unexpected Torn API log format.');
     for(const log of response.log){
      if(!log||typeof log!=='object')throw Error('Malformed log record. Inventory unchanged.');
-     const ts=Number(log.timestamp);if(!Number.isSafeInteger(ts)||ts<=0)throw Error('Malformed log timestamp. Inventory unchanged.');if(ts<bounds.from||ts>bounds.to)continue;
+     const ts=Number(log.timestamp);if(!Number.isSafeInteger(ts)||ts<=0)throw Error('Malformed log timestamp. Inventory unchanged.');if(ts<bounds.from||ts>bounds.to||new Date(ts*1000).getUTCFullYear()!==year)continue;
      const result=decodeChristmasLog(log);if(result.unsupported)unknown.add(String(log.details?.title||'Unrecognised log').slice(0,100));
      const fingerprint=JSON.stringify([ts,log.details?.id,log.details?.title,result.rows.map(r=>[r.id,r.qty,r.type,r.bucks])]);
      if(seenLogs.has(String(log.id))&&seenLogs.get(String(log.id))!==fingerprint)throw Error('Conflicting duplicate log ID. Inventory unchanged.');
@@ -3953,13 +4062,15 @@
    checkpoint('Validating complete scan'); // persist incomplete scan too
    if(!complete)throw Error('Scan limit reached; inventory unchanged.');if(unknown.size)throw Error('Unrecognised reward logs: '+[...unknown].slice(0,5).join('; ')+'. Inventory unchanged.');
    if(year<new Date(scanTime).getUTCFullYear()&&!seenLogs.size)throw Error('No logs returned for '+year+'. Torn may not make this period available. Saved history retained.');
-   await requestGuard();guard();if(!reloadInventory())throw Error('Cannot read inventory.');
-   const result=rebuildLogInventory(ledger,[...found.values()],bounds.from,bounds.to);
-   if(!result)throw Error('The rebuild exceeds storage limits. Inventory unchanged.');
-   const previous=ledger;ledger=result.entries;if(!saveLedger()){ledger=previous;throw Error('Could not save rebuilt inventory. '+lastLedgerSaveError);}
-   for(const [k,v] of pendingRewards)if(v.at<=bounds.to*1000+999)pendingRewards.delete(k);
+   await requestGuard();guard();
+   const result=await inventoryAccess(account,rows=>{
+    guard();const rebuilt=rebuildLogInventory(rows,[...found.values()],bounds.from,bounds.to);
+    if(!rebuilt)throw Error('The rebuild exceeds storage limits. Inventory unchanged.');
+    return {rows:rebuilt.entries,value:rebuilt};
+   });
+   if(ledgerAccountMatches(account))for(const [k,v] of pendingRewards)if(v.at<=bounds.to*1000+999)pendingRewards.delete(k);
    outcome={...outcome,lastError:'',logDecoder:4,lastSuccess:Date.now(),through:bounds.to,finalYear:bounds.to===end&&scanTime>=end*1000+60000?year:0};
-   checkpoint('Completed');renderLedger();void maybeRefreshCatalog();logSyncSummary('Synced');logStatus('Updated '+year+' from '+seenLogs.size+' Christmas Town logs: '+result.confirmed+' confirmed items. Reopen Inventory or refresh the page to check again.');
+   checkpoint('Completed');if(!ledgerAccountMatches(account)||selectedLogYear()!==year)return;renderLedger();void maybeRefreshCatalog();logSyncSummary('Synced');logStatus('Updated '+year+' from '+seenLogs.size+' Christmas Town logs: '+result.confirmed+' confirmed items. Reopen Inventory or refresh the page to check again.');
 
 
   }catch(e){
