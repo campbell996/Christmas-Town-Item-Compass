@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.7.32
+// @version      1.7.37
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -15,7 +15,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.7.32',ID='bftd-ct-v1732',STORE='bftd-ct-inline-v110';
+ var VERSION='1.7.37',ID='bftd-ct-v1737',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -347,11 +347,7 @@
  #${ID}-panel .cti-alert{margin:7px 0;font-size:12px;color:#bfe7bf}
  #${ID}-panel .cti-alert[data-error=true]{color:#ffc6c6}
  #${ID}-panel .cti-heading{display:block;margin:12px 0 5px}
- #${ID}-panel .cti-clear-zone{border-top:1px solid var(--ct-theme-border,#445b69);padding-top:12px;margin-top:12px;display:flex;flex-direction:column;align-items:flex-start;gap:9px}
- #${ID}-panel .cti-clear-zone .cti-danger{border-color:#d47b7b;background:#5a2730;color:#fff}
- #${ID}-panel .cti-confirm{border:1px solid #b66b6b;border-radius:6px;padding:10px;background:#422832;width:100%}
- #${ID}-panel .cti-confirm[hidden]{display:none}
- #${ID}-panel .cti-confirm-actions{display:flex;gap:8px;margin-top:8px}
+ #${ID}-panel .cti-export-zone{border-top:1px solid var(--ct-theme-border,#445b69);padding-top:12px;margin-top:12px;display:flex;align-items:center;gap:9px}
  #${ID}-panel .bftd-note{color:var(--ct-theme-muted,#afc4cf);margin:9px 0 0;line-height:1.4}
  #${ID}-compass{position:absolute;left:5px;top:4px;z-index:10002;pointer-events:none;width:43px;height:43px;display:none;align-items:center;justify-content:center;border:2px solid var(--bftd-compass-color,#ffffff);border-radius:50%;background:var(--ct-theme-panel,#101b27e8);box-shadow:0 2px 8px #0009;color:var(--bftd-compass-color,#ffffff)}
  #${ID}-compass .bftd-needle{display:block;width:28px;height:28px;transform:rotate(0deg);transition:transform .09s linear}
@@ -513,6 +509,9 @@
   const focused=typeof document.hasFocus==='function'&&document.hasFocus();
   return focused||(isPDA&&lastPDAInteraction>0&&Date.now()-lastPDAInteraction<60000);
  }
+ // Visual rendering is independent from trusted input/focus. Hidden tabs keep
+ // their last valid DOM state; only visible Christmas Town pages sample the DOM.
+ function visualPageActive(){return onRoute()&&!runtime.suspended&&!document.hidden&&document.visibilityState!=='hidden';}
  function itemType(el){const img=el.querySelector('img');if(!img)return null;const raw=(img.currentSrc||img.getAttribute('src')||'').toLowerCase();const extra=[img.alt,img.title,el.title,el.getAttribute('data-type')].filter(Boolean).join(' ').toLowerCase();const s=raw+' '+extra;
   if(/\/combinationchest\/|combination.?chest|combo.?chest/.test(s))return 'comboChest';
   if(/\/keys\/|(?:bronze|silver|gold(?:en)?)\s*key|key\s*(?:bronze|silver|gold)/.test(s)){if(/bronze/.test(s))return 'bronzeKey';if(/silver/.test(s))return 'silverKey';if(/gold/.test(s))return 'goldKey';return null;}
@@ -576,7 +575,7 @@
   return true;
  }
  function clearRing(el){el.removeAttribute('data-bftd-ct-type');el.removeAttribute('data-bftd-ct-nearest');el.style.removeProperty('--bftd-item-color');el.style.removeProperty('--bftd-ring-offset');}
- function scan(){if(!onRoute()){panel.hidden=true;compass.style.display='none';priorTarget=null;return;}if(!document.hidden)mountPanel();if(!active()){compass.style.display='none';priorTarget=null;return;}
+ function scan(){if(!onRoute()){panel.hidden=true;compass.style.display='none';priorTarget=null;return;}if(!visualPageActive())return;mountPanel();
   const root=gameRoot();if(!root){compass.style.display='none';return;}const layers=[...root.querySelectorAll('.items-layer')];
   if(!layers.length){compass.style.display='none';priorTarget=null;return;}
   // Scan every .items-layer .ct-item in the active map DOM; do not
@@ -600,7 +599,7 @@
   }
   if(!position)position=playerPosition(layer);
   const placed=placeCompass(nearest?.el.closest('.items-layer')||layer);compass.style.display=placed?'flex':'none';
-  if(nearest){if(nearest.el!==priorTarget)ding(nearest.type);priorTarget=nearest.el;nearest.el.dataset.bftdCtNearest='true';const deg=Math.atan2(nearest.y-position.y,nearest.x-position.x)*180/Math.PI;compass.querySelector('.bftd-needle').style.transform=`rotate(${deg}deg)`;compass.style.setProperty('--bftd-compass-color',settings.colors[nearest.type]||'#ffffff');compass.style.opacity='1';compass.title='';}
+  if(nearest){if(nearest.el!==priorTarget&&active())ding(nearest.type);priorTarget=nearest.el;nearest.el.dataset.bftdCtNearest='true';const deg=Math.atan2(nearest.y-position.y,nearest.x-position.x)*180/Math.PI;compass.querySelector('.bftd-needle').style.transform=`rotate(${deg}deg)`;compass.style.setProperty('--bftd-compass-color',settings.colors[nearest.type]||'#ffffff');compass.style.opacity='1';compass.title='';}
   else{priorTarget=null;compass.querySelector('.bftd-needle').style.transform='rotate(0deg)';compass.style.setProperty('--bftd-compass-color','#ffffff');compass.style.opacity='.85';}
  }
  // Ledger v1.2.4: page-verified identity, passive explicit reward confirmations and local backup.
@@ -608,7 +607,7 @@
  const LEDGER_ROOT='ct-compass-ledger-v121:',PRICE_ROOT='ct-compass-prices-v121:'; // Preserve existing saved ledgers
  const LOG_KEY_ROOT='northstar-log-key-v1:',LOG_SYNC_ROOT='northstar-log-sync-v1:',LOG_DROPDOWN_KEY='northstar-log-dropdown-v1',LOG_YEAR_ROOT='northstar-log-year-v1:';
  let logKeyAccount='',logSyncEpoch=0,activeLogLease=null;
- const TYPES=['Mystery gift','Bronze chest','Silver chest','Gold chest','Combination chest','Unclassified chest','Bronze key','Silver key','Gold key','Other reward','Christmas Bucks purchase','Coupon exchange','Santa gift','Spin The Wheel','Present Pick'];
+ const TYPES=['Mystery gift','Bronze chest','Silver chest','Gold chest','Combination chest','Unclassified chest','Bronze key','Silver key','Gold key','Unclassified key','Other reward','Christmas Bucks purchase','Coupon exchange','Santa gift','Spin The Wheel','Present Pick'];
  const money=n=>'$'+Math.round(Number(n)||0).toLocaleString('en-US');
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const amount=n=>Number.isFinite(Number(n))&&Number(n)>=0?Number(n):0;
@@ -628,9 +627,17 @@
 
  runtime.phase='inventory';
  const inv=document.createElement('div'); inv.className='cti-drawer';inv.innerHTML=`
- <strong>🎁 Collected items, chests & Christmas Bucks purchases</strong>
- <p class="cti-muted">Records survive browser restarts and are locked to the active Torn account detected from this page. This is a locally tracked reward inventory, not a snapshot of current Torn inventory. Only explicit reward confirmations are auto-recorded; merely seeing an item never counts as collecting it.</p>
+ <details id="${ID}-log-refresh" class="cti-log-refresh" open><summary>Optional API | Recommended <span id="${ID}-log-summary-state" class="cti-muted"></span></summary>
  <div class="cti-controls"><strong id="${ID}-account-state" class="cti-muted">Detecting logged-in account…</strong></div>
+ <p class="cti-muted"><strong>An API key is not required to use NorthStar.</strong> Without one, rewards are tracked automatically as you play and item values are estimated using the free public catalog.</p>
+ <p class="cti-muted"><strong>Why add a key?</strong> NorthStar can check its inventory against your official Torn activity logs to recover missed rewards, correct quantities and remove duplicates. It also switches exclusively to Torn's official item market values.</p>
+ <a id="${ID}-log-create-key" class="cti-create-key" href="https://www.torn.com/preferences.php#tab=api?step=addNewKey&amp;title=Christmas%20Town%20NorthStar&amp;user=log&amp;logIds=210&amp;torn=items" target="_blank" rel="noopener noreferrer">Create custom API key &#8599;</a><p class="cti-muted">This opens Torn's key creation page requesting Christmas Town activity logs (user &rarr; log, category 210) and public item data (torn &rarr; items). Review the permissions, copy the key below and select Save Key. A full-access key is not needed. <a href="https://www.torn.com/api.html" target="_blank" rel="noopener noreferrer">Manual key builder</a></p>
+ <label>API key <input id="${ID}-log-key" type="password" autocomplete="off" spellcheck="false" maxlength="64" placeholder="Enter your own API key"><button type="button" id="${ID}-log-save-key">Save Key</button><button type="button" id="${ID}-log-forget-key">Forget Key</button></label><div id="${ID}-log-key-state" class="cti-muted" role="status" aria-live="polite"></div>
+ <p class="cti-muted"><strong>On-demand log updates:</strong> With a saved key, logs are checked when you open Inventory or load/reload Christmas Town on PC or PDA. Saving a key also starts a check. There are no scheduled log scans, and confirmed pickups update the local inventory without making log requests. Multiple triggers during the same scan are combined. An ongoing scan waits for the visible page to return instead of stopping on a temporary background switch. Actual Torn API rate-limit cooldowns still apply. Price lookups use cached data and rate limits. Each device uses its own saved key and storage. Use the Event year selector in Inventory to view and scan only that year. 2025 and 2026 rewards and totals are separate; other years are never replaced by a scan. Scans cover December 19 at 09:00 TCT through December 31 at 17:00 TCT of the selected year, or the current time if it is ongoing. Historical availability depends on Torn. Bucks, coupons and bonuses always show the live game. Fully verified results replace unconfirmed rewards in that period; history outside that period is retained. Incomplete or unrecognised results leave the inventory unchanged.</p>
+ <details class="cti-log-refresh"><summary>Christmas Town log types checked</summary><div class="cti-muted">Chest open (legacy), coupon exchange, coupon receive, find item, find key, hat, items, money, ornament, pot deposit item, purchase item, purchase ornament, and reward (legacy). Confirmed key finds count separately in the Keys card. Currency, keys, hats, ornaments and outgoing pot deposits are not counted as market-valued item rewards.</div></details>
+ <p class="cti-muted"><strong>Privacy:</strong> Your key is stored locally for your Torn account, unencrypted, and sent only to Torn. Select Forget Key at any time to stop log syncing and return to free price estimates. Live reward tracking stays enabled.</p>
+ <div id="${ID}-log-progress" role="status" aria-live="polite"></div>
+ <details class="cti-log-refresh"><summary>Last log scan breakdown</summary><div id="${ID}-log-audit" class="cti-muted" style="white-space:pre-wrap;overflow-wrap:anywhere">No completed scan yet.</div><details class="cti-log-refresh"><summary>Item-by-item log diagnostics</summary><p class="cti-muted">Compare item names, quantities and IDs with your Torn activity logs. Item totals are also listed for easy comparison. Original numeric reward fields are retained below each entry. This diagnostic contains only Christmas Town reward fields, not your API key. It does not modify inventory.</p><button type="button" id="${ID}-log-copy-details">Copy item log diagnostics</button><textarea id="${ID}-log-details" readonly rows="10" style="width:100%;box-sizing:border-box;white-space:pre;font:11px monospace" aria-label="Item log diagnostics">Open Inventory or refresh Christmas Town to scan.</textarea></details></details></details>
  <label class="cti-controls">Event year (TCT) <select id="${ID}-log-from" aria-label="Inventory event year">${Array.from({length:new Date().getUTCFullYear()-2003},(_,i)=>new Date().getUTCFullYear()-i).map(y=>`<option value="${y}">${y}</option>`).join('')}</select></label>
  <div id="${ID}-ornament-bonuses" class="cti-cards"></div>
  <div class="cti-cards" id="${ID}-stats"></div>
@@ -638,25 +645,17 @@
  <p class="cti-muted">Automatically looks up each reward item\u2019s market value. Uses Torn\u2019s official catalog exclusively when a key is saved. The public catalog is used only without a saved key. Values are estimates.</p>
  <div class="cti-controls"><span id="${ID}-catalog-state" class="cti-muted" role="status">Checking saved prices…</span></div>
  <p class="cti-muted">No-key source: public third-party spreadsheet catalog. Only the same fixed public catalog is requested; no account details, API keys or reward history are sent. The provider's upstream collection and freshness are not independently verified.</p>
- <details id="${ID}-log-refresh" class="cti-log-refresh" open><summary>Optional API sync &amp; official item values <small>v${VERSION}</small> <span id="${ID}-log-summary-state" class="cti-muted"></span></summary>
- <p class="cti-muted"><strong>An API key is not required to use NorthStar.</strong> Without one, rewards are tracked automatically as you play and item values are estimated using the free public catalog.</p>
- <p class="cti-muted"><strong>Why add a key?</strong> NorthStar can check its inventory against your official Torn activity logs to recover missed rewards, correct quantities and remove duplicates. It also switches exclusively to Torn's official item market values.</p>
- <a id="${ID}-log-create-key" class="cti-create-key" href="https://www.torn.com/preferences.php#tab=api?step=addNewKey&amp;title=Christmas%20Town%20NorthStar&amp;user=log&amp;logIds=210&amp;torn=items" target="_blank" rel="noopener noreferrer">Create custom API key &#8599;</a><p class="cti-muted">This opens Torn's key creation page requesting Christmas Town activity logs (user &rarr; log, category 210) and public item data (torn &rarr; items). Review the permissions, copy the key below and select Save Key. A full-access key is not needed. <a href="https://www.torn.com/api.html" target="_blank" rel="noopener noreferrer">Manual key builder</a></p>
- <label>API key <input id="${ID}-log-key" type="password" autocomplete="off" spellcheck="false" maxlength="64" placeholder="Enter your own API key"><button type="button" id="${ID}-log-save-key">Save Key</button><button type="button" id="${ID}-log-forget-key">Forget Key</button></label><div id="${ID}-log-key-state" class="cti-muted" role="status" aria-live="polite"></div>
- <p class="cti-muted"><strong>On-demand log updates:</strong> With a saved key, logs are checked when you open Inventory or load/reload Christmas Town on PC or PDA. Saving a key also starts a check. There are no scheduled log scans, and confirmed pickups update the local inventory without making log requests. Multiple triggers during the same scan are combined. An ongoing scan waits for the visible page to return instead of stopping on a temporary background switch. Actual Torn API rate-limit cooldowns still apply. Price lookups use cached data and rate limits. Each device uses its own saved key and storage. Choose an event year above to view and scan only that year. 2025 and 2026 rewards and totals are separate; other years are never replaced by a scan. Scans cover December 19 at 09:00 TCT through December 31 at 17:00 TCT of the selected year, or the current time if it is ongoing. Historical availability depends on Torn. Bucks, coupons and bonuses always show the live game. Fully verified results replace unconfirmed rewards in that period; history outside that period is retained. Incomplete or unrecognised results leave the inventory unchanged.</p>
- <details class="cti-log-refresh"><summary>Christmas Town log types checked</summary><div class="cti-muted">Chest open (legacy), coupon exchange, coupon receive, find item, find key, hat, items, money, ornament, pot deposit item, purchase item, purchase ornament, and reward (legacy). Currency, keys, hats, ornaments and outgoing pot deposits are checked but are not counted as market-valued item rewards.</div></details>
- <p class="cti-muted"><strong>Privacy:</strong> Your key is stored locally for your Torn account, unencrypted, and sent only to Torn. Select Forget Key at any time to stop log syncing and return to free price estimates. Live reward tracking stays enabled.</p>
- <div id="${ID}-log-progress" role="status" aria-live="polite"></div>
- <details class="cti-log-refresh"><summary>Last log scan breakdown</summary><div id="${ID}-log-audit" class="cti-muted" style="white-space:pre-wrap;overflow-wrap:anywhere">No completed scan yet.</div><details class="cti-log-refresh"><summary>Item-by-item log diagnostics</summary><p class="cti-muted">Compare item names, quantities and IDs with your Torn activity logs. Item totals are also listed for easy comparison. Original numeric reward fields are retained below each entry. This diagnostic contains only Christmas Town reward fields, not your API key. It does not modify inventory.</p><button type="button" id="${ID}-log-copy-details">Copy item log diagnostics</button><textarea id="${ID}-log-details" readonly rows="10" style="width:100%;box-sizing:border-box;white-space:pre;font:11px monospace" aria-label="Item log diagnostics">Open Inventory or refresh Christmas Town to scan.</textarea></details></details></details>
- <div class="cti-inventory-toolbar"><strong>Items found</strong><label>Sort <select id="${ID}-finds-sort"><option value="total">Total value</option><option value="qty">Quantity</option><option value="unit">Market value</option><option value="name">Name</option></select></label></div>
+ <details id="${ID}-finds" class="cti-log-refresh"><summary>Items found</summary>
+ <div class="cti-inventory-toolbar"><label>Sort <select id="${ID}-finds-sort"><option value="total">Total value</option><option value="qty">Quantity</option><option value="unit">Market value</option><option value="name">Name</option></select></label></div>
  <div class="cti-finds-grid" id="${ID}-finds-rows"></div>
+ </details>
  <details id="${ID}-ornaments" class="cti-log-refresh"><summary>Ornaments <span id="${ID}-ornament-count" class="cti-muted"></span></summary>
  <div id="${ID}-ornament-status" class="cti-muted" role="status">Waiting for your Christmas Town inventory.</div>
  <div class="cti-finds-grid" id="${ID}-ornament-rows"></div>
  </details>
- <p class="cti-muted">Inventory is stored in a dedicated local database for this Torn account (browser storage fallback where unavailable). Automatic log sync can rebuild the selected event on each device with its own accepted key; there is no cloud storage or transfer tool.</p>
+ <p class="cti-muted">Inventory is stored in a dedicated local database for this Torn account (browser storage fallback where unavailable). Automatic log sync can rebuild the selected event on each device with its own accepted key; there is no cloud sync. HTML export is a read-only report.</p>
  <div id="${ID}-notice" class="cti-alert" role="status"></div>
- <div class="cti-clear-zone"><button id="${ID}-clear" class="cti-danger" type="button">Clear Inventory</button><div id="${ID}-clear-confirm" class="cti-confirm" hidden role="group" aria-label="Confirm clearing inventory"><strong>Are you sure?</strong><p class="cti-muted">This will permanently clear the selected event year for your currently logged-in Torn account on this browser. Other event years are retained. This cannot be undone. Saved item prices, compass settings and alert sounds will stay unchanged. If automatic log sync is enabled, the next successful sync will restore logged rewards. Use Forget Key first to keep the inventory cleared.</p><div class="cti-confirm-actions"><button id="${ID}-clear-yes" class="cti-danger" type="button">Yes, clear inventory</button><button id="${ID}-clear-no" type="button">No, keep inventory</button></div></div></div>`;
+ <div class="cti-export-zone"><button id="${ID}-export-html" type="button">Export Inventory HTML</button></div>`;
  panel.append(inv);
  const $=suffix=>panel.querySelector('#'+ID+'-'+suffix);
  const accountState=$('account-state'),stats=$('stats');
@@ -807,6 +806,10 @@
  document.addEventListener('visibilitychange',onCatalogFocus);
  window.addEventListener('storage',e=>{if(e.key===publicCatalogKey||e.key===directCatalogKey){refreshCatalogFromLocal();renderLedger();catalogStatus();}});
  $('finds-sort').addEventListener('change',()=>{findsSort=$('finds-sort').value;findsSortDesc=findsSort!=='name';renderLedger();});
+ const FINDS_OPEN='northstar-finds-open-v1';
+ $('finds').open=readLocal(FINDS_OPEN)==='open';
+ $('finds').addEventListener('toggle',()=>{try{localStorage.setItem(FINDS_OPEN,$('finds').open?'open':'closed');}catch(_){}});
+
 
  function message(s,error=false){notice.textContent=s;notice.dataset.error=String(error);}
  function accountValid(id){return /^\d{1,12}$/.test(String(id));}
@@ -1220,7 +1223,7 @@
    if(r.name||r.itemId){const qty=remainingQty(r);received+=qty;const price=getPrice(r.name,r.itemId);if(price)prized+=price.value*qty;}
   }
   const chestCounts=countChestEvents(shownLedger);
-  const summary=[['Reward items',received],['Chests',Object.values(chestCounts).reduce((n,v)=>n+v,0)],['Keys',typeCounts['Bronze key']+typeCounts['Silver key']+typeCounts['Gold key']]];
+  const summary=[['Reward items',received],['Chests',Object.values(chestCounts).reduce((n,v)=>n+v,0)],['Keys',typeCounts['Bronze key']+typeCounts['Silver key']+typeCounts['Gold key']+typeCounts['Unclassified key']]];
   const existingTests=shownLedger.filter(e=>e.source==='test').length;
   if(existingTests)summary.push(['Existing test entries',existingTests]);
   // Items Found: aggregate by actual Torn item ID wherever available.
@@ -1242,8 +1245,8 @@
    if(row.total!==null){findsTotal+=row.total;findsPriced+=row.qty;}
   }
   const avg=findsPriced?Math.round(findsTotal/findsPriced):null;
-  const summaryCard=([label,val])=>`<div class="cti-card">${esc(label)}<b>${esc(val)}</b>${label==='Chests'?'<small class="cti-muted" style="display:block;line-height:1.5">Combination: '+chestCounts['Combination chest']+' · Gold: '+chestCounts['Gold chest']+' · Silver: '+chestCounts['Silver chest']+' · Bronze: '+chestCounts['Bronze chest']+(chestCounts['Unclassified chest']?' · Unknown: '+chestCounts['Unclassified chest']:'')+'</small>':''}</div>`;
-  stats.innerHTML=`<div class="cti-summary-primary"${existingTests?' data-has-tests="true"':''}>${summary.map(summaryCard).join('')}</div><div class="cti-market-summary">${[['Known market value',money(prized)],['Average priced item value',avg===null?'Unpriced':money(avg)],['Christmas Bucks spent',spent]].map(summaryCard).join('')}<div class="cti-card">Current Christmas Bucks<b id="${ID}-held-bucks">Not shown</b></div><div class="cti-card">Current Exchange Coupons<b id="${ID}-held-coupons">Not shown</b></div></div>`;
+  const summaryCard=([label,val])=>`<div class="cti-card">${esc(label)}<b>${esc(val)}</b>${label==='Chests'?'<small class="cti-muted" style="display:block;line-height:1.5">Combination: '+chestCounts['Combination chest']+' · Gold: '+chestCounts['Gold chest']+' · Silver: '+chestCounts['Silver chest']+' · Bronze: '+chestCounts['Bronze chest']+(chestCounts['Unclassified chest']?' · Unknown: '+chestCounts['Unclassified chest']:'')+'</small>':label==='Keys'?'<small class="cti-muted" style="display:block;line-height:1.5">Gold: '+typeCounts['Gold key']+' · Silver: '+typeCounts['Silver key']+' · Bronze: '+typeCounts['Bronze key']+(typeCounts['Unclassified key']?' · Unknown: '+typeCounts['Unclassified key']:'')+'</small>':''}</div>`;
+  stats.innerHTML=`<div class="cti-summary-primary"${existingTests?' data-has-tests="true"':''}>${summary.map(summaryCard).join('')}</div><div class="cti-market-summary">${[['Market Value',money(prized)],['Average Item Value',avg===null?'Unpriced':money(avg)],['Christmas Bucks spent',spent]].map(summaryCard).join('')}<div class="cti-card">Current Christmas Bucks<b id="${ID}-held-bucks">Not shown</b></div><div class="cti-card">Current Exchange Coupons<b id="${ID}-held-coupons">Not shown</b></div></div>`;
   updateNativeCurrencyCards();
   const findsRows=[...finds.values()].sort((a,b)=>{
    let aValue=a[findsSort],bValue=b[findsSort];
@@ -1272,31 +1275,65 @@
   },e=>{reportInventoryStorage(e);void maybeSyncLogs();});
  }
  
- // Inline two-step confirmation: never clear another account's inventory on an identity change.
- let clearPendingFor='',clearPendingYear=0;
- function cancelClear(){clearPendingFor='';clearPendingYear=0;$('clear-confirm').hidden=true;}
- $('clear').addEventListener('click',()=>{
-  const current=identityFromPage();
-  if(!current||!accountValid(accountId)||current.id!==accountId){cancelClear();message('Cannot verify your current Torn account. Nothing was cleared.',true);return;}
-  clearPendingFor=accountId;clearPendingYear=selectedLogYear();
-  $('clear-confirm').hidden=false;
-  $('clear-no').focus();
- });
- $('clear-no').addEventListener('click',()=>{cancelClear();message('Clear cancelled. Your inventory is unchanged.');});
- $('clear-yes').addEventListener('click',async()=>{
-  const current=identityFromPage(),id=clearPendingFor;
-  if(!id||!current||!accountValid(id)||current.id!==id||accountId!==id||clearPendingYear!==selectedLogYear()){cancelClear();message('Account changed or could not be verified. Inventory was not cleared.',true);return;}
-  const year=clearPendingYear;logSyncEpoch++;activeLogLease?.wake?.();
-  try{await inventoryAccess(id,rows=>({rows:rows.filter(r=>new Date(r.date).getUTCFullYear()!==year)}));}
-  catch(e){cancelClear();reportInventoryStorage(e);return;}
-  if(!ledgerAccountMatches(id))return;
-  cancelClear();renderLedger();message('Selected event year cleared for Torn account #'+id+'.'+(readSavedLogKey(id)?' Automatic log sync can restore logged rewards.':''));
- });
+ // Local, read-only inventory report. Clone only the drawer, never the page or storage.
+ function buildInventoryHtml(){
+  const copy=inv.cloneNode(true);
+  // Remove the complete private/API subtree before serializing anything, even if closed.
+  copy.querySelector('#'+ID+'-log-refresh')?.remove();
+  copy.querySelector('.cti-export-zone')?.remove();
+  copy.querySelector('#'+ID+'-notice')?.remove();
+  // No live actions or credentials in a static report. Keep the selected values visible.
+  for(const el of copy.querySelectorAll('input,textarea,button,script,iframe,object,embed,form'))el.remove();
+  for(const el of copy.querySelectorAll('select')){
+   const live=inv.querySelector('#'+el.id);
+   for(const opt of el.options)opt.toggleAttribute('selected',opt.value===live?.value);
+   el.disabled=true;
+  }
+  for(const el of copy.querySelectorAll('details'))el.open=true;
+  // The report is opened outside Torn, so native relative item image URLs need an absolute origin.
+  for(const img of copy.querySelectorAll('img')){
+   try{
+    const u=new URL(img.getAttribute('src')||'','https://www.torn.com');
+    if(u.protocol!=='https:'||!(u.hostname==='torn.com'||u.hostname.endsWith('.torn.com'))||u.username||u.password||!/^\/images\//i.test(u.pathname))throw Error('Unsupported image');
+    img.src=u.origin+u.pathname;img.removeAttribute('srcset');img.loading='eager';
+   }catch(_){img.replaceWith(document.createTextNode('🎁'));}
+  }
+  for(const el of copy.querySelectorAll('*'))for(const attr of [...el.attributes]){
+   if(/^on/i.test(attr.name)||attr.name==='srcdoc')el.removeAttribute(attr.name);
+  }
+  const shell=document.createElement('main');shell.id=ID+'-panel';shell.className='cti-open';
+  const computed=getComputedStyle(panel);
+  for(const key of ['panel','surface','button','field','border','text','muted','accent','active']){
+   const v=computed.getPropertyValue('--ct-theme-'+key).trim();
+   if(/^#[0-9a-f]{3,8}$/i.test(v)||/^rgba?\([0-9., %]+\)$/i.test(v))shell.style.setProperty('--ct-theme-'+key,v);
+  }
+  shell.appendChild(copy);
+  // Reuse the actual inventory stylesheet, including responsive card layouts.
+  const reportCSS=css.textContent.split('\n').filter(line=>line.includes('#'+ID+'-panel')).join('\n');
+  const title='Christmas Town NorthStar — Inventory '+selectedLogYear();
+  const width=Math.max(280,Math.round(panel.getBoundingClientRect().width)||800);
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src https://torn.com https://*.torn.com; base-uri \'none\'; form-action \'none\'"><title>'+esc(title)+'</title><style>'+reportCSS+'\nbody{margin:0;padding:10px;background:'+(shell.style.getPropertyValue('--ct-theme-panel')||'#1b2630')+'}main{max-width:'+width+'px;margin:0 auto!important}select:disabled{opacity:1} </style></head><body>'+shell.outerHTML+'</body></html>';
+ }
+ function downloadInventoryHtml(){
+  if(!ledgerAccountMatches(accountId)){message('Cannot verify your current Torn account. Export not created.',true);return false;}
+  let url='',link=null;
+  try{
+   // Snapshot what is currently displayed. No new API scan, storage mutation or upload.
+   const html=buildInventoryHtml(),day=new Date().toISOString().slice(0,10);
+   url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
+   link=document.createElement('a');link.href=url;link.download='Christmas_Town_NorthStar_Inventory_'+selectedLogYear()+'_'+day+'.html';link.style.display='none';
+   (document.body||document.documentElement).appendChild(link);link.click();
+   message('HTML inventory download requested.');
+   return true;
+  }catch(_){message('HTML export failed. Please try again.',true);return false;}
+  finally{if(link)link.remove();if(url)setTimeout(()=>URL.revokeObjectURL(url),60000);}
+ }
+ $('export-html').addEventListener('click',downloadInventoryHtml);
  // Resolve identity from Torn's page bootstrap and fail closed on absent identity.
  function refreshIdentity(){
   const next=identityFromPage();
   if(next?.id===accountId){identity=next;return;}
-  logSyncEpoch++;activeLogLease?.wake?.();cancelClear();catalogController?.abort();catalogError='';
+  logSyncEpoch++;activeLogLease?.wake?.();catalogController?.abort();catalogError='';
   identity=next;accountId=next?.id||'';currencyBalances.account=accountId;currencyBalances.bucks=null;currencyBalances.coupons=null;
   restoreSelectedLogYear();refreshCatalogFromLocal();loadAccount();syncSavedLogKey(true);
   // v1.3.8 keys are obsolete. Remove this script's old key for the active account only.
@@ -1380,6 +1417,8 @@
  function parseRewardText(text){
   const t=String(text||'').replace(/\s+/g,' ').trim();
   if(t.length<8||t.length>6000)return [];
+  const key=t.match(/^you (?:have )?(?:successfully )?(?:found|collected|picked up|obtained|received|find) (?:a |an |the )?(bronze|silver|gold(?:en)?) key(?: in Christmas Town)?[.!]?$/i);
+  if(key){const color=key[1].toLowerCase().replace('golden','gold');return [{type:color[0].toUpperCase()+color.slice(1)+' key',name:'',itemId:'',qty:1,bucks:0}];}
   const explicit=christmasRewardClaim(t);if(explicit)return parseClaimItems(explicit)||[];
   const open=t.match(/^you (?:successfully )?(?:opened|unlocked|found|collected|picked up|obtained|received|find) (?:a |an |the )?(bronze|silver|gold(?:en)?|combination|combo) (chest|key)[.!]?$/i);
   if(open){let k=open[1].toLowerCase();k=k==='combo'?'Combination':k==='golden'?'Gold':k[0].toUpperCase()+k.slice(1);const type=k+' '+open[2].toLowerCase();return TYPES.includes(type)?[{type,name:'',itemId:'',qty:1,bucks:0}]:[];}
@@ -2074,7 +2113,7 @@
   const host=panel.parentElement;
   if(!onRoute()||!host||!panel.isConnected){helperSlot.hidden=true;if(helperSlot.parentElement)helperSlot.remove();return;}
   if(helperSlot.parentElement!==host||panel.nextElementSibling!==helperSlot)host.insertBefore(helperSlot,panel.nextElementSibling);
-  helperSlot.hidden=!(active()&&(!chestInline.hidden||!liveHints.hidden));
+  if(visualPageActive())helperSlot.hidden=chestInline.hidden&&liveHints.hidden;
  }
  function showInlineChest(show){chestInline.hidden=!show;if(show)liveHints.hidden=true;syncHelperSlot();}
  // Read existing visible game UI only. This never requests chest data, clicks the
@@ -2365,7 +2404,7 @@
   }
  }
  function updateAutoChest(){
-  if(!active())return;
+  if(!visualPageActive())return;
   const current=findVisibleComboChest();
   if(current){beginChest(current);syncNativeChest(current);return;}
   if(!autoChestSeen){showInlineChest(false);return;}
@@ -2392,7 +2431,7 @@
    if(relevant)scheduleChestScan();
   });chestObserver.observe(root,{subtree:true,childList:true,attributes:true,characterData:true,attributeFilter:['class','style','aria-hidden','open','disabled','aria-disabled','aria-valuenow','value','data-state','data-feedback']});}
  }
- const chestWatchTimer=setInterval(()=>safeTask('Chest observer',()=>{watchChestRoot();if(autoChestSeen||active())scheduleChestScan();}),150);
+ const chestWatchTimer=setInterval(()=>safeTask('Chest observer',()=>{watchChestRoot();if(visualPageActive())scheduleChestScan();}),150);
  safeTask('Chest observer',watchChestRoot);scheduleChestScan();
  document.addEventListener('transitionend',e=>{if(e.target.closest?.(NATIVE_DIGIT_SELECTOR)&&!e.target.closest('#'+ID+'-hints-panel,#'+ID+'-panel'))scheduleChestScan();},true);
  window.addEventListener('scroll',scheduleChestScan,{passive:true,capture:true});
@@ -2403,7 +2442,7 @@
  mapShortcut.addEventListener('click',()=>{townPrefs.wideMap=!townPrefs.wideMap;saveTools();updateTownAppearance();for(const el of town.querySelectorAll('[data-pref="wideMap"]'))el.checked=townPrefs.wideMap;updateMapButton();});
  updateMapButton();
  safeTask('Chest renderer',resetChest);
- window.addEventListener('pagehide',()=>{chestInline.hidden=true;liveHints.hidden=true;helperSlot.hidden=true;});
+ window.addEventListener('pagehide',e=>{if(!e.persisted){chestInline.hidden=true;liveHints.hidden=true;helperSlot.hidden=true;}});
  runtime.phase='minigame hints';
  const winterWords=`holly and ivy|elf|eve|fir|ham|icy|ivy|joy|pie|toy|gift|gold|list|love|nice|sled|star|wish|wrap|xmas|yule|angel|bells|cider|elves|goose|holly|merry|myrrh|party|skate|visit|candle|cookie|eggnog|family|frosty|icicle|joyful|manger|season|spirit|tinsel|turkey|unwrap|wonder|winter|wreath|charity|chimney|festive|holiday|krampus|mittens|naughty|package|pageant|rejoice|rudolph|scrooge|snowman|sweater|tidings|firewood|reindeer|shopping|snowball|stocking|toboggan|trimming|vacation|workshop|yuletide|chestnuts|christmas|fruitcake|greetings|mince pie|mistletoe|ornaments|snowflake|tradition|candy cane|decoration|ice skates|jack frost|north pole|nutcracker|saint nick|yule log|card|jolly|hope|scarf|candy|sleigh|parade|snowy|blizzard|noel|partridge|give|carols|tree|fireplace|socks|lights|kings|goodwill|bonus|coal|snow|happy|presents|pinecone`.split('|');
  const sortedLetters=v=>v.replace(/[^a-z]/gi,'').toLowerCase().split('').sort().join('');
@@ -2434,7 +2473,7 @@
  // Read-only mini-game intelligence. Scope all probes to the visible active CT root.
  let lastGameSignature='',responseGameType='',responseGameFinished=false,hangResponsePattern=null;
  function gameWidget(){
-  const root=gameRoot();if(!root||!active())return null;
+  const root=gameRoot();if(!root||!visualPageActive())return null;
   const nodes=[...root.querySelectorAll('[class*="ctMiniGameWrapper"],[class*="miniGameWrapper"],[class*="miniGame"],[class*="gameWrapper"],[class^="game"] [class^="board"]')];
   return nodes.find(n=>{const r=n.getBoundingClientRect();return r.width>80&&r.height>45&&getComputedStyle(n).visibility!=='hidden'&&getComputedStyle(n).display!=='none';})||null;
  }
@@ -2565,7 +2604,8 @@
   // Passive feedback for the actual user's click. No game events are generated.
  }
  function observeClaw(node){
-  if(!townPrefs.clawHints||!active()||!node){clearClawGuide(true);return;}
+  if(!visualPageActive())return;
+  if(!townPrefs.clawHints||!node){clearClawGuide(true);return;}
   const scope=node.closest?.('[class*="ctMiniGameWrapper"],[class*="miniGameWrapper"]')||node;
   if(scope!==clawScopeNode){clearClawGuide(true);clawScopeNode=scope;}
   const selector='[class^="cell"] img,[class*=" cell___"] img,[class*=" cell "] img';
@@ -2585,8 +2625,10 @@
  }
  document.addEventListener('click',markClawClicked,true);
  function refreshMiniGame(){
+  if(!onRoute()){clearClawGuide(true);clearGarlandGuide();liveHints.hidden=true;syncHelperSlot();return;}
+  if(!visualPageActive())return; // Retain highlights and panel state during suspension.
   if(!chestInline.hidden){clearClawGuide(true);clearGarlandGuide();liveHints.hidden=true;syncHelperSlot();return;}
-  if(!townPrefs.autoGameHints||!active()){clearClawGuide(true);clearGarlandGuide();liveHints.hidden=true;syncHelperSlot();return;}
+  if(!townPrefs.autoGameHints){clearClawGuide(true);clearGarlandGuide();liveHints.hidden=true;syncHelperSlot();return;}
   let node=gameWidget(),type=getActiveTitle(node);
   if(!node&&responseGameType==='typo'&&!responseGameFinished){node=nativeTypoBoard(null);if(node)type='typo';}
   if(!node&&type==='claw')node=gameRoot();
@@ -3673,7 +3715,14 @@
   // Category 210 includes separate reward, currency, cosmetic and outgoing
   // actions. Item IDs in non-reward logs must never become market-valued gains.
   const exact=title.replace(/^christmas town\s+/,'');
-  const nonGrant=['coupon receive','find key','hat','money','ornament','pot deposit item','purchase ornament'];
+  if(exact==='find key'||exact==='key found'){
+   const raw=[d.key_color,d.key_colour,d.keyColor,d.keyColour].filter(v=>v!==undefined&&v!==null);
+   const colors=raw.map(v=>String(v).trim().toLowerCase().replace(/^golden$/,'gold')).filter(v=>/^(gold|silver|bronze)$/.test(v));
+   const color=colors.length&&new Set(colors).size===1?colors[0]:'';
+   const type=color?color[0].toUpperCase()+color.slice(1)+' key':'Unclassified key';
+   return {rows:[],keyRows:[{id:'auto:log:'+id+':key',date:new Date(date*1000).toISOString(),itemId:'',name:'',type,qty:1,bucks:0,source:'auto'}]};
+  }
+  const nonGrant=['coupon receive','hat','money','ornament','pot deposit item','purchase ornament'];
   const grant=['chest open (legacy)','coupon exchange','find item','items','purchase item','reward (legacy)'];
   if(nonGrant.includes(exact)||/\b(?:pot deposit|deposit.*pot|purchase ornaments?|ornaments? purchase|find keys?|keys? found|receive coupons?|coupons? received)\b/.test(exact))return {rows:[]};
   if(Number(log.details?.id)===8931||/(?:fail|lost|missed|unsuccessful|attempt|used key|key used|item (?:use|sell|send|spent)|purchase (?:failed|cancelled))/.test(title))return {rows:[]};
@@ -3803,9 +3852,11 @@
    const value=rewardDiagnosticText(audit);if(detail.value!==value)detail.value=value;
   }catch(_){}
  }
- function rebuildLogInventory(old,confirmed,from,to){
+ function rebuildLogInventory(old,confirmed,from,to,confirmedKeys=null){
   const inWindow=e=>Date.parse(e.date)>=from*1000&&Date.parse(e.date)<=to*1000+999;
-  const affected=e=>(e.itemId||e.name)&&inWindow(e);
+  const isKey=e=>!e.itemId&&!e.name&&/^(?:Bronze|Silver|Gold|Unclassified) key$/.test(e.type);
+  const syncKeys=Array.isArray(confirmedKeys)&&confirmedKeys.length>0;
+  const affected=e=>((e.itemId||e.name)||(syncKeys&&isKey(e)))&&inWindow(e);
   const verified=new Map();
   for(const r of confirmed){
    if(!inWindow(r)||!r.itemId||!positiveRewardQty(r.qty)||!/^auto:log:/.test(r.id)||isOrnamentCount(r.name))return null;
@@ -3813,12 +3864,17 @@
    if(prior){if(prior.itemId!==r.itemId||prior.qty!==r.qty||prior.date!==r.date||prior.type!==r.type||prior.bucks!==r.bucks)return null;continue;}
    const clean={...r};delete clean.removedQty;delete clean.removals;verified.set(r.id,clean);
   }
+  if(syncKeys)for(const r of confirmedKeys){
+   if(!isKey(r)||!inWindow(r)||r.qty!==1||!/^auto:log:[a-z0-9_-]+:key$/i.test(r.id))return null;
+   const prior=verified.get(r.id);if(prior&&(prior.type!==r.type||prior.date!==r.date))return null;
+   verified.set(r.id,{...r,bucks:0});
+  }
   const retained=[],seen=new Set(verified.keys());
   for(const r of old){if(affected(r)||isOrnamentCount(r.name)||seen.has(r.id))continue;seen.add(r.id);const clean={...r};delete clean.removedQty;delete clean.removals;retained.push(clean);}
   const replaced=old.filter(affected),newRows=[...verified.values()];
   const combined=retained.concat(newRows);if(combined.length>10000)return null;
-  const total=newRows.reduce((n,r)=>n+r.qty,0);
-  return {entries:combined,previous:replaced.reduce((n,r)=>n+r.qty,0),confirmed:total,net:total};
+  const total=newRows.filter(r=>!isKey(r)).reduce((n,r)=>n+r.qty,0);
+  return {entries:combined,previous:replaced.filter(r=>!isKey(r)).reduce((n,r)=>n+r.qty,0),confirmed:total,net:total};
  }
  function defaultLogYear(){return new Date().getUTCFullYear();}
  function priceModeChanged(){
@@ -4029,7 +4085,7 @@
    await requestGuard();checkpoint('Requesting key verification');logStatus('Verifying API key ownership and permissions…');
    const info=acceptedInfo||(await apiLogRequest('key/info',{},key,2,requestGuard)).info;guard();verifyLogKeyInfo(info,account);
    checkpoint('Key verified');guard();
-   const found=new Map(),unknown=new Set(),cursors=new Set(),seenLogs=new Map(),byType=new Map(),rewardDetails=[];let rewardDetailsTruncated=false;let cursor='',complete=false;
+   const found=new Map(),foundKeys=new Map(),unknown=new Set(),cursors=new Set(),seenLogs=new Map(),byType=new Map(),rewardDetails=[];let rewardDetailsTruncated=false;let cursor='',complete=false;
    for(let page=0;page<60;page++){
     await requestGuard();logRequests++;checkpoint('Requesting page '+(page+1));logStatus('Scanning '+year+' Dec 19 09:00–Dec 31 17:00 TCT logs · page '+(page+1)+'…');
     const params={cat:210,limit:100,from:bounds.from,timestamp:Math.floor(Date.now()/1000)};if(cursor)params.nanostamp=cursor;else params.to=bounds.to;
@@ -4039,7 +4095,7 @@
      if(!log||typeof log!=='object')throw Error('Malformed log record. Inventory unchanged.');
      const ts=Number(log.timestamp);if(!Number.isSafeInteger(ts)||ts<=0)throw Error('Malformed log timestamp. Inventory unchanged.');if(ts<bounds.from||ts>bounds.to||new Date(ts*1000).getUTCFullYear()!==year)continue;
      const result=decodeChristmasLog(log);if(result.unsupported)unknown.add(String(log.details?.title||'Unrecognised log').slice(0,100));
-     const fingerprint=JSON.stringify([ts,log.details?.id,log.details?.title,result.rows.map(r=>[r.id,r.qty,r.type,r.bucks])]);
+     const fingerprint=JSON.stringify([ts,log.details?.id,log.details?.title,result.rows.concat(result.keyRows||[]).map(r=>[r.id,r.qty,r.type,r.bucks])]);
      if(seenLogs.has(String(log.id))&&seenLogs.get(String(log.id))!==fingerprint)throw Error('Conflicting duplicate log ID. Inventory unchanged.');
      if(!seenLogs.has(String(log.id))){
       const title=String(log.details?.title||'Unknown').slice(0,100),t=byType.get(title)||{title,logs:0,qty:0,unknown:0,fields:''};
@@ -4048,7 +4104,7 @@
       byType.set(title,t);
       if(result.rows.length||result.unsupported){if(rewardDetails.length<500)rewardDetails.push(logRewardDiagnostic(log,result));else rewardDetailsTruncated=true;}
      }
-     seenLogs.set(String(log.id),fingerprint);for(const r of result.rows)found.set(r.id,r);
+     seenLogs.set(String(log.id),fingerprint);for(const r of result.rows)found.set(r.id,r);for(const r of result.keyRows||[])foundKeys.set(r.id,r);
     }
     outcome.audit={complete:false,from:bounds.from,to:bounds.to,logs:seenLogs.size,items:[...found.values()].reduce((n,r)=>n+r.qty,0),types:[...byType.values()].slice(0,100)};checkpoint('Read page '+pages);
     if(!response._metadata?.links||!Object.prototype.hasOwnProperty.call(response._metadata.links,'prev'))throw Error('Missing pagination metadata. Inventory unchanged.');
@@ -4064,7 +4120,7 @@
    if(year<new Date(scanTime).getUTCFullYear()&&!seenLogs.size)throw Error('No logs returned for '+year+'. Torn may not make this period available. Saved history retained.');
    await requestGuard();guard();
    const result=await inventoryAccess(account,rows=>{
-    guard();const rebuilt=rebuildLogInventory(rows,[...found.values()],bounds.from,bounds.to);
+    guard();const rebuilt=rebuildLogInventory(rows,[...found.values()],bounds.from,bounds.to,[...foundKeys.values()]);
     if(!rebuilt)throw Error('The rebuild exceeds storage limits. Inventory unchanged.');
     return {rows:rebuilt.entries,value:rebuilt};
    });
@@ -4092,7 +4148,7 @@
   if(!accountValid(accountId)||identityFromPage()?.id!==accountId){restoreSelectedLogYear();return;}
   const year=selectedLogYear();$('log-from').value=String(year);
   try{localStorage.setItem(LOG_YEAR_ROOT+accountId,String(year));}catch(_){}
-  logSyncEpoch++;activeLogLease?.wake?.();cancelClear();renderLedger();renderLogAudit(readLogSyncMeta(accountId));void maybeSyncLogs(true);void maybeRefreshCatalog();
+  logSyncEpoch++;activeLogLease?.wake?.();renderLedger();renderLogAudit(readLogSyncMeta(accountId));void maybeSyncLogs(true);void maybeRefreshCatalog();
  });
  syncDropdownPreference();syncSavedLogKey(true);
  $('log-save-key').addEventListener('click',()=>{void saveLogKey();});
@@ -4107,21 +4163,26 @@
  function refreshTownFeatures(){
   safeTask('Hints placement',syncHelperSlot);
   if(onRoute()&&!document.hidden&&panel.classList.contains('cti-open'))safeTask('Held currencies',updateNativeCurrencyCards);
-  if(!active()){releaseDirection();finishDpadDrag();if(!onRoute()||document.hidden)joystick.style.display='none';return;}
+  if(!active()){releaseDirection();finishDpadDrag();}
+  if(!visualPageActive()){if(!onRoute()||document.hidden)joystick.style.display='none';if(!onRoute())safeTask('Minigame cleanup',refreshMiniGame);return;}
   safeTask('Map appearance',updateTownAppearance);
   safeTask('Minigames',refreshMiniGame);
   safeTask('NPC rings',markNPCs);
-  if(panel.classList.contains('cti-open'))safeTask('Owned ornaments',readNativeOrnaments);
+  if(active()&&panel.classList.contains('cti-open'))safeTask('Owned ornaments',readNativeOrnaments);
   if(panel.classList.contains('ct-town-open')){
    safeTask('Bonus indicators',syncOrnaments);
   }
  }
  const townTimer=setInterval(refreshTownFeatures,650);
+ function resumeVisuals(){if(!visualPageActive())return;safeTask('Compass',scan);safeTask('Chest',updateAutoChest);safeTask('Town visuals',refreshTownFeatures);}
+ document.addEventListener('visibilitychange',resumeVisuals);
+ window.addEventListener('pageshow',resumeVisuals);
+ window.addEventListener('focus',resumeVisuals);
  // A short read-only sampler keeps the guide responsive after real rotations,
  // including React's native tile replacement. It sends no events or requests.
  const garlandGuideTimer=setInterval(()=>{if(lastGarlandSolution||guideTile||(lastGameSignature==='typo'||lastGameSignature==='claw'))safeTask('Live minigame guide',refreshMiniGame);},180);
- window.addEventListener('pagehide',clearGarlandGuide);
- window.addEventListener('pagehide',()=>clearClawGuide(true));
+ window.addEventListener('pagehide',e=>{if(!e.persisted)clearGarlandGuide();});
+ window.addEventListener('pagehide',e=>{if(!e.persisted)clearClawGuide(true);});
 
  window.addEventListener('pagehide',()=>{releaseDirection();joystick.style.display='none';});
  runtime.phase='ready';runtime.ready=true;void maybeRefreshCatalog();tryPageLoadLogSync();
