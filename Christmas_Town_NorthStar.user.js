@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.7.25
+// @version      1.7.30
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -15,7 +15,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.7.25',ID='bftd-ct-v1725',STORE='bftd-ct-inline-v110';
+ var VERSION='1.7.30',ID='bftd-ct-v1730',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -579,8 +579,8 @@
  function scan(){if(!onRoute()){panel.hidden=true;compass.style.display='none';priorTarget=null;return;}if(!document.hidden)mountPanel();if(!active()){compass.style.display='none';priorTarget=null;return;}
   const root=gameRoot();if(!root){compass.style.display='none';return;}const layers=[...root.querySelectorAll('.items-layer')];
   if(!layers.length){compass.style.display='none';priorTarget=null;return;}
-  // Christmas Town Helper highlights every .items-layer .ct-item in the active
-  // map DOM; do not silently restrict our compass to the first layer or viewport.
+  // Scan every .items-layer .ct-item in the active map DOM; do not
+  // restrict the compass to the first layer or viewport.
   const layer=layers.find(el=>el.querySelector('.ct-item'))||layers[0];
   const candidates=[];
   for(const el of root.querySelectorAll('.items-layer .ct-item')){const type=itemType(el),show=!!(settings.enabled&&type&&settings.filters[type]!==false);if(!show){if(el.hasAttribute('data-bftd-ct-type'))clearRing(el);continue;}
@@ -608,7 +608,7 @@
  const LEDGER_ROOT='ct-compass-ledger-v121:',PRICE_ROOT='ct-compass-prices-v121:'; // Preserve existing saved ledgers
  const LOG_KEY_ROOT='northstar-log-key-v1:',LOG_SYNC_ROOT='northstar-log-sync-v1:',LOG_DROPDOWN_KEY='northstar-log-dropdown-v1',LOG_YEAR_ROOT='northstar-log-year-v1:';
  let logKeyAccount='',logSyncEpoch=0;
- const TYPES=['Mystery gift','Bronze chest','Silver chest','Gold chest','Combination chest','Bronze key','Silver key','Gold key','Other reward','Christmas Bucks purchase','Coupon exchange','Santa gift','Spin The Wheel','Present Pick'];
+ const TYPES=['Mystery gift','Bronze chest','Silver chest','Gold chest','Combination chest','Unclassified chest','Bronze key','Silver key','Gold key','Other reward','Christmas Bucks purchase','Coupon exchange','Santa gift','Spin The Wheel','Present Pick'];
  const money=n=>'$'+Math.round(Number(n)||0).toLocaleString('en-US');
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const amount=n=>Number.isFinite(Number(n))&&Number(n)>=0?Number(n):0;
@@ -637,7 +637,7 @@
  <strong class="cti-heading">Torn item values</strong>
  <p class="cti-muted">Automatically looks up each reward item\u2019s market value. Uses Torn\u2019s official catalog exclusively when a key is saved. The public catalog is used only without a saved key. Values are estimates.</p>
  <div class="cti-controls"><span id="${ID}-catalog-state" class="cti-muted" role="status">Checking saved prices…</span></div>
- <p class="cti-muted">No-key source: public Helper+ spreadsheet catalog. Only the same fixed public catalog is requested; no account details, API keys or reward history are sent. The provider's upstream collection and freshness are not independently verified.</p>
+ <p class="cti-muted">No-key source: public third-party spreadsheet catalog. Only the same fixed public catalog is requested; no account details, API keys or reward history are sent. The provider's upstream collection and freshness are not independently verified.</p>
  <details id="${ID}-log-refresh" class="cti-log-refresh" open><summary>Optional API sync &amp; official item values <small>v${VERSION}</small> <span id="${ID}-log-summary-state" class="cti-muted"></span></summary>
  <p class="cti-muted"><strong>An API key is not required to use NorthStar.</strong> Without one, rewards are tracked automatically as you play and item values are estimated using the free public catalog.</p>
  <p class="cti-muted"><strong>Why add a key?</strong> NorthStar can check its inventory against your official Torn activity logs to recover missed rewards, correct quantities and remove duplicates. It also switches exclusively to Torn's official item market values.</p>
@@ -928,41 +928,94 @@
  $('ornaments').open=readLocal(ORNAMENT_OPEN)==='open';
  $('ornaments').addEventListener('toggle',()=>{try{localStorage.setItem(ORNAMENT_OPEN,$('ornaments').open?'open':'closed');}catch(_){}if($('ornaments').open)safeTask('Owned ornaments',readNativeOrnaments);});
  // Read visible owned currency cards under the game map, never shop prices or reward previews.
+ const currencyBalances={account:'',bucks:null,coupons:null};
+ function currencyKind(value){
+  const s=String(value||'').toLowerCase().replace(/[^a-z]/g,'');
+  if(/^(?:bucks?|christmasbucks?|ctbucks?|christmascurrency)$/.test(s))return 'bucks';
+  if(/^(?:(?:prize|exchange|christmas|christmastown|ct)?coupons?)$/.test(s))return 'coupons';
+  return '';
+ }
+ function currencyAsset(value){
+  const s=String(value||'').toLowerCase().split(/[?#]/)[0];
+  if(/(?:^|[\/_-])(?:christmas[ _-]?)?bucks?(?:[-_\/]\d+)?\.(?:png|gif|webp|svg|jpe?g)$/.test(s))return 'bucks';
+  if(/(?:^|[\/_-])(?:exchange[ _-]?|prize[ _-]?)?coupons?(?:[-_\/]\d+)?\.(?:png|gif|webp|svg|jpe?g)$/.test(s))return 'coupons';
+  return '';
+ }
+ function currencyQuantity(value,kind){
+  if(value===null||value===undefined||typeof value==='boolean')return null;
+  const t=String(value).trim().replace(/\s+/g,' ');
+  const label=kind==='bucks'?'(?:christmas\\s*bucks?|ct\\s*bucks?|bucks?)':'(?:(?:prize|exchange|christmas|ct)\\s*coupons?|coupons?)';
+  const named=new RegExp('^(?:'+label+'\\s*[:x×]?\\s*([\\d,]+)|([\\d,]+)\\s*[x×]?\\s*'+label+')$','i');
+  const m=t.match(/^(?:[x×]\s*)?([\d,]+)(?:\s*[x×])?$/i)||t.match(named);const n=m?Number((m[1]||m[2]).replace(/,/g,'')):NaN;
+  return Number.isSafeInteger(n)&&n>=0?n:null;
+ }
+ function captureNativeCurrencies(data,request){
+  if(!active()||request?.account!==accountId||identityFromPage()?.id!==accountId||!accountValid(accountId))return;
+  if(data?.success===false||data?.error||/fail|error/i.test(String(data?.status||'')))return;
+  if(currencyBalances.account!==accountId){currencyBalances.account=accountId;currencyBalances.bucks=null;currencyBalances.coupons=null;}
+  const map=data?.mapData;if(!map)return;
+  const inventory=map.inventory;
+  const values={bucks:new Set(),coupons:new Set()};
+  const add=(kind,raw)=>{const n=currencyQuantity(raw,kind);if(kind&&n!==null)values[kind].add(n);};
+  if(Array.isArray(inventory))for(const row of inventory){
+   if(!row||typeof row!=='object')continue;
+   const kind=currencyKind(row.category)||currencyKind(row.type)||currencyKind(row.name)||currencyKind(row.label)||currencyAsset(row.image?.url||row.image||row.icon);
+   if(!kind)continue;
+   for(const v of [row.amount,row.quantity,row.qty,row.count,row.balance,row.total,row.value,row.number])add(kind,v);
+  }
+  for(const source of [inventory,map.balances,map.currencies,map]){
+   if(!source||typeof source!=='object'||Array.isArray(source))continue;
+   for(const [key,raw] of Object.entries(source)){
+    const kind=currencyKind(key);if(!kind)continue;
+    if(raw&&typeof raw==='object'&&!Array.isArray(raw)){for(const v of [raw.amount,raw.quantity,raw.qty,raw.count,raw.balance,raw.total,raw.value])add(kind,v);}
+    else add(kind,raw);
+   }
+  }
+  for(const kind of ['bucks','coupons'])if(values[kind].size===1)currencyBalances[kind]=[...values[kind]][0];else if(values[kind].size>1)currencyBalances[kind]=null;
+  updateNativeCurrencyCards();
+ }
  function nativeCurrencyBalance(kind){
   if(!accountValid(accountId)||identityFromPage()?.id!==accountId)return null;
   const root=gameRoot();if(!root)return null;
-  const containers=[...root.querySelectorAll('[class^="itemsContainer"],[class*=" itemsContainer"],[class^="items-container"],[class*=" items-container"],[class^="inventoryItems"],[class*=" inventoryItems"],[class^="inventoryContainer"],[class*=" inventoryContainer"],[class^="items___"],[class*=" items___"]')];
-  const excluded='.map-overview,.items-layer,[role="dialog"],[class*="shop" i],[class*="store" i],[class*="reward" i],[class*="preview" i]';
-  const label=kind==='bucks'?'(?:christmas\\s*bucks?|ct\\s*bucks?)':'(?:(?:prize|exchange|christmas)\\s*coupons?|coupons?)';
-  const labelRE=new RegExp('^'+label+'$','i'),nameQty=new RegExp('^(?:'+label+'\\s*[:x×]?\\s*([\\d,]+)|([\\d,]+)\\s*x?\\s*'+label+')$','i');
-  const asset=kind==='bucks'?/(?:^|\/)bucks-1\.(?:png|webp|svg)(?:[?#]|$)/i:/(?:^|\/)coupon-3\.(?:png|webp|svg)(?:[?#]|$)/i;
-  const qty=value=>{const text=String(value??'').trim();const m=text.match(/^(?:[x×]\s*)?([\d,]+)(?:\s*[x×])?$/i)||text.match(nameQty);const n=m?Number((m[1]||m[2]).replace(/,/g,'')):NaN;return Number.isSafeInteger(n)&&n>=0?n:null;};
-  const vals=new Set();
-  for(const container of containers){
-   if(!isDrawn(container)||container.closest(excluded))continue;
-   for(const el of container.querySelectorAll('img,[style],[title],[aria-label],[data-category],[class*="buck" i],[class*="coupon" i],[class*="image" i],[class*="icon" i]')){
-    if(!isDrawn(el)||el.closest(excluded))continue;
-    const title=String(el.getAttribute('title')||''),alt=String(el.getAttribute('alt')||''),aria=String(el.getAttribute('aria-label')||'');
-    const category=String(el.getAttribute('data-category')||'').toLowerCase().replace(/[^a-z]/g,'');
-    const urls=[el.getAttribute('src'),...String(el.getAttribute('style')||'').matchAll(/url\(["']?([^"')]+)["']?\)/g)].map(x=>typeof x==='string'?x:x?.[1]||'');
-    try{const bg=getComputedStyle(el).backgroundImage;for(const m of String(bg||'').matchAll(/url\(["']?([^"')]+)["']?\)/g))urls.push(m[1]);}catch(_){}
-    const match=urls.some(u=>asset.test(u))||[title,alt,aria].some(t=>labelRE.test(t.trim())||nameQty.test(t.trim()))||(kind==='bucks'?/^(?:bucks|christmasbucks)$/:/^(?:coupon|coupons|prizecoupons?|exchangecoupons?)$/).test(category);
-    if(!match)continue;
-    const card=el.closest('[class^="item___"],[class*=" item___"],[class^="inventoryItem"],[class*=" inventoryItem"]')||el.closest('[data-category]')||el.parentElement||el;
-    if(card===container||!container.contains(card)||!isDrawn(card))continue;
+  const excluded='.map-overview,.items-layer,[role="dialog"],[class*="shop" i],[class*="store" i],[class*="reward" i],[class*="preview" i],#'+ID+'-panel';
+  const owner='[class^="itemsContainer"],[class*=" itemsContainer"],[class^="items-container"],[class*=" items-container"],[class^="inventoryItems"],[class*=" inventoryItems"],[class^="inventoryContainer"],[class*=" inventoryContainer"],[class^="items___"],[class*=" items___"],[class*="inventory" i]';
+  const probes='img,[style],[title],[aria-label],[data-category],[class*="buck" i],[class*="coupon" i],[class*="image" i],[class*="icon" i]';
+  const identified=new WeakMap();
+  const identify=el=>{
+   if(identified.has(el))return identified.get(el);
+   const attrs=['title','alt','aria-label','data-category'].map(k=>el.getAttribute(k)||'');
+   const urls=[el.getAttribute('src'),el.getAttribute('data-src')];
+   for(const style of [el.getAttribute('style'),getComputedStyle(el).backgroundImage])for(const m of String(style||'').matchAll(/url\(["']?([^"')]+)["']?\)/g))urls.push(m[1]);
+   const kind=urls.map(currencyAsset).find(Boolean)||attrs.map(currencyKind).find(Boolean)||(['bucks','coupons'].find(k=>attrs.some(v=>currencyQuantity(v,k)!==null&&/[a-z]/i.test(v))))||'';identified.set(el,kind);return kind;
+  };
+  const vals=new Set();let conflict=false;
+  const containers=[...root.querySelectorAll(owner)].filter(n=>!n.closest(excluded));
+  // Native cards can sit in a sibling inventory strip with a hashed class.
+  // Require a recognized currency icon and a local quantity, never global text.
+  const candidates=new Set(containers.flatMap(n=>[...n.querySelectorAll(probes)]));
+  for(const el of root.querySelectorAll('img,[style*="buck" i],[style*="coupon" i],[title*="buck" i],[title*="coupon" i],[aria-label*="buck" i],[aria-label*="coupon" i]'))if(el.closest(owner)||el.closest('[class*="item" i],[class*="slot" i],[class*="inventory" i]'))candidates.add(el);
+  for(const el of candidates){
+   if(el.closest(excluded)||identify(el)!==kind)continue;
+   let card=el;
+   for(let depth=0;card&&card!==root&&depth<6;depth++,card=card.parentElement){
+    if(card.closest(excluded))break;
+    const icons=[...card.querySelectorAll(probes)].map(identify).filter(Boolean);
+    if(icons.some(k=>k!==kind))break;
     const evidence=new Set();
-    for(const value of [el.getAttribute('data-quantity'),el.getAttribute('data-count'),el.getAttribute('data-amount'),card.getAttribute('data-quantity'),card.getAttribute('data-count'),card.getAttribute('data-amount'),title,alt,aria,card.getAttribute('title'),card.getAttribute('aria-label'),card.innerText]){
-     const n=qty(value);if(n!==null)evidence.add(n);
+    const add=v=>{const n=currencyQuantity(v,kind);if(n!==null)evidence.add(n);};
+    for(const n of [el,card]){for(const attr of ['data-quantity','data-count','data-amount','data-balance','title','alt','aria-label'])add(n.getAttribute(attr));}
+    add(card.innerText||card.textContent);
+    for(const count of card.querySelectorAll('[class*="quantity" i],[class*="count" i],[class*="amount" i],[class*="number" i],[class*="value" i],[class*="badge" i],[data-quantity],[data-count],[data-amount],span,strong,b')){
+     if(count.closest(excluded))continue;
+     for(const v of [count.innerText||count.textContent,count.getAttribute('data-quantity'),count.getAttribute('data-count'),count.getAttribute('data-amount')])add(v);
     }
-    for(const count of card.querySelectorAll('[class*="quantity" i],[class*="count" i],[class*="amount" i],[data-quantity],[data-count],[data-amount]')){
-     if(!isDrawn(count))continue;
-     for(const value of [count.innerText,count.getAttribute('data-quantity'),count.getAttribute('data-count'),count.getAttribute('data-amount')]){const n=qty(value);if(n!==null)evidence.add(n);}
-    }
-    if(evidence.size===1)vals.add([...evidence][0]);
-    else if(evidence.size>1)return null;
+    if(evidence.size>1){conflict=true;break;}
+    if(evidence.size===1){vals.add([...evidence][0]);break;}
    }
   }
-  return vals.size===1?[...vals][0]:null;
+  if(conflict||vals.size>1)return null;
+  if(vals.size===1)return [...vals][0];
+  return currencyBalances.account===accountId?currencyBalances[kind]:null;
  }
  function updateNativeCurrencyCards(){
   for(const kind of ['bucks','coupons']){
@@ -1019,6 +1072,32 @@
   const link='<a class="cti-find-id" href="https://www.torn.com/page.php?sid=ItemMarket#/market/view=search&amp;itemID='+id+'" target="_blank" rel="noopener noreferrer" title="Open Torn Item Market for item #'+id+'">(#'+id+')</a>';
   return row.name==='Item #'+id?'Item '+link:esc(row.name)+' '+link;
  }
+ function countChestEvents(rows){
+  const types=['Bronze chest','Silver chest','Gold chest','Combination chest','Unclassified chest'];
+  const result=fromEntries(types.map(t=>[t,0])),groups=new Map(),bare=[];
+  for(const r of rows){
+   if(!types.includes(r.type))continue;
+   const at=Date.parse(r.date);
+   if(!r.itemId&&!r.name){bare.push({type:r.type,at,qty:r.qty,id:r.id});continue;}
+   const id=String(r.id||'');
+   const key=/^auto:(?:log|reward):/.test(id)?id.replace(/:[^:]+$/,''):'local:'+r.type+':'+Math.floor(at/1000);
+   if(!groups.has(key))groups.set(key,{type:r.type,at});
+  }
+  const events=[...groups.values()];
+  for(const e of events)result[e.type]++;
+  // Standalone legacy chest rows may mirror the contents transaction. Match
+  // at most one marker to each nearby transaction, not each item in its contents.
+  const matched=new Set();
+  for(const b of bare){
+   let remaining=b.qty;
+   const matches=events.map((e,i)=>({e,i,delta:Math.abs(e.at-b.at)})).filter(x=>!matched.has(x.i)&&x.delta<=30000&&(x.e.type===b.type||x.e.type==='Unclassified chest'||b.type==='Unclassified chest')).sort((a,b)=>a.delta-b.delta);
+   for(const {e,i} of matches){
+    if(!remaining)break;matched.add(i);remaining--;if(e.type==='Unclassified chest'&&b.type!==e.type){result[e.type]--;result[b.type]++;}
+   }
+   result[b.type]+=remaining;
+  }
+  return result;
+ }
  function renderLedger(){
   const shownLedger=ledgerForYear();
   let spent=0,prized=0,received=0;
@@ -1029,10 +1108,11 @@
    if(!r.name&&typeCounts[r.type]!==undefined)typeCounts[r.type]+=r.qty;
    if(r.name||r.itemId){const qty=remainingQty(r);received+=qty;const price=getPrice(r.name,r.itemId);if(price)prized+=price.value*qty;}
   }
-  const summary=[['Reward items',received],['Chests',typeCounts['Bronze chest']+typeCounts['Silver chest']+typeCounts['Gold chest']+typeCounts['Combination chest']],['Keys',typeCounts['Bronze key']+typeCounts['Silver key']+typeCounts['Gold key']]];
+  const chestCounts=countChestEvents(shownLedger);
+  const summary=[['Reward items',received],['Chests',Object.values(chestCounts).reduce((n,v)=>n+v,0)],['Keys',typeCounts['Bronze key']+typeCounts['Silver key']+typeCounts['Gold key']]];
   const existingTests=shownLedger.filter(e=>e.source==='test').length;
   if(existingTests)summary.push(['Existing test entries',existingTests]);
-  // Helper+-style Items Found table: aggregate by actual Torn item ID wherever available.
+  // Items Found: aggregate by actual Torn item ID wherever available.
   const finds=new Map();
   for(const event of shownLedger){
    if((!event.name&&!event.itemId)||!remainingQty(event))continue;
@@ -1051,7 +1131,7 @@
    if(row.total!==null){findsTotal+=row.total;findsPriced+=row.qty;}
   }
   const avg=findsPriced?Math.round(findsTotal/findsPriced):null;
-  const summaryCard=([label,val])=>`<div class="cti-card">${esc(label)}<b>${esc(val)}</b></div>`;
+  const summaryCard=([label,val])=>`<div class="cti-card">${esc(label)}<b>${esc(val)}</b>${label==='Chests'?'<small class="cti-muted" style="display:block;line-height:1.5">Combination: '+chestCounts['Combination chest']+' · Gold: '+chestCounts['Gold chest']+' · Silver: '+chestCounts['Silver chest']+' · Bronze: '+chestCounts['Bronze chest']+(chestCounts['Unclassified chest']?' · Unknown: '+chestCounts['Unclassified chest']:'')+'</small>':''}</div>`;
   stats.innerHTML=`<div class="cti-summary-primary"${existingTests?' data-has-tests="true"':''}>${summary.map(summaryCard).join('')}</div><div class="cti-market-summary">${[['Known market value',money(prized)],['Average priced item value',avg===null?'Unpriced':money(avg)],['Christmas Bucks spent',spent]].map(summaryCard).join('')}<div class="cti-card">Current Christmas Bucks<b id="${ID}-held-bucks">Not shown</b></div><div class="cti-card">Current Exchange Coupons<b id="${ID}-held-coupons">Not shown</b></div></div>`;
   updateNativeCurrencyCards();
   const findsRows=[...finds.values()].sort((a,b)=>{
@@ -1104,7 +1184,7 @@
   const next=identityFromPage();
   if(next?.id===accountId){identity=next;return;}
   logSyncEpoch++;cancelClear();catalogController?.abort();catalogError='';
-  identity=next;accountId=next?.id||'';
+  identity=next;accountId=next?.id||'';currencyBalances.account=accountId;currencyBalances.bucks=null;currencyBalances.coupons=null;
   restoreSelectedLogYear();refreshCatalogFromLocal();loadAccount();syncSavedLogKey(true);
   // v1.3.8 keys are obsolete. Remove this script's old key for the active account only.
   if(accountValid(accountId))try{localStorage.removeItem('ct-compass-public-api-key:'+accountId);}catch(_){}
@@ -1141,7 +1221,7 @@
   if(/santa/.test(s)&&!/santaclaw/.test(s))return 'Santa gift';
   if(/spin(?:the)?(?:christmas)?wheel|spun(?:the)?(?:christmas)?wheel|wheelspin/.test(s))return 'Spin The Wheel';
   if(/presentpick|pickpresent|pickedoutapresent/.test(s))return 'Present Pick';
-  for(const type of ['Bronze chest','Silver chest','Gold chest','Combination chest'])if(s.includes(type.toLowerCase().replace(/ /g,''))||s.includes('chest'+type.split(' ')[0].toLowerCase()))return type;
+  for(const [type,re] of [['Bronze chest',/bronzechest|chestbronze/],['Silver chest',/silverchest|chestsilver/],['Gold chest',/gold(?:en)?chest|chestgold(?:en)?/],['Combination chest',/(?:combination|combo)chest|chest(?:combination|combo)/]])if(re.test(s))return type;
   return fallback;
  }
  function isOrnamentCount(name){return /^\s*(?:\d[\d,]*\s+)?ornaments?\s*$/i.test(String(name||''));}
@@ -1160,7 +1240,7 @@
   if((m=t.match(/^you visited Santa(?: Claus)? and received (.+)$/i)))return {body:m[1],type:'Santa gift',bucks:0};
   if((m=t.match(/^you spun (?:the )?(?:Christmas )?wheel and received (.+)$/i)))return {body:m[1],type:'Spin The Wheel',bucks:0};
   if((m=t.match(/^you picked out a present and received (.+)$/i)))return {body:m[1],type:'Present Pick',bucks:0};
-  if((m=t.match(/^you (?:successfully )?(?:opened|unlocked) (?:a |an |the )?(bronze|silver|gold|combination|combo) chest and received (.+)$/i)))return {body:m[2],type:rewardKind(m[1].replace(/^combo$/i,'combination')+' chest'),bucks:0};
+  if((m=t.match(/^you (?:successfully )?(?:opened|unlocked) (?:a |an |the )?(bronze|silver|gold(?:en)?|combination|combo) chest and received (.+)$/i)))return {body:m[2],type:rewardKind(m[1].replace(/^combo$/i,'combination')+' chest'),bucks:0};
   if((m=t.match(/^you exchanged [\d,]+ coupons? and received (.+)$/i)))return {body:m[1],type:'Coupon exchange',bucks:0};
   if((m=t.match(/^you exchanged ([\d,]+)\s*x?\s*Christmas bucks? (?:for|and received) (.+)$/i))){const bucks=Number(m[1].replace(/,/g,''));return Number.isSafeInteger(bucks)&&bucks<=999999?{body:m[2],type:'Christmas Bucks purchase',bucks}:null;}
   if((m=t.match(/^you (?:found|find) (.+) in Christmas Town$/i)))return {body:m[1],type:'Mystery gift',bucks:0};
@@ -1189,8 +1269,8 @@
   const t=String(text||'').replace(/\s+/g,' ').trim();
   if(t.length<8||t.length>6000)return [];
   const explicit=christmasRewardClaim(t);if(explicit)return parseClaimItems(explicit)||[];
-  const open=t.match(/^you (?:successfully )?(?:opened|unlocked|found|collected|picked up|obtained|received|find) (?:a |an |the )?(bronze|silver|gold|combination|combo) (chest|key)[.!]?$/i);
-  if(open){let k=open[1].toLowerCase();k=k==='combo'?'Combination':k[0].toUpperCase()+k.slice(1);const type=k+' '+open[2].toLowerCase();return TYPES.includes(type)?[{type,name:'',itemId:'',qty:1,bucks:0}]:[];}
+  const open=t.match(/^you (?:successfully )?(?:opened|unlocked|found|collected|picked up|obtained|received|find) (?:a |an |the )?(bronze|silver|gold(?:en)?|combination|combo) (chest|key)[.!]?$/i);
+  if(open){let k=open[1].toLowerCase();k=k==='combo'?'Combination':k==='golden'?'Gold':k[0].toUpperCase()+k.slice(1);const type=k+' '+open[2].toLowerCase();return TYPES.includes(type)?[{type,name:'',itemId:'',qty:1,bucks:0}]:[];}
   if(/^you (?:found|collected|picked up|received|find) (?:a |an )?mystery (?:gift|present)[.!]?$/i.test(t))return [{type:'Mystery gift',name:'',itemId:'',qty:1,bucks:0}];
   const m=t.match(/^you (?:have )?(?:successfully )?(find|found|receive|received|win|won|were awarded|obtained|collected|picked up|bought|purchased|exchanged (?:your )?coupons? for|redeemed (?:your )?coupons? for)\s+(.+?)[.!]?$/i);
   if(!m)return [];
@@ -1277,14 +1357,13 @@
  // The native game determines how far away objects enter its loaded map DOM.
  const timer=setInterval(()=>safeTask('Compass',scan),350);
  window.addEventListener('pagehide',()=>{catalogController?.abort();compass.style.display='none';});
- // Town Tools (v1.2.5): independent design informed by feature comparison with
- // Christmas Town Helper+ (MIT). No source code from that script is embedded.
+ // Town Tools: local map display and manual controls.
  // Active document only, no new fetch/XHR, no automatic game actions.
  runtime.phase='town tools';
  const TOOLS_KEY='ct-compass-town-tools-v125';
  const toolsDefault={autoGameHints:true,garlandHints:true,typoHints:true,clawHints:true,showNPCs:true,showSanta:true,showGrinch:true,wideMap:false,clearMapShading:true,hideFog:false,joystick:false,dpadLocked:false,dpadPosition:null,dpadStyle:"rounded",dpadSize:100,dpadOpacity:100,wordHints:true,hangmanHints:true,cleanWreath:false,cleanSnowball:false,showStatus:true,gingerbreadHints:true,presentPickHints:true,spinWheelHints:true,couponHints:true,giftShopHints:true,grinchHints:true,npcColor:'#03b1ff',santaColor:'#ff0100',grinchColor:'#58e16f'};
  let toolsStored={};try{toolsStored=JSON.parse(localStorage.getItem(TOOLS_KEY)||'{}')||{};}catch(_){}
- const townPrefs={...toolsDefault,...toolsStored};
+ const townPrefs={...toolsDefault,...toolsStored,autoGameHints:true};
  const dpadStyles=['rounded','round','octagon','bevel','shield','arcade','wide','tall','compact','large'];
  if(!dpadStyles.includes(townPrefs.dpadStyle))townPrefs.dpadStyle='rounded';
  function clampDpadSize(value){const n=Number(value);return value!==null&&value!==''&&Number.isFinite(n)?Math.min(100,Math.max(60,Math.round(n))):100;}
@@ -1301,7 +1380,7 @@
  const toolCss=document.createElement('style');toolCss.id=ID+'-town-css';toolCss.textContent=`
  #${ID}-panel .ct-town{display:none;border-top:1px solid var(--ct-theme-border,#455d6c);padding:10px;background:var(--ct-theme-panel,#202f3c);color:var(--ct-theme-text,#e9f3fa)}
  #${ID}-panel.ct-town-open .ct-town{display:block}
- #${ID}-panel .ct-town-dropdowns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;gap:5px;min-width:0}
+ #${ID}-panel .ct-town-dropdowns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:5px;min-width:0}
  #${ID}-panel .ct-town-dropdown{min-width:0;border:1px solid var(--ct-theme-border,#526c7b);border-radius:6px;background:var(--ct-theme-surface,#283e4e)}
  #${ID}-panel .ct-town-dropdown>summary{display:flex;align-items:center;justify-content:center;gap:4px;min-height:34px;height:100%;padding:6px 4px;cursor:pointer;font-weight:600;color:var(--ct-theme-text,#e4f3fa);user-select:none;list-style:none;text-align:center;overflow-wrap:anywhere}
  #${ID}-panel .ct-town-dropdown>summary::-webkit-details-marker{display:none}
@@ -1358,7 +1437,6 @@
  #${ID}-joystick button[data-dir=north]{--dpad-arrow-angle:-90deg;grid-column:2;grid-row:1}
  #${ID}-joystick button[data-dir=north-east]{--dpad-arrow-angle:-45deg;grid-column:3;grid-row:1;border-radius:11px;font-size:19px;background:var(--ct-theme-surface,#2b4655)}
  #${ID}-joystick button[data-dir=west]{--dpad-arrow-angle:180deg;grid-column:1;grid-row:2}
- #${ID}-joystick button[data-dir=close]{grid-column:2;grid-row:2;font-size:17px;background:var(--ct-theme-surface,#213846)}
  #${ID}-joystick button[data-dir=east]{--dpad-arrow-angle:0deg;grid-column:3;grid-row:2}
  #${ID}-joystick button[data-dir=south-west]{--dpad-arrow-angle:135deg;grid-column:1;grid-row:3;border-radius:11px;font-size:19px;background:var(--ct-theme-surface,#2b4655)}
  #${ID}-joystick button[data-dir=south]{--dpad-arrow-angle:90deg;grid-column:2;grid-row:3}
@@ -1366,17 +1444,14 @@
  #${ID}-joystick .ct-dpad-drag-ring{background:linear-gradient(135deg,#ffffff13,transparent 42%,#00000022);box-shadow:inset 0 0 0 1px #0007}
  #${ID}-joystick .ct-dpad-drag-ring::after{content:"";position:absolute;inset:5px;border:1px solid var(--ct-theme-border,#82a4b4);border-radius:inherit;opacity:.45;pointer-events:none}
  #${ID}-joystick button{box-shadow:inset 0 1px 0 #ffffff22,0 2px 2px #0005}
- #${ID}-joystick button[data-dir=close]{border-radius:50%;width:76%;height:76%;align-self:center;justify-self:center;font-size:19px;box-shadow:inset 0 1px 4px #0008}
  #${ID}-joystick[data-dpad-style="rounded"]{width:176px;height:176px;border-radius:27px;gap:5px;padding:12px}
  #${ID}-joystick[data-dpad-style="rounded"] button{border-radius:12px}
- #${ID}-joystick[data-dpad-style="rounded"] button[data-dir=close]{border-radius:50%}
  #${ID}-joystick[data-dpad-style="round"]{width:184px;height:184px;border-radius:50%;padding:13px;gap:4px;grid-template-columns:1fr 1.12fr 1fr;grid-template-rows:1fr 1.12fr 1fr}
  #${ID}-joystick[data-dpad-style="round"] button{border-radius:18px}
  #${ID}-joystick[data-dpad-style="round"] button[data-dir=north-west]{border-radius:90% 10px 10px 10px;padding-top:6px;padding-left:6px}
  #${ID}-joystick[data-dpad-style="round"] button[data-dir=north-east]{border-radius:10px 90% 10px 10px;padding-top:6px;padding-right:6px}
  #${ID}-joystick[data-dpad-style="round"] button[data-dir=south-west]{border-radius:10px 10px 10px 90%;padding-left:6px;padding-bottom:6px}
  #${ID}-joystick[data-dpad-style="round"] button[data-dir=south-east]{border-radius:10px 10px 90% 10px;padding-right:6px;padding-bottom:6px}
- #${ID}-joystick[data-dpad-style="round"] button[data-dir=close]{border-radius:50%}
  #${ID}-joystick[data-dpad-style="octagon"]{width:184px;height:184px;border-radius:0;clip-path:polygon(12% 0,88% 0,100% 12%,100% 88%,88% 100%,12% 100%,0 88%,0 12%);padding:14px;gap:5px}
  #${ID}-joystick[data-dpad-style="octagon"] button{border-radius:0;clip-path:polygon(12% 0,88% 0,100% 12%,100% 88%,88% 100%,12% 100%,0 88%,0 12%);box-shadow:inset 0 0 0 2px #ffffff17}
  #${ID}-joystick[data-dpad-style="octagon"] .ct-dpad-drag-ring::after{clip-path:polygon(12% 0,88% 0,100% 12%,100% 88%,88% 100%,12% 100%,0 88%,0 12%);background:linear-gradient(45deg,transparent 48%,var(--ct-theme-border,#82a4b4) 49%,transparent 51%);opacity:.24}
@@ -1387,25 +1462,19 @@
  #${ID}-joystick[data-dpad-style="shield"] button[data-dir=south-west]{border-radius:9px 9px 6px 24px;padding-bottom:4px}
  #${ID}-joystick[data-dpad-style="shield"] button[data-dir=south-east]{border-radius:9px 9px 24px 6px;padding-bottom:4px}
  #${ID}-joystick[data-dpad-style="shield"] button[data-dir=south]{border-radius:8px 8px 35% 35%}
- #${ID}-joystick[data-dpad-style="shield"] button[data-dir=close]{border-radius:50%}
  #${ID}-joystick[data-dpad-style="arcade"]{width:186px;height:186px;border-radius:9px;box-shadow:0 5px 0 var(--ct-theme-border,#526f7e),0 8px 14px #0008;padding:12px;gap:7px}
  #${ID}-joystick[data-dpad-style="arcade"] button{border-radius:7px;border:2px solid var(--ct-theme-border,#89aabd);box-shadow:0 3px 0 #0009,inset 0 3px 0 #ffffff22,inset 0 -2px 0 #0003}
- #${ID}-joystick[data-dpad-style="arcade"] button[data-dir=close]{border-radius:50%}
  #${ID}-joystick[data-dpad-style="wide"]{width:238px;height:158px;border-radius:34px;padding:12px 16px;gap:5px;grid-template-columns:1.2fr 1fr 1.2fr}
  #${ID}-joystick[data-dpad-style="wide"] button{border-radius:18px}
  #${ID}-joystick[data-dpad-style="wide"] button[data-dir=west],#${ID}-joystick[data-dpad-style="wide"] button[data-dir=east]{border-radius:24px}
- #${ID}-joystick[data-dpad-style="wide"] button[data-dir=close]{width:40px;max-width:100%;border-radius:50%}
  #${ID}-joystick[data-dpad-style="tall"]{width:158px;height:238px;border-radius:34px;padding:16px 12px;gap:5px;grid-template-rows:1.2fr 1fr 1.2fr}
  #${ID}-joystick[data-dpad-style="tall"] button{border-radius:18px}
  #${ID}-joystick[data-dpad-style="tall"] button[data-dir=north],#${ID}-joystick[data-dpad-style="tall"] button[data-dir=south]{border-radius:24px}
- #${ID}-joystick[data-dpad-style="tall"] button[data-dir=close]{height:40px;max-height:100%;border-radius:50%}
  #${ID}-joystick[data-dpad-style="compact"]{width:148px;height:148px;border-radius:16px;padding:8px;gap:3px}
  #${ID}-joystick[data-dpad-style="compact"] button{border-radius:5px;box-shadow:none}
- #${ID}-joystick[data-dpad-style="compact"] button[data-dir=close]{width:85%;height:85%;border-radius:8px}
  #${ID}-joystick[data-dpad-style="compact"] button svg{width:23px;height:23px}
  #${ID}-joystick[data-dpad-style="large"]{width:218px;height:218px;border-radius:38px;padding:14px;gap:7px}
  #${ID}-joystick[data-dpad-style="large"] button{border-radius:18px;border-width:2px}
- #${ID}-joystick[data-dpad-style="large"] button[data-dir=close]{border-radius:50%}
  #${ID}-joystick[data-dpad-style="large"] button svg{width:36px;height:36px}
  #${ID}-joystick button svg{display:block;width:28px;height:28px;max-width:90%;max-height:90%;flex:none;pointer-events:none;transform:rotate(var(--dpad-arrow-angle,0deg))}
  #${ID}-joystick button[data-dir][aria-pressed="true"]{background:var(--ct-theme-active,#4b778d);border-color:var(--ct-theme-accent,#d3f4ff);color:var(--ct-theme-text,#fff);box-shadow:inset 0 0 5px #0005!important;transform:translateY(1px)}
@@ -1434,7 +1503,7 @@
  #${ID}-panel .ct-typo-card,#${ID}-hints-panel .ct-typo-card{cursor:pointer;min-height:44px;touch-action:manipulation;border-width:2px} 
  #${ID}-panel .ct-typo-card:active,#${ID}-hints-panel .ct-typo-card:active{filter:brightness(1.25)}
  [data-northstar-garland-row]{outline:3px solid #53ff72!important;outline-offset:0!important;box-shadow:0 0 0 2px #073315,0 0 12px 2px #39ff76!important}
- [data-northstar-garland-tile]{outline:4px solid #8aff00!important;outline-offset:-4px!important;box-shadow:inset 0 0 0 6px #042b0a,0 0 0 2px #0a3010,0 0 13px 3px #58ff00!important}
+ [data-northstar-claw-target], [data-northstar-garland-tile]{outline:4px solid #8aff00!important;outline-offset:-4px!important;box-shadow:inset 0 0 0 6px #042b0a,0 0 0 2px #0a3010,0 0 13px 3px #58ff00!important}
  /* Suppress obsolete floating panels from an accidentally retained older Compass copy. */
  [id^="bftd-ct-v"][id$="-decoder"]{display:none!important}
  #${ID}-chest-inline{border-top:1px solid var(--ct-theme-border,#445b69);padding:7px 10px;background:var(--ct-theme-surface,#1b3441);color:var(--ct-theme-text,#d8f5e1)}
@@ -1463,14 +1532,12 @@
  document.head.appendChild(toolCss);
  const town=document.createElement('section');town.className='ct-town';town.id=ID+'-town';
  town.innerHTML=`<div class="ct-town-dropdowns">
- <details class="ct-town-dropdown" data-dropdown="games" name="${ID}-town-group"><summary aria-controls="${ID}-town-games" aria-expanded="false">Mini-game hints</summary></details>
  <details class="ct-town-dropdown" data-dropdown="display" name="${ID}-town-group"><summary aria-controls="${ID}-town-display" aria-expanded="false">Map & controls</summary></details>
  <details class="ct-town-dropdown" data-dropdown="colours" name="${ID}-town-group"><summary aria-controls="${ID}-town-colours" aria-expanded="false">Colours</summary></details>
  </div><div class="ct-town-panels">
- <div class="ct-town-card" data-section="games" id="${ID}-town-games" hidden><h4>Combination chest hints</h4><p class="ct-town-note">The next suggested combination and all checks appear in the temporary hints panel directly below Your NorthStar at the top of the map while a combination chest is open. Change digits and press Torn\u2019s Unlock button yourself.</p><h4>🎮 Mini-game hints</h4><label><input type="checkbox" data-pref="autoGameHints"> Read visible game details automatically</label><div id="${ID}-game-status" class="ct-town-result" aria-live="polite">No active minigame detected.</div><label><input type="checkbox" data-pref="wordHints"> Word Fixer</label><input id="${ID}-jumble" placeholder="Type scrambled word"><div id="${ID}-word-answer" class="ct-town-result"></div><label><input type="checkbox" data-pref="hangmanHints"> Hangman suggestions</label><input id="${ID}-hang-pattern" placeholder="Pattern e.g. _ A _ _ A"><input id="${ID}-hang-wrong" placeholder="Wrong letters e.g. B C D"><div id="${ID}-hang-answer" class="ct-town-result"></div><h4>⏱️ Typocalypse</h4><label><input type="checkbox" data-pref="typoHints"> Live word queue</label><div id="${ID}-typo" class="ct-town-result"></div><h4>🎁 Santa Clawz</h4><label><input type="checkbox" data-pref="clawHints"> Santa Clawz helper</label><div id="${ID}-claw" class="ct-town-result"></div><h4>🎄 Garland Assemble</h4><label><input type="checkbox" data-pref="garlandHints"> Green board highlights</label><h4>🎯 Other Christmas Town minigames</h4><label><input type="checkbox" data-pref="gingerbreadHints"> Gingerbread Men</label><label><input type="checkbox" data-pref="presentPickHints"> Present Pick / Pick your present</label><label><input type="checkbox" data-pref="spinWheelHints"> Spin The Wheel</label><label><input type="checkbox" data-pref="couponHints"> Coupon Exchange</label><label><input type="checkbox" data-pref="giftShopHints"> Gift Shop</label><p class="ct-town-note">These additional switches reserve separate per-game preferences. Assistive displays for these games are not yet fully implemented.</p><p class="ct-town-note">Read-only assistance from the currently visible game. No automatic play, clicks, answer submissions or extra requests. Puzzle suggestions may need checking when the game changes its markup.</p></div>
- <div class="ct-town-card" data-section="display" id="${ID}-town-display" hidden><h4>🗺️ Display & manual controls</h4><label><input type="checkbox" data-pref="wideMap"> Expand map layout</label><label><input type="checkbox" data-pref="clearMapShading"> Clear native map compass, shading and direction letters</label><button type="button" id="${ID}-map-diagnostics">Copy map appearance diagnostics</button><label><input type="checkbox" data-pref="hideFog"> Hide helper fog overlays</label><label><input type="checkbox" data-pref="joystick"> Show touch D-pad</label><label><input type="checkbox" data-pref="dpadLocked"> Lock D-pad position</label><label>D-pad panel style <select data-pref="dpadStyle"><option value="rounded">Rounded square</option><option value="round">Classic circle</option><option value="octagon">Octagon</option><option value="bevel">Bevelled hex</option><option value="shield">Shield</option><option value="arcade">Arcade square</option><option value="wide">Wide controller</option><option value="tall">Tall controller</option><option value="compact">Compact square</option><option value="large">Large controller</option></select></label><label class="ct-dpad-size-setting">D-pad panel size <input type="range" min="60" max="100" step="1" data-pref="dpadSize" aria-label="D-pad panel size"><output id="${ID}-dpad-size-value">100%</output></label><label class="ct-dpad-size-setting">D-pad panel opacity <input type="range" min="10" max="100" step="1" data-pref="dpadOpacity" aria-label="D-pad panel opacity"><output id="${ID}-dpad-opacity-value">100%</output></label><label><input type="checkbox" data-pref="cleanWreath"> Reduce wreath decoration opacity</label><label><input type="checkbox" data-pref="cleanSnowball"> Reduce Snowball Shooter visual clutter</label><label><input type="checkbox" data-pref="showStatus"> Show ornament bonuses if visible</label><div id="${ID}-bonuses" class="ct-town-note"></div><p class="ct-town-note">The D-pad only sends directional key events while physically held. No unattended movement.</p></div>
+ <div class="ct-town-card" data-section="display" id="${ID}-town-display" hidden><h4>🗺️ Display & manual controls</h4><label><input type="checkbox" data-pref="wideMap"> Expand map layout</label><label><input type="checkbox" data-pref="clearMapShading"> Clear native map compass, shading and direction letters</label><button type="button" id="${ID}-map-diagnostics">Copy map appearance diagnostics</button><label><input type="checkbox" data-pref="hideFog"> Hide helper fog overlays</label><label><input type="checkbox" data-pref="joystick"> Show touch D-pad</label><label><input type="checkbox" data-pref="dpadLocked"> Lock D-pad position</label><label>D-pad panel style <select data-pref="dpadStyle"><option value="rounded">Rounded square</option><option value="round">Classic circle</option><option value="octagon">Octagon</option><option value="bevel">Bevelled hex</option><option value="shield">Shield</option><option value="arcade">Arcade square</option><option value="wide">Wide controller</option><option value="tall">Tall controller</option><option value="compact">Compact square</option><option value="large">Large controller</option></select></label><label class="ct-dpad-size-setting">D-pad panel size <input type="range" min="60" max="100" step="1" data-pref="dpadSize" aria-label="D-pad panel size"><output id="${ID}-dpad-size-value">100%</output></label><label class="ct-dpad-size-setting">D-pad panel opacity <input type="range" min="10" max="100" step="1" data-pref="dpadOpacity" aria-label="D-pad panel opacity"><output id="${ID}-dpad-opacity-value">100%</output></label><label><input type="checkbox" data-pref="cleanWreath"> Reduce wreath decoration opacity</label><label><input type="checkbox" data-pref="cleanSnowball"> Reduce Snowball Shooter visual clutter</label><label><input type="checkbox" data-pref="showStatus"> Show ornament bonuses if visible</label><div id="${ID}-bonuses" class="ct-town-note"></div><p class="ct-town-note">The D-pad only sends directional key events while physically held. No unattended movement.</p><h4>Mini-game helpers</h4><label><input type="checkbox" data-pref="wordHints"> Word Fixer</label><label><input type="checkbox" data-pref="hangmanHints"> Hangman</label><label><input type="checkbox" data-pref="typoHints"> Typocalypse</label><label><input type="checkbox" data-pref="garlandHints"> Garland Assemble</label><label><input type="checkbox" data-pref="clawHints"> Santa Claws</label></div>
  <div class="ct-town-card" data-section="colours" id="${ID}-town-colours" hidden></div>
- </div>`;
+ </div><div hidden aria-hidden="true" style="display:none!important"><input type="hidden" id="${ID}-jumble"><input type="hidden" id="${ID}-hang-pattern"><input type="hidden" id="${ID}-hang-wrong"><div id="${ID}-word-answer"></div><div id="${ID}-hang-answer"></div><div id="${ID}-typo"></div><div id="${ID}-game-status"></div></div>`;
  const settingsBody=panel.querySelector('.bftd-body');
  const liveHints=document.createElement('div');liveHints.className='ct-live-hints';liveHints.hidden=true;liveHints.setAttribute('role','status');liveHints.innerHTML='<strong></strong><div class="ct-live-content" tabindex="0"></div>';const helperSlot=document.createElement('section');helperSlot.id=ID+'-hints-panel';helperSlot.className='ct-helper-slot';helperSlot.hidden=true;helperSlot.setAttribute('aria-label','Christmas Town live hints');helperSlot.appendChild(liveHints);
  // Move the original live settings nodes, preserving inputs, handlers and persisted values.
@@ -1529,10 +1596,10 @@
    el.addEventListener('input',update);el.addEventListener('change',update);continue;
   }
   if(el.type==='checkbox')el.checked=!!townPrefs[key];else el.value=townPrefs[key];
-  el.addEventListener('change',()=>{if(key==='dpadStyle'){if(!dpadStyles.includes(el.value))return;releaseDirection();finishDpadDrag();}townPrefs[key]=el.type==='checkbox'?el.checked:el.value;saveTools();updateTownAppearance();if(key==='wideMap')updateMapButton();});
+  el.addEventListener('change',()=>{if(key==='dpadStyle'){if(!dpadStyles.includes(el.value))return;releaseDirection();finishDpadDrag();}townPrefs[key]=el.type==='checkbox'?el.checked:el.value;saveTools();updateTownAppearance();if(key==='wideMap')updateMapButton();if(['wordHints','hangmanHints','typoHints','garlandHints','clawHints'].includes(key)){if(key==='wordHints')updateWordHint();if(key==='hangmanHints')updateHangHint();refreshMiniGame();}});
  }
  const joystick=document.createElement('div');joystick.id=ID+'-joystick';joystick.setAttribute('role','group');joystick.setAttribute('aria-label','Eight-direction movement controls');
- joystick.innerHTML=`<div class="ct-dpad-drag-ring" title="Drag to reposition D-pad"></div><button type="button" data-dir="north-west" aria-label="Move north-west" title="North-west" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="north" aria-label="Move north" title="North" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="north-east" aria-label="Move north-east" title="North-east" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="west" aria-label="Move west" title="West" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="close" aria-label="Hide D-pad" title="Hide D-pad">×</button><button type="button" data-dir="east" aria-label="Move east" title="East" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="south-west" aria-label="Move south-west" title="South-west" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="south" aria-label="Move south" title="South" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="south-east" aria-label="Move south-east" title="South-east" aria-pressed="false">${compassArrowMarkup}</button>`;
+ joystick.innerHTML=`<div class="ct-dpad-drag-ring" title="Drag to reposition D-pad"></div><button type="button" data-dir="north-west" aria-label="Move north-west" title="North-west" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="north" aria-label="Move north" title="North" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="north-east" aria-label="Move north-east" title="North-east" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="west" aria-label="Move west" title="West" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="east" aria-label="Move east" title="East" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="south-west" aria-label="Move south-west" title="South-west" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="south" aria-label="Move south" title="South" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="south-east" aria-label="Move south-east" title="South-east" aria-pressed="false">${compassArrowMarkup}</button>`;
  document.body.appendChild(joystick);
  // Independent local appearance presets, scoped exclusively to owned panels.
  const paletteFields=[['panel','Panel background'],['surface','Card background'],['button','Button background'],['field','Input background'],['border','Borders'],['text','Text and icons'],['muted','Secondary text'],['accent','Accent']];
@@ -1672,10 +1739,9 @@
   if(!dpadDrag)return;const pos=dpadDrag.pos;dpadDrag=null;joystick.setAttribute('data-dragging','false');
   if(pos){townPrefs.dpadPosition=pos;saveTools();}
  }
- function hideJoystick(){releaseDirection();finishDpadDrag();townPrefs.joystick=false;saveTools();for(const el of town.querySelectorAll('[data-pref=joystick]'))el.checked=false;updateTownAppearance();}
  function pressDirection(btn,input,id){
   if(!townPrefs.joystick||!onRoute()||document.hidden||!active()||heldInput!==null||dpadDrag)return;
-  const dir=btn.dataset.dir;if(dir==='close'){hideJoystick();return;}
+  const dir=btn.dataset.dir;
   const keys=dirKeys[dir];if(!keys)return;
   heldButton=btn;heldInput=input;heldId=id;btn.setAttribute('aria-pressed','true');
   // No movement timer, repeating synthetic keydown, or direct game request.
@@ -1827,32 +1893,42 @@
  const allChestCodes=()=>{const out=[];for(let a=1;a<=9;a++)for(let b=1;b<=9;b++)for(let c=1;c<=9;c++)if(a!==b&&a!==c&&b!==c)out.push([a,b,c]);return out;};
  function codeFeedback(answer,guess){return guess.map((digit,i)=>answer[i]===digit?'green':answer.includes(digit)?'orange':'red');}
  let chestCodes=allChestCodes(),guessHistory=[],autoChestNode=null,autoChestSeen=false;
- // Minimax: prefer a new code which minimizes the worst remaining candidate group.
+ // Start with three disjoint checks to discover every digit and its position.
+ // A pending check is not complete; an unconfirmed completed check never
+ // contributes colour constraints or causes an unnecessary repeat.
+ const chestOpeningChecks=[[1,2,3],[4,5,6],[7,8,9]];
+ function nextOpeningCheck(){
+  const tried=new Set(guessHistory.filter(g=>!g.pending&&validChestCode(g.guess)).map(g=>g.guess.join('')));
+  return chestOpeningChecks.find(code=>!tried.has(code.join('')))||null;
+ }
  function chooseChestGuess(){
+  if(guessHistory.some(g=>g.unlocked||g.feedback.every(f=>f==='green')))return null;
   if(!chestCodes.length)return null;
-  const confirmed=guessHistory.filter(g=>g.feedback.every(Boolean));
-  if(!confirmed.length&&!guessHistory.some(g=>g.guess.join('')==='159'&&!g.pending))return [1,5,9];
-  if(chestCodes.length===1)return [...chestCodes[0]];
-  const used=new Set(guessHistory.filter(g=>g.guess.every(Number.isInteger)).map(g=>g.guess.join('')));
-  const possible=new Set(chestCodes.map(c=>c.join('')));
+  const opening=nextOpeningCheck();if(opening)return [...opening];
+  const used=new Set(guessHistory.filter(g=>validChestCode(g.guess)).map(g=>g.guess.join('')));
+  const possible=chestCodes.filter(code=>!used.has(code.join('')));
+  if(!possible.length)return null;
+  if(possible.length===1)return [...possible[0]];
+  // Every post-opening recommendation must itself be a possible answer.
+  // Break ties by minimising the worst remaining group using known clues.
   let best=null,bestScore=Infinity;
-  for(const guess of allChestCodes()){
-   const key=guess.join('');if(used.has(key))continue;
+  for(const guess of possible){
    const buckets=new Map();let worst=0;
    for(const answer of chestCodes){const signature=codeFeedback(answer,guess).join(',');const n=(buckets.get(signature)||0)+1;buckets.set(signature,n);worst=Math.max(worst,n);}
-   const sumSquares=[...buckets.values()].reduce((n,v)=>n+v*v,0);
-   const score=worst*1000000+sumSquares*2+(possible.has(key)?0:1);
+   const score=worst*1000000+[...buckets.values()].reduce((n,v)=>n+v*v,0);
    if(score<bestScore){bestScore=score;best=guess;}
   }
-  return best||chestCodes[0];
+  return best;
  }
  function setChestNote(text){chestInline.querySelector('.ct-chest-note').textContent=text||'';}
  let chestHintCacheKey=null,chestHintCache=null;
  function updateChest(){
-  const hintKey=guessHistory.map(g=>g.guess.join('')+':'+g.feedback.join(',')+':'+g.pending).join('|')+'/'+chestCodes.length;
+  const hintKey=guessHistory.map(g=>g.guess.join('')+':'+g.feedback.join(',')+':'+g.pending+':'+!!g.unlocked).join('|')+'/'+chestCodes.length;
   if(chestHintCacheKey!==hintKey){chestHintCacheKey=hintKey;chestHintCache=chooseChestGuess();}
   const proposed=chestHintCache,suggestion=validChestCode(proposed)?proposed:null,n=chestCodes.length;const opened=guessHistory.some(g=>g.unlocked||g.feedback.every(f=>f==='green'));
-  chestInline.querySelector('.ct-next-code').textContent=opened?'Chest unlocked':suggestion?(n===1?'Code: ':'Next best numbers: ')+suggestion.join(' · '):'No consistent code';
+  const pending=guessHistory.some(g=>g.pending);
+  const opening=nextOpeningCheck();
+  chestInline.querySelector('.ct-next-code').textContent=opened?'Chest unlocked':pending?'Waiting for result...':suggestion?(opening?'Try: ':n===1?'Code: ':'Try possible code: ')+suggestion.join(' · '):n?'No untried consistent code':'No consistent code';
   chestInline.querySelector('.ct-chest-count').textContent=n+' possible';
   const log=chestInline.querySelector('.ct-chest-checks');clearChildren(log);
   for(const [i,rec] of guessHistory.entries()){
@@ -1927,17 +2003,63 @@
  let nativePending=null,chestMissingAt=0;
  const NATIVE_DIGIT_SELECTOR='div.number___UcBnj,div[class^="number___"],div[class*=" number___"]';
  function nodeDigit(el){
-  const value=el.matches('input,select')?el.value:el.getAttribute('aria-valuenow')??(el.innerText||el.textContent||'');
+  const visibleText=(el.innerText||el.textContent||'').trim();
+  const value=el.matches('input,select')?el.value:/^[0-9]$/.test(visibleText)?visibleText:el.getAttribute('aria-valuenow')??visibleText;
   return /^[0-9]$/.test(String(value).trim())?Number(value):null;
+ }
+ // The wheel contains rendered digits outside its clipping window. A nonzero
+ // bounding box alone does not mean that digit is selected.
+ function nativeNumberGeometry(el,scope){
+  const r=el.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+  let left=r.left,right=r.right,top=r.top,bottom=r.bottom,clipCenter=null;
+  for(let e=el.parentElement;e;e=e.parentElement){
+   const st=getComputedStyle(e),box=e.getBoundingClientRect();
+   if(st.display==='none'||st.visibility==='hidden'||Number(st.opacity)===0||e.getAttribute('aria-hidden')==='true')return null;
+   const clipX=/hidden|clip|scroll|auto/.test(st.overflowX||st.overflow||''),clipY=/hidden|clip|scroll|auto/.test(st.overflowY||st.overflow||'');
+   if(clipX){left=Math.max(left,box.left);right=Math.min(right,box.right);}
+   if(clipY){
+    top=Math.max(top,box.top);bottom=Math.min(bottom,box.bottom);
+    if(clipCenter===null&&box.height<=r.height*3.5)clipCenter=box.top+box.height/2;
+   }
+   if(e===scope)break;
+  }
+  const fraction=Math.max(0,right-left)*Math.max(0,bottom-top)/Math.max(1,r.width*r.height);
+  if(fraction<.45||cx<left||cx>right||cy<top||cy>bottom)return null;
+  let hit=false;
+  try{const stack=document.elementsFromPoint?.(cx,cy)||[];const top=stack.map(n=>n.matches?.(NATIVE_DIGIT_SELECTOR)?n:n.closest?.(NATIVE_DIGIT_SELECTOR)).find(Boolean);hit=top===el;}catch(_){}
+  const raw=[el.getAttribute('aria-selected'),el.getAttribute('data-selected')];
+  const selected=raw.includes('true')||/(?:^|\s)(?:selected|active|current)(?:___[^\s]+)?(?:\s|$)/i.test(String(el.className));
+  return {el,r,cx,cy,hit,selected,clipCenter,fraction};
+ }
+ function selectedNativeNumbers(nodes,scope){
+  const valid=nodes.map(e=>nativeNumberGeometry(e,scope)).filter(Boolean);
+  if(valid.length===3){
+   const row=valid.sort((a,b)=>a.cx-b.cx);
+   if(row.some((x,i)=>i>0&&x.cx-row[i-1].cx<Math.min(x.r.width,row[i-1].r.width)*.5)||Math.max(...row.map(x=>x.cy))-Math.min(...row.map(x=>x.cy))>Math.max(8,Math.max(...row.map(x=>x.r.height))*.65))return [];
+   return row.map(x=>x.el);
+  }
+  if(valid.length<3)return [];
+  const columns=[];
+  for(const x of valid.sort((a,b)=>a.cx-b.cx)){
+   let col=columns.find(c=>Math.abs(c[0].cx-x.cx)<=Math.max(3,Math.min(c[0].r.width,x.r.width)*.45));
+   if(!col){col=[];columns.push(col);}col.push(x);
+  }
+  if(columns.length!==3)return [];
+  const winners=[];
+  for(const col of columns){
+   const center=(Math.min(...col.map(x=>x.cy))+Math.max(...col.map(x=>x.cy)))/2;
+   const rank=x=> (x.selected?1000:0)+(x.hit?15:0)+x.fraction*10-Math.abs(x.cy-(x.clipCenter??center))/Math.max(1,x.r.height)*30;
+   col.sort((a,b)=>rank(b)-rank(a));
+   if(col.length>1&&Math.abs(rank(col[0])-rank(col[1]))<.5)return [];
+   winners.push(col[0]);
+  }
+  if(Math.max(...winners.map(x=>x.cy))-Math.min(...winners.map(x=>x.cy))>Math.max(8,Math.max(...winners.map(x=>x.r.height))*.65))return [];
+  return winners.map(x=>x.el);
  }
  function nativeDigitNodes(node){
   if(!node)return [];
   const native=[...node.querySelectorAll(NATIVE_DIGIT_SELECTOR)].filter(el=>!el.closest('#'+ID+'-hints-panel,#'+ID+'-panel,.ct-native-number-copy,.items-layer')&&isDrawn(el)&&nodeDigit(el)!==null);
-  if(native.length===3)return native;
-  if(native.length>3){
-   const sameRow=native.filter(el=>el.parentElement===native[0].parentElement);
-   if(sameRow.length===3)return sameRow;
-  }
+  if(native.length)return selectedNativeNumbers(native,node);
   const query='input,select,[role="spinbutton"],[aria-valuenow],button,span,div,b,strong';
   const btn=unlockControl(node),br=btn?.getBoundingClientRect();
   const eligible=[...node.querySelectorAll(query)].filter(el=>{
@@ -1961,15 +2083,23 @@
   return best;
  }
  function classifyNativeColor(value){
-  const m=String(value||'').match(/rgba?\(\s*([\d.]+)[, ]+([\d.]+)[, ]+([\d.]+)(?:\s*[,/]\s*([\d.]+))?/i);
-  if(!m||m[4]==='0')return null;
-  const [r,g,b]=m.slice(1,4).map(Number),hi=Math.max(r,g,b),lo=Math.min(r,g,b);
-  if(hi<40||hi-lo<25)return null;
-  if(g>r*1.16&&g>b*1.16)return 'green';
-  if(r>g*1.1&&r>b*1.4&&g>b*1.25&&g>=r*.37&&hi-lo>=50)return 'orange';
-  if(r>g*1.22&&r>b*1.18)return 'red';
-  if(r>=g*.9&&g>=r*.7&&b<Math.min(r,g)*.65)return 'orange';
-  return null;
+  const src=String(value||'').trim().toLowerCase();
+  if(/^(?:red|green|orange|yellow)$/.test(src))return src==='yellow'?'orange':src;
+  const hits=[];
+  for(const m of src.matchAll(/rgba?\(\s*([\d.]+)[, ]+([\d.]+)[, ]+([\d.]+)(?:\s*[,/]\s*([\d.]+))?/g)){
+   if(m[4]!==undefined&&Number(m[4])<.15)continue;
+   const [r,g,b]=m.slice(1,4).map(Number),hi=Math.max(r,g,b),lo=Math.min(r,g,b);
+   if(hi<30||hi-lo<20)continue;
+   if(g>r*1.12&&g>b*1.12)hits.push('green');
+   else if(r>g*1.07&&r>b*1.3&&g>b*1.15&&g>=r*.34)hits.push('orange');
+   else if(r>g*1.15&&r>b*1.12)hits.push('red');
+   else if(r>=g*.9&&g>=r*.7&&b<Math.min(r,g)*.73)hits.push('orange');
+  }
+  for(const m of src.matchAll(/#([0-9a-f]{6}|[0-9a-f]{3})(?![0-9a-f])/g)){
+   const h=m[1].length===3?m[1].split('').map(x=>x+x).join(''):m[1];
+   const state=classifyNativeColor('rgb('+[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)).join(',')+')');if(state)hits.push(state);
+  }
+  const unique=[...new Set(hits)];return unique.length===1?unique[0]:null;
  }
  function captureNumberVisual(el){
   const style=getComputedStyle(el),rect=el.getBoundingClientRect();
@@ -1980,13 +2110,19 @@
  }
  function digitFeedback(el,scope){
   let e=el;
-  for(let i=0;e&&e!==scope&&i<3;i++,e=e.parentElement){
-   if(e!==el&&(el.matches(NATIVE_DIGIT_SELECTOR)||nativeDigitNodesShallow(e)>1))break;
-   const style=getComputedStyle(e),bg=style.backgroundColor;
-   const gradient=style.backgroundImage||'';const exact=el.matches(NATIVE_DIGIT_SELECTOR);const actual=classifyNativeColor(bg)||classifyNativeColor(gradient)||(!exact&&(classifyNativeColor(style.color)||classifyNativeColor(style.borderTopColor)))||null;
+  for(let i=0;e&&e!==scope&&i<5;i++,e=e.parentElement){
+   // Inspect just the digit and its own wheel, never a shared feedback wrapper.
+   if(e!==el){
+    const local=[...e.querySelectorAll(NATIVE_DIGIT_SELECTOR)].filter(n=>isDrawn(n)&&nodeDigit(n)!==null);
+    if(local.length>1){const x=el.getBoundingClientRect();if(local.some(n=>{const r=n.getBoundingClientRect();return Math.abs(r.left+r.width/2-x.left-x.width/2)>Math.max(3,x.width*.55);}))break;}
+   }
+   const style=getComputedStyle(e),bg=style.backgroundColor,gradient=style.backgroundImage||'';
    const raw=[e.getAttribute('data-state'),e.getAttribute('data-feedback'),e.getAttribute('aria-label'),e.title,String(e.className)].filter(Boolean).join(' ').toLowerCase();
-   const state=/incorrect|not.in.code|wrong.number|absent|\bred\b|red___/.test(raw)?'red':/misplaced|wrong.position|orange|yellow/.test(raw)?'orange':/\bcorrect\b|correct___|green|right.position/.test(raw)?'green':null;
-   if(actual||state)return {state:state||actual,color:actual?(classifyNativeColor(bg)?bg:classifyNativeColor(gradient)?gradient:classifyNativeColor(style.color)?style.color:style.borderTopColor):decColors[state]};
+   const state=/misplaced|wrong[ _-]?position|incorrect[ _-]?position|part(?:ial|ly)[ _-]?correct|orange|yellow/.test(raw)?'orange':/incorrect|not[ _-]?in[ _-]?code|wrong[ _-]?number|absent|(?:^|\s)(?:red|wrong)(?:___|\b)/.test(raw)?'red':/\bcorrect\b|correct___|correct[ _-]?position|green|right[ _-]?position/.test(raw)?'green':null;
+   const sources=[bg,gradient,style.boxShadow];
+   const value=sources.find(v=>classifyNativeColor(v)&&(i===0||v===bg||v===gradient||v===style.boxShadow));
+   const actual=classifyNativeColor(value);
+   if(state||actual)return {state:state||actual,color:actual===state||!state?value:decColors[state],paint:actual===state||!state?(value===gradient?'background-image':value===bg?'background-color':null):null};
   }
   return {state:null,color:''};
  }
@@ -2017,31 +2153,57 @@
   const btn=unlockControl(node);if(!btn||!btn.contains(e.target)||btn.disabled||btn.getAttribute('aria-disabled')==='true')return;
   beginChest(node);
   const snap=chestSnapshot(node);
-  if(nativePending){nativePending.record.pending=false;nativePending=null;}
-  const record={guess:snap?[...snap.digits]:[null,null,null],feedback:[null,null,null],colors:[],visuals:snap?.visuals||[],pending:true};
+  if(nativePending){
+   if(nativePending.record.pending&&performance.now()-nativePending.time<350&&snap?.digits.every((d,i)=>d===nativePending.record.guess[i]))return;
+   syncNativeChest(node);
+   if(nativePending){nativePending.record.pending=false;nativePending=null;}
+  }
+  const record={guess:snap&&validChestCode(snap.digits)?[...snap.digits]:[null,null,null],feedback:[null,null,null],colors:[],visuals:snap?.visuals||[],pending:true};
   guessHistory.push(record);
   nativePending={record,before:snap,time:performance.now(),sawDisabled:false,resultObserved:false,lastVisualKey:snap?.key||''};
-  setChestNote(snap?'':'Could not identify all three native digits. No values guessed.');
+  setChestNote(validChestCode(record.guess)?'':'Could not identify all three selected digits. Waiting for native submission.');
   updateChest();
  }
  document.addEventListener('click',logNativeUnlock,true);
  function readSubmittedChestDigits(body){
-  let data;try{data=typeof body==='string'?JSON.parse(body):null;}catch(_){try{data=fromEntries(new URLSearchParams(body));}catch(_){}}
+  let data;try{data=typeof body==='string'?JSON.parse(body):body instanceof URLSearchParams?fromEntries(body):body;}catch(_){try{const params=new URLSearchParams(body);data=fromEntries(params);for(const key of ['combination','code','digits','numbers','guess','combination[]','numbers[]'])if(params.getAll(key).length===3)data[key]=params.getAll(key);}catch(_){}}
   if(!data||typeof data!=='object')return null;
-  for(const field of ['combination','code','digits','numbers','guess']){
-   const raw=data[field];const values=Array.isArray(raw)?raw:String(raw??'').split('');const digits=values.map(Number);
-   if(validChestCode(digits)&&values.every(v=>/^[1-9]$/.test(String(v))))return digits;
+  const decode=raw=>{
+   const values=Array.isArray(raw)?raw:typeof raw==='string'||typeof raw==='number'?String(raw).trim().split(/[,;\s-]+|(?=\d)/):[];
+   const digits=values.map(Number);return validChestCode(digits)&&values.every(v=>/^[1-9]$/.test(String(v)))?digits:null;
+  };
+  for(const source of [data,data.data,data.payload,data.chest,data.combination]){
+   if(!source||typeof source!=='object')continue;
+   for(const field of ['combination','code','digits','numbers','guess','combination[]','numbers[]']){
+    const digits=decode(source[field]);if(digits)return digits;
+   }
+   for(const prefix of ['number','digit','code','combination']){
+    const values=[1,2,3].map(i=>source[prefix+i]??source[prefix+'_'+i]);const digits=decode(values);if(digits)return digits;
+   }
   }
   return null;
  }
+ function confirmSubmittedChestDigits(p,digits){
+  if(!p||p!==nativePending||!validChestCode(digits))return;
+  if(!digits.every((d,i)=>d===p.record.guess[i])){
+   p.record.guess=[...digits];p.record.feedback=[null,null,null];p.record.colors=[];p.record.visuals=[];p.record.pending=true;p.resultObserved=false;recomputeChestCodes();updateChest();
+  }
+ }
  function recomputeChestCodes(){
-  chestCodes=allChestCodes().filter(code=>guessHistory.every(rec=>!validChestCode(rec.guess)||!rec.feedback.every(Boolean)||codeFeedback(code,rec.guess).every((f,i)=>f===rec.feedback[i])));
+  chestCodes=allChestCodes().filter(code=>guessHistory.every(rec=>!validChestCode(rec.guess)||!rec.feedback.every(f=>f==='red'||f==='orange'||f==='green')||codeFeedback(code,rec.guess).every((f,i)=>f===rec.feedback[i])));
   setChestNote(chestCodes.length?'':'The observed clues conflict; no code can be recommended reliably.');
  }
  function commitChestResult(p,colors,visuals){
   if(!p||nativePending!==p||!validChestCode(p.record.guess))return;
   p.record.feedback=colors.map(c=>c.state);p.record.colors=colors.map(c=>c.color||'');
-  if(visuals?.length===3)p.record.visuals=visuals;
+  if(visuals?.length===3)p.record.visuals=visuals.map((v,i)=>{
+   const c=colors[i],styles={...v.styles};
+   if(classifyNativeColor(styles['background-color'])!==c.state&&classifyNativeColor(styles['background-image'])!==c.state){
+    if(c.paint==='background-image')styles['background-image']=c.color;
+    else {styles['background-color']=c.paint==='background-color'?c.color:decColors[c.state];styles['background-image']='none';}
+   }
+   return {...v,styles};
+  });
   p.record.pending=false;p.resultObserved=true;recomputeChestCodes();updateChest();
  }
  function markChestUnlocked(p){
@@ -2060,16 +2222,21 @@
    if(snap.disabled)p.sawDisabled=true;
    const same=snap.digits.every((d,i)=>d===p.record.guess[i]);
    const changed=!!p.before&&(snap.key!==p.before.key||(snap.count!==null&&p.before.count!==null&&snap.count<p.before.count)||(p.sawDisabled&&!snap.disabled));
+   // A decrement by itself is not colour evidence. The rendered feedback must
+   // change, unless this exact combination already had confirmed colours.
+   const known=guessHistory.some(r=>r!==p.record&&r.guess.every((d,i)=>d===p.record.guess[i])&&r.feedback.every((f,i)=>f&&f===snap.colors[i]?.state));
+   const feedbackChanged=!p.before||snap.key!==p.before.key||known;
    if(same&&(changed||p.resultObserved)){
-    if(snap.visuals?.length===3&&p.lastVisualKey!==snap.key){
-     p.record.visuals=snap.visuals;p.lastVisualKey=snap.key;updateChest();
+    if(snap.visuals?.length===3&&p.lastVisualKey!==snap.key&&snap.colors.every(c=>c.state)){
+     p.lastVisualKey=snap.key;
+     if(p.resultObserved&&snap.colors.every((c,i)=>c.state===p.record.feedback[i]))commitChestResult(p,snap.colors,snap.visuals);
     }
-    if(snap.colors.every(c=>c.state)&&!snap.disabled&&(!p.resultObserved||snap.colors.some((c,i)=>c.state!==p.record.feedback[i]))){
+    if(feedbackChanged&&snap.colors.every(c=>c.state)&&!snap.disabled&&(!p.resultObserved||snap.colors.some((c,i)=>c.state!==p.record.feedback[i]))){
      commitChestResult(p,snap.colors,snap.visuals);return;
     }
    }else if(!same&&p.resultObserved){nativePending=null;return;}
   }
-  if(now-p.time>8000){
+  if(now-p.time>12000){
    if(p.record.pending){p.record.pending=false;setChestNote('Result not confirmed by Torn\u2019s visible feedback.');updateChest();}
    nativePending=null;
   }
@@ -2081,7 +2248,7 @@
   if(!autoChestSeen){showInlineChest(false);return;}
   if(!chestMissingAt)chestMissingAt=performance.now();
   if(nativePending&&/you successfully opened the chest/i.test(gameRoot()?.innerText||''))markChestUnlocked(nativePending);
-  if(performance.now()-chestMissingAt>700){showInlineChest(false);autoChestSeen=false;autoChestNode=null;nativePending=null;}
+  if(performance.now()-chestMissingAt>(nativePending?.record.pending?1800:700)){showInlineChest(false);autoChestSeen=false;autoChestNode=null;nativePending=null;}
  }
  document.addEventListener('input',scheduleChestScan,true);
  document.addEventListener('change',scheduleChestScan,true);
@@ -2156,7 +2323,7 @@
   if(/hangman/.test(t))return 'hang';
   if(/typocalypse/.test(t))return 'typo';
   if(/garland/.test(t))return 'garland';
-  if(/santa claw|santa claws|santa clawz/.test(t))return 'claw';
+  if(/santa[ _-]?claw/.test(t))return 'claw';
   return node&&!responseGameFinished?responseGameType:'';
  }
  function observeWordGame(node){
@@ -2248,27 +2415,51 @@
  }
  liveHints.addEventListener('click',enterTypocalypseWord);
  town.addEventListener('click',enterTypocalypseWord);
+ // Known non-target PNG header fingerprints from the original MIT reference.
+ // No image payloads, hidden game state, game requests, or automated clicks.
+ const clawPngHead='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAMAAABHPGVmAA';
+ const clawNonTargets=["ADAFBMVEUAAADuy","ADAFBMVEUAAADu4","ADAFBMVEUAAADms","ADAFBMVEUAAADjr","ADAFBMVEUAAADj4","ADAFBMVEUAAADSx","ADAFBMVEUAAADPy","ADAFBMVEUAAADOx","ADAFBMVEUAAADLx","ADAFBMVEUAAADKq","ADAFBMVEUAAADCS","ADAFBMVEUAAAD03","ADAFBMVEUAAACun","ADAFBMVEUAAACnk","ADAFBMVEUAAACmg","ADAFBMVEUAAACSe","ADAFBMVEUAAACGL","ADAFBMVEUAAAC1U","ADAFBMVEUAAAC0w","ADAFBMVEUAAAByX","ADAFBMVEUAAABsX","ADAFBMVEUAAAB7g","ACzVBMVEUAAACTM","AC9FBMVEUAAADlw","AC9FBMVEUAAAD67","AC9FBMVEUAAACnR","AC91BMVEUAAADy2","AC91BMVEUAAADrw","AC91BMVEUAAADlt","AC91BMVEUAAADl5","AC91BMVEUAAADgp","AC91BMVEUAAADgo","AC91BMVEUAAADak","AC91BMVEUAAADKx","AC91BMVEUAAADJn","AC91BMVEUAAAD9+","AC91BMVEUAAAD57","AC91BMVEUAAAD16","AC91BMVEUAAAClR","AC91BMVEUAAACdN","AC91BMVEUAAAC0R","AC91BMVEUAAABxW","AC8VBMVEUAAADKe","AC8VBMVEUAAADKc","AC7lBMVEUAAACXN","AC/VBMVEUAAADy1","AC/VBMVEUAAADw7","AC/VBMVEUAAADvz","AC/VBMVEUAAADu6","AC/VBMVEUAAADsx","AC/VBMVEUAAADrx","AC/VBMVEUAAADr1","AC/VBMVEUAAADpv","AC/VBMVEUAAADnt","AC/VBMVEUAAADe6","AC/VBMVEUAAADc2","AC/VBMVEUAAADVg","AC/VBMVEUAAADOv","AC/VBMVEUAAADLh","AC/VBMVEUAAADFV","AC/VBMVEUAAADEx","AC/VBMVEUAAAD68","AC/VBMVEUAAAD28","AC/VBMVEUAAACup","AC/VBMVEUAAACQN","AC/VBMVEUAAAC0p","AC/VBMVEUAAAC0l","AC/VBMVEUAAABsX","AC/VBMVEUAAABpe","AC/VBMVEUAAAB2V","AC/VBMVEUAAAB/e","AC+lBMVEUAAADy1","AC+lBMVEUAAADt5","AC+lBMVEUAAADj4","AC+lBMVEUAAADf0","AC+lBMVEUAAADcr","AC+lBMVEUAAADal","AC+lBMVEUAAADLv","AC+lBMVEUAAADJx","AC+lBMVEUAAAD9+","AC+lBMVEUAAACnl","AC+lBMVEUAAACWM","AC+lBMVEUAAACMh","AC+lBMVEUAAAC+Y"];
+ let clawMarked=new Set(),clawLegacySeen=false;
+ function clearClawGuide(reset=false){
+  for(const img of clawMarked)img.removeAttribute('data-northstar-claw-target');
+  clawMarked.clear();if(reset)clawLegacySeen=false;
+ }
+ function clawImageLabel(img){
+  const src=img.getAttribute('src')||'';
+  const label=[img.getAttribute('alt'),img.getAttribute('title'),img.getAttribute('aria-label'),/^data:/i.test(src)?'':src.split('/').pop()?.split('?')[0]].filter(Boolean).join(' ').toLowerCase();
+  if(/\b(?:not|no|non)[ _-]?(?:cat|dog)\b/.test(label))return 'other';
+  if(/(?:^|[^a-z])(?:cat|cats|kitten|kittens|dog|dogs|puppy|puppies)(?:[^a-z]|$)/.test(label))return 'target';
+  if(/(?:^|[^a-z])(?:bird|fish|rabbit|hamster|horse|pig|cow|sheep|mouse|rat|insect|reptile|snake|frog|bear|fox|deer|animal-other)(?:[^a-z]|$)/.test(label))return 'other';
+  return '';
+ }
  function observeClaw(node){
-  const result=town.querySelector('#'+ID+'-claw');
-  if(!townPrefs.clawHints){result.textContent='Disabled';return;}
-  const t=visibleGameText(node);
-  const controls=[...node.querySelectorAll('button')].filter(b=>!b.disabled&&b.getBoundingClientRect().width>0).map(b=>b.getAttribute('aria-label')||b.title||visibleGameText(b)).filter(Boolean).slice(0,8);
-  result.textContent='Manual timing helper: watch the claw align with the desired prize, then press Torn\u2019s own control. '+(controls.length?'Visible controls: '+controls.join(' · '):'No labelled controls detected.')+(t?' | '+t.slice(0,120):'');
+  if(!townPrefs.clawHints||!active()||!node){clearClawGuide(true);return;}
+  const scope=node.closest?.('[class*="ctMiniGameWrapper"],[class*="miniGameWrapper"]')||node;
+  const selector='[class^="cell"] img,[class*=" cell___"] img,[class*=" cell "] img';
+  const images=[...new Set(scope.querySelectorAll(selector))].filter(img=>isDrawn(img)&&!img.closest?.('[hidden],[aria-hidden="true"],.items-layer,[disabled],[aria-disabled="true"]'));
+  const records=images.map(img=>{const src=img.getAttribute('src')||'';return {img,src,label:clawImageLabel(img),known:src.startsWith(clawPngHead)&&clawNonTargets.some(id=>src.startsWith(clawPngHead+id))};});
+  if(records.some(x=>x.known))clawLegacySeen=true;
+  const next=new Set(records.filter(x=>x.label==='target'||(!x.label&&clawLegacySeen&&x.src.startsWith(clawPngHead)&&!x.known)).map(x=>x.img));
+  for(const img of clawMarked)if(!next.has(img))img.removeAttribute('data-northstar-claw-target');
+  for(const img of next)if(!clawMarked.has(img))img.setAttribute('data-northstar-claw-target','true');
+  clawMarked=next;
  }
  function refreshMiniGame(){
-  if(!chestInline.hidden){clearGarlandGuide();liveHints.hidden=true;syncHelperSlot();return;}
-  if(!townPrefs.autoGameHints||!active()){clearGarlandGuide();liveHints.hidden=true;syncHelperSlot();return;}
+  if(!chestInline.hidden){clearClawGuide(true);clearGarlandGuide();liveHints.hidden=true;syncHelperSlot();return;}
+  if(!townPrefs.autoGameHints||!active()){clearClawGuide(true);clearGarlandGuide();liveHints.hidden=true;syncHelperSlot();return;}
   let node=gameWidget(),type=getActiveTitle(node);
   if(!node&&responseGameType==='typo'&&!responseGameFinished){node=nativeTypoBoard(null);if(node)type='typo';}
+  if(!node&&type==='claw')node=gameRoot();
   const status=town.querySelector('#'+ID+'-game-status');
   status.textContent=type?('Detected: '+({word:'Word Fixer',hang:'Hangman',typo:'Typocalypse',garland:'Garland Assemble',claw:'Santa Clawz'}[type])):'No supported minigame visible.';
   const pref={word:'wordHints',hang:'hangmanHints',typo:'typoHints',garland:'garlandHints',claw:'clawHints'}[type];
-  if(!node||!type||!townPrefs[pref]||responseGameFinished&&responseGameType===type){clearGarlandGuide();liveHints.hidden=true;syncHelperSlot();return;}
+  if(!node||!type||!townPrefs[pref]||responseGameFinished&&responseGameType===type){clearClawGuide(true);clearGarlandGuide();liveHints.hidden=true;syncHelperSlot();return;}
+  if(type!=='claw')clearClawGuide(true);
   if(type!=='garland'){clearGarlandGuide();if(lastGameSignature==='garland')resetGarlandGuide();}lastGameSignature=type;
   if(type==='word'&&townPrefs.wordHints)observeWordGame(node);
   if(type==='hang'&&townPrefs.hangmanHints&&!hangResponsePattern)observeHangman(node);
   if(type==='typo')observeTypocalypse(node);
-  if(type==='claw')observeClaw(node);
+  if(type==='claw'){observeClaw(node);liveHints.hidden=true;syncHelperSlot();return;}
   if(type==='garland'){if(lastGarlandSolution)refreshGarlandGuide(node);liveHints.hidden=true;syncHelperSlot();return;}
   const field={word:'word-answer',hang:'hang-answer',typo:'typo',garland:'garland',claw:'claw'}[type];
   const answer=town.querySelector('#'+ID+'-'+field)?.textContent||'Waiting for visible game clues…';
@@ -2284,8 +2475,29 @@
  for(const selector of ['hang-pattern','hang-wrong'])town.querySelector('#'+ID+'-'+selector).addEventListener('input',updateHangHint);
  updateWordHint();updateHangHint();
 
- // Reference: Christmas Town Helper+ 3.1.5, Hardy and zstorm, MIT licence.
- // Adapted garland logic below is a read-only advisory feature; it never clicks tiles.
+ /*
+  * Adapted Garland Assemble logic and Santa Claws image fingerprints: Hardy [2131687] and zstorm [2268511].
+  * Copyright (c) Hardy and zstorm. Licensed under the MIT License.
+  *
+  * Permission is hereby granted, free of charge, to any person obtaining a copy
+  * of this software and associated documentation files (the "Software"), to deal
+  * in the Software without restriction, including without limitation the rights
+  * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  * copies of the Software, and to permit persons to whom the Software is
+  * furnished to do so, subject to the following conditions:
+  *
+  * The above copyright notice and this permission notice shall be included in all
+  * copies or substantial portions of the Software.
+  *
+  * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  * SOFTWARE.
+  */
+ // Adapted garland logic is a read-only advisory feature; it never clicks tiles.
     function calculateClicks(originalGrid, solutionGrid) {
         let a = 0;
         let b = 0;
@@ -3081,7 +3293,7 @@
    let body={};try{body=typeof init?.body==='string'?JSON.parse(init.body):{};}catch(_){}
    if(body.action==='start'){
     responseGameType={gameWordFixer:'word',gameHangman:'hang',gameTypocalypse:'typo',gameGarlandAssemble:'garland',gameSantaClawz:'claw'}[body.gameType]||'';
-    responseGameFinished=false;hangResponsePattern=null;
+    responseGameFinished=false;hangResponsePattern=null;clearClawGuide(true);
     if(responseGameType==='hang'){town.querySelector('#'+ID+'-hang-pattern').value='';town.querySelector('#'+ID+'-hang-wrong').value='';}
     resetGarlandGuide();
    }
@@ -3119,7 +3331,9 @@
   if(!movement&&!mini&&!chest&&!purchaseRoute)return;
   if((chest||purchaseRoute)&&!success)return;
   if(/^(?:preview|quote|list|init|status|cancel)$/.test(action)||(action==='start'&&!success))return;
-  const kind=rewardKind([route,request.body?.gameType,request.body?.chestType,cell?.type,cell?.name,data.rewardType,data.gameType].filter(Boolean).join(' '),chest?'Combination chest':movement?'Mystery gift':'Other reward');
+  const tier=request.body?.chestType??data.chestType;
+  const explicitTier=typeof tier==='string'&&/^(?:bronze|silver|gold(?:en)?|combination|combo)$/i.test(tier)?tier+' chest':'';
+  const kind=rewardKind([route,request.body?.gameType,explicitTier,tier,request.chestLabel,cell?.type,cell?.name,data.rewardType,data.gameType].filter(Boolean).join(' '),chest?'Unclassified chest':movement?'Mystery gift':'Other reward');
   const groups=[];
   function collect(list,type){
    if(!Array.isArray(list)||list.length>1000)return;
@@ -3178,18 +3392,21 @@
   try{if(typeof args[1]?.body==='string')request.body=JSON.parse(args[1].body)||{};}catch(_){}
   let requestUrl='';const first=args[0];
   requestUrl=typeof first==='string'?first:(first?.url||'');
-  const submittedChest=/christmas_town\.php\?q=openChest(?:&|$)/i.test(requestUrl)?nativePending:null;
-  if(submittedChest&&!submittedChest.record.guess.every(Number.isInteger)){
-   const confirmedDigits=readSubmittedChestDigits(args[1]?.body);
-   if(confirmedDigits){submittedChest.record.guess=confirmedDigits;updateChest();}
+  if(/q=openChest(?:&|$)/i.test(requestUrl))request.chestLabel=gameRoot()?.querySelector('.status-title')?.textContent||'';
+  const submittedChest=/christmas_town\.php\?[^#]*\bq=openChest(?:&|$)/i.test(requestUrl)?nativePending:null;
+  if(submittedChest){
+   const confirmedDigits=readSubmittedChestDigits(args[1]?.body)||readSubmittedChestDigits(requestUrl.split('?')[1]||'');
+   if(confirmedDigits)confirmSubmittedChestDigits(submittedChest,confirmedDigits);
   }
   if(/christmas_town\.php\?q=/.test(requestUrl)&&responsePromise&&typeof responsePromise.then==='function'){
    responsePromise.then(response=>{
     if(active()&&response?.ok&&typeof response.clone==='function')response.clone().json().then(data=>{
      if(active()){
       if(submittedChest&&data?.status==='success')safeTask('Chest response',()=>markChestUnlocked(submittedChest));
+      if(submittedChest&&submittedChest===nativePending)scheduleChestScan();
       safeTask('Minigame response',()=>acceptGameResponse(requestUrl,data,args[1]));
       safeTask('Owned ornament response',()=>captureOwnedOrnaments(data,request));
+      safeTask('Owned currency response',()=>captureNativeCurrencies(data,request));
       if(!handledRewardResponses.has(response)){handledRewardResponses.add(response);safeTask('Inventory response',()=>capturePrizeResponse(requestUrl,data,request));}
      }
     }).catch(()=>{});
@@ -3319,7 +3536,8 @@
   const texts=[d.message,d.text,d.description,log.message,log.text,log.details?.description,log.details?.title].filter(x=>typeof x==='string');
   const claim=texts.map(christmasRewardClaim).find(Boolean);
   const supported=grant.includes(exact)||!!claim||/gift|chest|coupon|buck|santa|spin|wheel|present|item|find|found|pick|reward|prize/.test(title);
-  const kind=claim?.type||rewardKind([title,d.chest_type,d.chestType,d.chest,d.source,d.game,d.reward_type].filter(v=>typeof v==='string').join(' '),/item|gift|find|found/.test(title)?'Mystery gift':'Other reward');
+  const explicitTier=[d.chest_type,d.chestType,d.chest].find(v=>typeof v==='string'&&/^(?:bronze|silver|gold(?:en)?|combination|combo)$/i.test(v));
+  const kind=claim?.type||rewardKind([title,explicitTier?explicitTier+' chest':'',d.chest_type,d.chestType,d.chest,d.source,d.game,d.gameType,d.minigame,d.type,d.activity,d.action,d.reward_type,d.rewardType].filter(v=>typeof v==='string').join(' '),/\bchest\b/.test(title)||/^(?:chest|openChest)$/i.test(String(d.minigame||''))?'Unclassified chest':/item|gift|find|found/.test(title)?'Mystery gift':'Other reward');
   const rowMap=new Map();
   function add(item,qty){
    const itemId=String(item);qty=positiveRewardQty(qty);if(!/^\d{1,8}$/.test(itemId)||Number(itemId)<1||!qty)return false;
@@ -3392,7 +3610,7 @@
  }
  // Reward-only audit: retain numeric item IDs and quantities, not arbitrary log text, user IDs or credentials.
  function logRewardDiagnostic(log,result){
-  const keys=['items','received_items','reward_items','rewards','prizes','item','item_id','itemId','reward','quantity','qty','amount','count','item_quantity','item_amount','item_count','itemQuantity','itemAmount','itemCount','quantities','amounts','counts','item_quantities','item_amounts','minigame','game','chest_type','chestType','chest','bucks','coupons','bucks_spent','christmas_bucks_spent'];
+  const keys=['items','received_items','reward_items','rewards','prizes','item','item_id','itemId','reward','quantity','qty','amount','count','item_quantity','item_amount','item_count','itemQuantity','itemAmount','itemCount','quantities','amounts','counts','item_quantities','item_amounts','minigame','game','gameType','chest_type','chestType','chest','type','source','activity','reward_type','rewardType','bucks','coupons','bucks_spent','christmas_bucks_spent'];
   const nested=new Set([...keys,'id','type','category','name']);
   const safe=(v,depth=0)=>{
    if(depth>5)return '[depth limit]';
@@ -3719,8 +3937,9 @@
  const townTimer=setInterval(refreshTownFeatures,650);
  // A short read-only sampler keeps the guide responsive after real rotations,
  // including React's native tile replacement. It sends no events or requests.
- const garlandGuideTimer=setInterval(()=>{if(lastGarlandSolution||guideTile||lastGameSignature==='typo')safeTask('Live minigame guide',refreshMiniGame);},180);
+ const garlandGuideTimer=setInterval(()=>{if(lastGarlandSolution||guideTile||(lastGameSignature==='typo'||lastGameSignature==='claw'))safeTask('Live minigame guide',refreshMiniGame);},180);
  window.addEventListener('pagehide',clearGarlandGuide);
+ window.addEventListener('pagehide',()=>clearClawGuide(true));
 
  window.addEventListener('pagehide',()=>{releaseDirection();joystick.style.display='none';});
  runtime.phase='ready';runtime.ready=true;void maybeRefreshCatalog();tryPageLoadLogSync();
