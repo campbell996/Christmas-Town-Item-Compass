@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.7.18
+// @version      1.7.19
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -15,7 +15,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.7.18',ID='bftd-ct-v1718',STORE='bftd-ct-inline-v110';
+ var VERSION='1.7.19',ID='bftd-ct-v1719',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -1406,7 +1406,7 @@
  <details class="ct-town-dropdown" data-dropdown="display" name="${ID}-town-group"><summary aria-controls="${ID}-town-display" aria-expanded="false">Map & controls</summary></details>
  <details class="ct-town-dropdown" data-dropdown="colours" name="${ID}-town-group"><summary aria-controls="${ID}-town-colours" aria-expanded="false">Colours</summary></details>
  </div><div class="ct-town-panels">
- <div class="ct-town-card" data-section="games" id="${ID}-town-games" hidden><h4>Combination chest hints</h4><p class="ct-town-note">The next suggested combination and all checks appear in the temporary hints panel directly below Your NorthStar at the top of the map while a combination chest is open. Change digits and press Torn\u2019s Unlock button yourself.</p><h4>🎮 Mini-game hints</h4><label><input type="checkbox" data-pref="autoGameHints"> Read visible game details automatically</label><div id="${ID}-game-status" class="ct-town-result" aria-live="polite">No active minigame detected.</div><label><input type="checkbox" data-pref="wordHints"> Word Fixer</label><input id="${ID}-jumble" placeholder="Type scrambled word"><div id="${ID}-word-answer" class="ct-town-result"></div><label><input type="checkbox" data-pref="hangmanHints"> Hangman suggestions</label><input id="${ID}-hang-pattern" placeholder="Pattern e.g. _ A _ _ A"><input id="${ID}-hang-wrong" placeholder="Wrong letters e.g. B C D"><div id="${ID}-hang-answer" class="ct-town-result"></div><h4>⏱️ Typocalypse</h4><label><input type="checkbox" data-pref="typoHints"> Live word queue</label><div id="${ID}-typo" class="ct-town-result"></div><h4>🎁 Santa Clawz</h4><label><input type="checkbox" data-pref="clawHints"> Santa Clawz helper</label><div id="${ID}-claw" class="ct-town-result"></div><h4>🎄 Garland Assemble</h4><label><input type="checkbox" data-pref="garlandHints"> Live 5×5 solver and board guide</label><div id="${ID}-garland" class="ct-town-result"></div><button type="button" id="${ID}-garland-solve">Recalculate visible garland</button><h4>🎯 Other Christmas Town minigames</h4><label><input type="checkbox" data-pref="gingerbreadHints"> Gingerbread Men</label><label><input type="checkbox" data-pref="presentPickHints"> Present Pick / Pick your present</label><label><input type="checkbox" data-pref="spinWheelHints"> Spin The Wheel</label><label><input type="checkbox" data-pref="couponHints"> Coupon Exchange</label><label><input type="checkbox" data-pref="giftShopHints"> Gift Shop</label><p class="ct-town-note">These additional switches reserve separate per-game preferences. Assistive displays for these games are not yet fully implemented.</p><p class="ct-town-note">Read-only assistance from the currently visible game. No automatic play, clicks, answer submissions or extra requests. Puzzle suggestions may need checking when the game changes its markup.</p></div>
+ <div class="ct-town-card" data-section="games" id="${ID}-town-games" hidden><h4>Combination chest hints</h4><p class="ct-town-note">The next suggested combination and all checks appear in the temporary hints panel directly below Your NorthStar at the top of the map while a combination chest is open. Change digits and press Torn\u2019s Unlock button yourself.</p><h4>🎮 Mini-game hints</h4><label><input type="checkbox" data-pref="autoGameHints"> Read visible game details automatically</label><div id="${ID}-game-status" class="ct-town-result" aria-live="polite">No active minigame detected.</div><label><input type="checkbox" data-pref="wordHints"> Word Fixer</label><input id="${ID}-jumble" placeholder="Type scrambled word"><div id="${ID}-word-answer" class="ct-town-result"></div><label><input type="checkbox" data-pref="hangmanHints"> Hangman suggestions</label><input id="${ID}-hang-pattern" placeholder="Pattern e.g. _ A _ _ A"><input id="${ID}-hang-wrong" placeholder="Wrong letters e.g. B C D"><div id="${ID}-hang-answer" class="ct-town-result"></div><h4>⏱️ Typocalypse</h4><label><input type="checkbox" data-pref="typoHints"> Live word queue</label><div id="${ID}-typo" class="ct-town-result"></div><h4>🎁 Santa Clawz</h4><label><input type="checkbox" data-pref="clawHints"> Santa Clawz helper</label><div id="${ID}-claw" class="ct-town-result"></div><h4>🎄 Garland Assemble</h4><label><input type="checkbox" data-pref="garlandHints"> Green board highlights</label><h4>🎯 Other Christmas Town minigames</h4><label><input type="checkbox" data-pref="gingerbreadHints"> Gingerbread Men</label><label><input type="checkbox" data-pref="presentPickHints"> Present Pick / Pick your present</label><label><input type="checkbox" data-pref="spinWheelHints"> Spin The Wheel</label><label><input type="checkbox" data-pref="couponHints"> Coupon Exchange</label><label><input type="checkbox" data-pref="giftShopHints"> Gift Shop</label><p class="ct-town-note">These additional switches reserve separate per-game preferences. Assistive displays for these games are not yet fully implemented.</p><p class="ct-town-note">Read-only assistance from the currently visible game. No automatic play, clicks, answer submissions or extra requests. Puzzle suggestions may need checking when the game changes its markup.</p></div>
  <div class="ct-town-card" data-section="display" id="${ID}-town-display" hidden><h4>🗺️ Display & manual controls</h4><label><input type="checkbox" data-pref="wideMap"> Expand map layout</label><label><input type="checkbox" data-pref="clearMapShading"> Clear native map compass, shading and direction letters</label><button type="button" id="${ID}-map-diagnostics">Copy map appearance diagnostics</button><label><input type="checkbox" data-pref="hideFog"> Hide helper fog overlays</label><label><input type="checkbox" data-pref="joystick"> Show touch D-pad</label><label><input type="checkbox" data-pref="dpadLocked"> Lock D-pad position</label><label>D-pad panel style <select data-pref="dpadStyle"><option value="rounded">Rounded square</option><option value="round">Classic circle</option><option value="octagon">Octagon</option><option value="bevel">Bevelled hex</option><option value="shield">Shield</option><option value="arcade">Arcade square</option><option value="wide">Wide controller</option><option value="tall">Tall controller</option><option value="compact">Compact square</option><option value="large">Large controller</option></select></label><label class="ct-dpad-size-setting">D-pad panel size <input type="range" min="60" max="100" step="1" data-pref="dpadSize" aria-label="D-pad panel size"><output id="${ID}-dpad-size-value">100%</output></label><label class="ct-dpad-size-setting">D-pad panel opacity <input type="range" min="10" max="100" step="1" data-pref="dpadOpacity" aria-label="D-pad panel opacity"><output id="${ID}-dpad-opacity-value">100%</output></label><label><input type="checkbox" data-pref="cleanWreath"> Reduce wreath decoration opacity</label><label><input type="checkbox" data-pref="cleanSnowball"> Reduce Snowball Shooter visual clutter</label><label><input type="checkbox" data-pref="showStatus"> Show ornament bonuses if visible</label><div id="${ID}-bonuses" class="ct-town-note"></div><p class="ct-town-note">The D-pad only sends directional key events while physically held. No unattended movement.</p></div>
  <div class="ct-town-card" data-section="colours" id="${ID}-town-colours" hidden></div>
  </div>`;
@@ -2111,45 +2111,70 @@
   if(one.length>=3&&one.length<=35){const pattern=one.join('').replace(/\?/g,'_');const field=town.querySelector('#'+ID+'-hang-pattern');if(field.value!==pattern){field.value=pattern;updateHangHint();}}
  }
  function typoGameScope(node){
-  // Keep the full active mini-game, including word labels and inputs
-  // that are siblings of the inner board.
   return node?.closest?.('[class*="ctMiniGameWrapper"],[class*="miniGameWrapper"]')||node;
  }
+ const typoInputSelector='input[type="text"],input:not([type]),input[type="search"],textarea';
+ const typoGiftSelector='div[class^="gift"],div[class*=" gift"],[class^="gift___"],[class*=" gift___"]';
+ function usableTypoInput(n){return !n.disabled&&!n.readOnly&&isDrawn(n)&&!n.closest?.('[hidden],[aria-hidden="true"]');}
+ function nativeTypoBoard(node){
+  // Locate the actual game > board > gift structure independently of the
+  // generic minigame widget. The latter can be an unrelated sibling.
+  const selector='div[class^="game"] div[class^="board"],div[class*=" game"] div[class*=" board"],[class^="game___"] [class^="board"],[class*=" game___"] [class^="board"]';
+  const root=typeof gameRoot==='function'?gameRoot():null;
+  const regions=[root,typeof document!=='undefined'?document:null].filter(Boolean);
+  const candidates=[];
+  for(const region of regions)for(const board of region.querySelectorAll(region===root?selector+',div[class^="board"],div[class*=" board___"]':selector)){
+   if(candidates.includes(board)||!isDrawn(board)||board.closest?.('.items-layer,[hidden],[aria-hidden="true"],#'+ID+'-panel,#'+ID+'-hints-panel'))continue;
+   if(!board.querySelectorAll(typoGiftSelector).length)continue;
+   candidates.push(board);
+  }
+  if(candidates.length===1)return candidates[0];
+  if(candidates.length>1){const local=candidates.filter(b=>node?.contains?.(b));if(local.length===1)return local[0];const withInput=candidates.filter(b=>[...b.querySelectorAll(typoInputSelector)].filter(usableTypoInput).length===1);if(withInput.length===1)return withInput[0];}
+  return null;
+ }
+ function typoWordText(n,native=false){
+  if(n.closest?.('[hidden],[aria-hidden="true"]'))return '';
+  // Native gift labels can be animated or wrapped in a zero-size layout
+  // element. Require rendered text, not the gift wrapper's own dimensions.
+  if(!native&&!isDrawn(n))return '';
+  if(native){
+   try{for(let el=n;el;el=el.parentElement){const style=getComputedStyle(el);if(style.display==='none'||style.visibility==='hidden'||style.visibility==='collapse'||style.opacity==='0')return '';if(el.matches?.('[class^="board"],[class*=" board"]'))break;}}catch(_){}
+  }
+  const label=visibleGameText(n)||(native?String(n.textContent||'').replace(/\s+/g,' ').trim():'');
+  return /^[a-z][a-z0-9'\u2019 -]{0,59}$/i.test(label)?label:'';
+ }
  function visibleTypocalypseWords(node){
+  const board=nativeTypoBoard(node);
+  if(board){
+   const words=[...board.querySelectorAll(typoGiftSelector)].map(n=>typoWordText(n,true)).filter(Boolean);
+   if(words.length)return [...new Set(words.reverse())].slice(0,30);
+  }
   const scope=typoGameScope(node);
   if(!scope)return [];
-  // Restore the previously working gift/word selectors across the whole
-  // game widget; Torn may render the queue as spans or nested labels.
   const candidates=[...scope.querySelectorAll('[class*="gift" i],[class*="word" i]')];
-  return [...new Set(candidates.filter(n=>{
-   if(n.querySelector('input,button')||n.closest?.('[hidden],[aria-hidden="true"]'))return false;
-   if(isDrawn(n))return true;
-   // Text in a display:contents wrapper has no own box, but can be visible.
-   try{if(getComputedStyle(n).display!=='contents')return false;const r=document.createRange();r.selectNodeContents(n);const box=r.getBoundingClientRect();return box.width>1&&box.height>1;}catch(_){return false;}
-  }).map(n=>visibleGameText(n)).filter(t=>/^[a-z][a-z -]{0,35}$/i.test(t)))].slice(0,12);
+  return [...new Set(candidates.filter(n=>!n.querySelector('input,button')).map(n=>typoWordText(n)).filter(Boolean))].slice(0,30);
  }
  function observeTypocalypse(node){
   if(!townPrefs.typoHints){updateMatchResult('typo',[],'Disabled');return;}
   const words=visibleTypocalypseWords(node);
-  updateMatchResult('typo',words,words.length?'Tap a word to enter it into Torn\u2019s Typocalypse box. One word per click.':'No visible word queue detected.');
+  updateMatchResult('typo',words,words.length?'Tap a word to enter it into Torn\u2019s Typocalypse box. One word per click.':nativeTypoBoard(node)?'Native board found; waiting for rendered word labels.':'Waiting for the native Typocalypse word board.');
  }
  const handledTypoClicks=new WeakSet();
  function enterTypocalypseWord(event){
   const button=event.target?.closest?.('button[data-typo-word]');
   if(!button||!event.isTrusted||handledTypoClicks.has(event)||!active()||!townPrefs.typoHints||!townPrefs.autoGameHints)return;
-  const node=gameWidget();
+  let node=gameWidget();
+  if(!node&&responseGameType==='typo'&&!responseGameFinished)node=nativeTypoBoard(null);
   if(!node||getActiveTitle(node)!=='typo'||responseGameFinished&&responseGameType==='typo')return;
   const word=button.getAttribute('data-typo-word');
   if(!visibleTypocalypseWords(node).includes(word))return;
   const scope=typoGameScope(node);
-  const selector='input[type="text"],input:not([type]),input[type="search"],textarea';
-  const usable=n=>!n.disabled&&!n.readOnly&&isDrawn(n)&&!n.closest?.('[hidden],[aria-hidden="true"]');
-  const fields=[...scope.querySelectorAll(selector)].filter(usable);
-  const board=node.matches('[class^="board"]')?node:node.querySelector('[class^="board"]');
-  const boardFields=board?[...board.querySelectorAll(selector)].filter(usable):[];
-  // Prefer the one native textbox on the board; otherwise accept one
-  // unambiguous textbox elsewhere in the active mini-game wrapper.
-  const field=boardFields.length===1?boardFields[0]:fields.length===1?fields[0]:null;
+  const board=nativeTypoBoard(node)||(node.matches('[class^="board"]')?node:node.querySelector('[class^="board"]'));
+  const boardFields=board?[...board.querySelectorAll(typoInputSelector)].filter(usableTypoInput):[];
+  const nativeScope=board?.closest?.('[class^="game"],[class*=" game___"],[class*="ctMiniGameWrapper"],[class*="miniGameWrapper"]');
+  const nativeFields=nativeScope?[...nativeScope.querySelectorAll(typoInputSelector)].filter(usableTypoInput):[];
+  const fields=scope?[...scope.querySelectorAll(typoInputSelector)].filter(usableTypoInput):[];
+  const field=boardFields.length===1?boardFields[0]:nativeFields.length===1?nativeFields[0]:fields.length===1?fields[0]:null;
   if(!field)return;
   // One trusted, deliberate click enters one visible word. No synthetic submit,
   // key presses, queued words, or extra requests. Torn handles its own input.
@@ -2169,29 +2194,11 @@
   const controls=[...node.querySelectorAll('button')].filter(b=>!b.disabled&&b.getBoundingClientRect().width>0).map(b=>b.getAttribute('aria-label')||b.title||visibleGameText(b)).filter(Boolean).slice(0,8);
   result.textContent='Manual timing helper: watch the claw align with the desired prize, then press Torn\u2019s own control. '+(controls.length?'Visible controls: '+controls.join(' · '):'No labelled controls detected.')+(t?' | '+t.slice(0,120):'');
  }
- function observeGarland(node){
-  const result=town.querySelector('#'+ID+'-garland');
-  if(!townPrefs.garlandHints){result.textContent='Disabled';return;}
-  const rows=[...node.querySelectorAll('[class*="tileRow"]')];
-  if(!rows.length){result.textContent='Garland board is not visible.';return;}
-  const lines=[];let count=0;
-  for(const row of rows.slice(0,8)){
-   const tiles=[...row.querySelectorAll('[class*="tile"]')].filter(t=>t.querySelector('img')||t.getBoundingClientRect().width>12).slice(0,8);
-   lines.push(tiles.map(tile=>{
-    const im=tile.querySelector('img');const txt=(im?.getAttribute('src')||'')+' '+(im?.alt||'');
-    const kind=/angle|corner/i.test(txt)?'└':/straight/i.test(txt)?'─':/end/i.test(txt)?'╴':'·';
-    const transform=getComputedStyle(im||tile).transform;let deg='';
-    if(transform&&transform!=='none'){const m=transform.match(/matrix\(([^)]+)\)/);if(m){const z=m[1].split(',').map(Number);deg=' '+Math.round((Math.atan2(z[1],z[0])*180/Math.PI+360)%360)+'°';}}
-    count++;return kind+deg;
-   }).join('  '));
-  }
-  result.textContent='Visible '+count+' tiles. ─ straight · └ corner · ╴ end. Orientations are visual clues; rotate tiles yourself to connect the garland path.\n'+lines.join('\n');
-  result.style.whiteSpace='pre-wrap';
- }
  function refreshMiniGame(){
   if(!chestInline.hidden){clearGarlandGuide();liveHints.hidden=true;syncHelperSlot();return;}
   if(!townPrefs.autoGameHints||!active()){clearGarlandGuide();liveHints.hidden=true;syncHelperSlot();return;}
-  const node=gameWidget(),type=getActiveTitle(node);
+  let node=gameWidget(),type=getActiveTitle(node);
+  if(!node&&responseGameType==='typo'&&!responseGameFinished){node=nativeTypoBoard(null);if(node)type='typo';}
   const status=town.querySelector('#'+ID+'-game-status');
   status.textContent=type?('Detected: '+({word:'Word Fixer',hang:'Hangman',typo:'Typocalypse',garland:'Garland Assemble',claw:'Santa Clawz'}[type])):'No supported minigame visible.';
   const pref={word:'wordHints',hang:'hangmanHints',typo:'typoHints',garland:'garlandHints',claw:'clawHints'}[type];
@@ -2201,7 +2208,7 @@
   if(type==='hang'&&townPrefs.hangmanHints&&!hangResponsePattern)observeHangman(node);
   if(type==='typo')observeTypocalypse(node);
   if(type==='claw')observeClaw(node);
-  if(type==='garland'){if(lastGarlandSolution)refreshGarlandGuide(node);else if(!lastGarlandData)observeGarland(node);}
+  if(type==='garland'){if(lastGarlandSolution)refreshGarlandGuide(node);liveHints.hidden=true;syncHelperSlot();return;}
   const field={word:'word-answer',hang:'hang-answer',typo:'typo',garland:'garland',claw:'claw'}[type];
   const answer=town.querySelector('#'+ID+'-'+field)?.textContent||'Waiting for visible game clues…';
   const label={word:'Word Fixer',hang:'Hangman',typo:'Typocalypse',garland:'Garland Assemble',claw:'Santa Clawz'}[type];
@@ -2866,8 +2873,8 @@
  // already made on the active Christmas Town page. No additional fetch/XHR calls.
  let lastGarlandData=null,garlandBusy=false,lastGarlandKey='',lastGarlandSolution=null,garlandGeneration=0;
  let guideRow=null,guideTile=null,guideBoard=null,guideSamples=new Map(),guideRotations=new Map();
- const garlandView=()=>town.querySelector('#'+ID+'-garland');
- const garlandBtn=town.querySelector('#'+ID+'-garland-solve');
+ const garlandInternalStatus={textContent:''};
+ const garlandView=()=>garlandInternalStatus;
  function isGarlandGrid(g){return !!(g&&Array.isArray(g.tails)&&g.tails.length===5&&g.tails.every(r=>Array.isArray(r)&&r.length===5)&&Array.isArray(g.ends)&&g.ends.length===2);}
  function clearGarlandGuide(){
   if(guideRow)guideRow.removeAttribute('data-northstar-garland-row');
@@ -3006,7 +3013,6 @@
   finally{if(generation===garlandGeneration)garlandBusy=false;}
  }
  document.addEventListener('click',recordGarlandTileClick,true);
- garlandBtn?.addEventListener('click',()=>{if(lastGarlandData)solveGarlandData(lastGarlandData,true);else garlandView().textContent='Start Garland Assemble to load a board.';});
  function acceptGameResponse(url,data,init){
   if(!active()||!url.includes('christmas_town.php')||!data||typeof data!=='object')return;
   if(url.includes('q=miniGameAction')){
@@ -3567,7 +3573,7 @@
  const townTimer=setInterval(refreshTownFeatures,650);
  // A short read-only sampler keeps the guide responsive after real rotations,
  // including React's native tile replacement. It sends no events or requests.
- const garlandGuideTimer=setInterval(()=>{if(lastGarlandSolution||guideTile)safeTask('Garland guide',refreshMiniGame);},180);
+ const garlandGuideTimer=setInterval(()=>{if(lastGarlandSolution||guideTile||lastGameSignature==='typo')safeTask('Live minigame guide',refreshMiniGame);},180);
  window.addEventListener('pagehide',clearGarlandGuide);
 
  window.addEventListener('pagehide',()=>{releaseDirection();joystick.style.display='none';});
