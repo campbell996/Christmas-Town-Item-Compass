@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.7.14
+// @version      1.7.17
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -15,7 +15,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.7.14',ID='bftd-ct-v1714',STORE='bftd-ct-inline-v110';
+ var VERSION='1.7.17',ID='bftd-ct-v1717',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -640,10 +640,11 @@
  <p class="cti-muted"><strong>Why add a key?</strong> NorthStar can check its inventory against your official Torn activity logs to recover missed rewards, correct quantities and remove duplicates. It also switches exclusively to Torn's official item market values.</p>
  <a id="${ID}-log-create-key" class="cti-create-key" href="https://www.torn.com/preferences.php#tab=api?step=addNewKey&amp;title=Christmas%20Town%20NorthStar&amp;user=log&amp;logIds=210&amp;torn=items" target="_blank" rel="noopener noreferrer">Create custom API key &#8599;</a><p class="cti-muted">This opens Torn's key creation page requesting Christmas Town activity logs (user &rarr; log, category 210) and public item data (torn &rarr; items). Review the permissions, copy the key below and select Save Key. A full-access key is not needed. <a href="https://www.torn.com/api.html" target="_blank" rel="noopener noreferrer">Manual key builder</a></p>
  <label>API key <input id="${ID}-log-key" type="password" autocomplete="off" spellcheck="false" maxlength="64" placeholder="Enter your own API key"><button type="button" id="${ID}-log-save-key">Save Key</button><button type="button" id="${ID}-log-forget-key">Forget Key</button></label><div id="${ID}-log-key-state" class="cti-muted" role="status" aria-live="polite"></div><label>Current event year (TCT) <input id="${ID}-log-from" type="number" readonly aria-readonly="true"></label>
- <p class="cti-muted"><strong>Automatic updates:</strong> Once accepted, your key enables log checks while Christmas Town is active, at least 15 minutes apart. Only the current year is checked, from December 19 at 09:00 TCT until December 31 at 17:00 TCT, or the current time if the event is still running. Fully verified results replace unconfirmed rewards in that period; history outside that period is retained. Incomplete or unrecognised results leave the inventory unchanged.</p>
+ <p class="cti-muted"><strong>Automatic updates:</strong> Once accepted, your key enables log checks while Christmas Town is active or Inventory is open, at least 15 minutes apart. Only the current year is checked, from December 19 at 09:00 TCT until December 31 at 17:00 TCT, or the current time if the event is still running. Fully verified results replace unconfirmed rewards in that period; history outside that period is retained. Incomplete or unrecognised results leave the inventory unchanged.</p>
  <details class="cti-log-refresh"><summary>Christmas Town log types checked</summary><div class="cti-muted">Chest open (legacy), coupon exchange, coupon receive, find item, find key, hat, items, money, ornament, pot deposit item, purchase item, purchase ornament, and reward (legacy). Currency, keys, hats, ornaments and outgoing pot deposits are checked but are not counted as market-valued item rewards.</div></details>
  <p class="cti-muted"><strong>Privacy:</strong> Your key is stored locally for your Torn account, unencrypted, and sent only to Torn. Select Forget Key at any time to stop log syncing and return to free price estimates. Live reward tracking stays enabled.</p>
- <div id="${ID}-log-progress" role="status" aria-live="polite"></div></details>
+ <div id="${ID}-log-progress" role="status" aria-live="polite"></div>
+ <details class="cti-log-refresh"><summary>Last log scan breakdown</summary><div id="${ID}-log-audit" class="cti-muted" style="white-space:pre-wrap;overflow-wrap:anywhere">No completed scan yet.</div></details></details>
  <div class="cti-inventory-toolbar"><strong>Items found</strong><label>Sort <select id="${ID}-finds-sort"><option value="total">Total value</option><option value="qty">Quantity</option><option value="unit">Market value</option><option value="name">Name</option></select></label></div>
  <div class="cti-finds-grid" id="${ID}-finds-rows"></div>
  <details id="${ID}-ornaments" class="cti-log-refresh"><summary>Ornaments <span id="${ID}-ornament-count" class="cti-muted"></span></summary>
@@ -1008,7 +1009,7 @@
   refreshIdentity();
   if(!accountValid(accountId)||identityFromPage()?.id!==accountId)return;
   reloadInventory();refreshCatalogFromLocal();renderLedger();catalogStatus();loadOrnaments();readNativeOrnaments();syncSavedLogKey();
-  void maybeRefreshCatalog();void maybeSyncLogs();
+  void maybeSyncLogs();void maybeRefreshCatalog();
  }
  
  // Inline two-step confirmation: never clear another account's inventory on an identity change.
@@ -1364,8 +1365,8 @@
  #${ID}-panel .ct-match-card,#${ID}-hints-panel .ct-match-card{display:flex;align-items:center;justify-content:center;min-height:34px;padding:5px 8px;box-sizing:border-box;border:1px solid var(--ct-theme-accent,#7bda9e);border-radius:6px;background:var(--ct-theme-panel,#172630);color:var(--ct-theme-text,#e8f4fb);font-weight:800;font-size:15px;text-align:center;overflow-wrap:anywhere;white-space:normal}
  #${ID}-panel .ct-typo-card,#${ID}-hints-panel .ct-typo-card{cursor:pointer;min-height:44px;touch-action:manipulation;border-width:2px} 
  #${ID}-panel .ct-typo-card:active,#${ID}-hints-panel .ct-typo-card:active{filter:brightness(1.25)}
- #christmastownroot [data-northstar-garland-row]{outline:2px solid #37e978!important;outline-offset:1px!important}
- #christmastownroot [data-northstar-garland-tile]{outline:3px solid #39ff76!important;outline-offset:-3px!important;box-shadow:inset 0 0 0 1px #0c672b,0 0 8px #39ff76!important}
+ [data-northstar-garland-row]{outline:2px solid #37e978!important;outline-offset:1px!important}
+ [data-northstar-garland-tile]{outline:3px solid #39ff76!important;outline-offset:-3px!important;box-shadow:inset 0 0 0 1px #0c672b,0 0 8px #39ff76!important}
  /* Suppress obsolete floating panels from an accidentally retained older Compass copy. */
  [id^="bftd-ct-v"][id$="-decoder"]{display:none!important}
  #${ID}-chest-inline{border-top:1px solid var(--ct-theme-border,#445b69);padding:7px 10px;background:var(--ct-theme-surface,#1b3441);color:var(--ct-theme-text,#d8f5e1)}
@@ -2102,36 +2103,53 @@
   const one=nodes.filter(n=>n.children.length===0).map(n=>visibleGameText(n)).filter(x=>/^[a-z_?]$/i.test(x));
   if(one.length>=3&&one.length<=35){const pattern=one.join('').replace(/\?/g,'_');const field=town.querySelector('#'+ID+'-hang-pattern');if(field.value!==pattern){field.value=pattern;updateHangHint();}}
  }
+ function typoGameScope(node){
+  // Keep the full active mini-game, including word labels and inputs
+  // that are siblings of the inner board.
+  return node?.closest?.('[class*="ctMiniGameWrapper"],[class*="miniGameWrapper"]')||node;
+ }
  function visibleTypocalypseWords(node){
-  if(!node)return [];
-  // Only the gifts that are rendered on the active native game board.
-  const board=node.matches('[class^="board"]')?node:node.querySelector('[class^="board"]');
-  const scope=board||node;
-  const gifts=[...scope.querySelectorAll('div[class^="gift"],div[class*=" gift___"]')];
-  return [...new Set(gifts.filter(n=>isDrawn(n)&&!n.querySelector('input,button')).map(n=>visibleGameText(n)).filter(t=>/^[a-z][a-z -]{0,35}$/i.test(t)))].reverse();
+  const scope=typoGameScope(node);
+  if(!scope)return [];
+  // Restore the previously working gift/word selectors across the whole
+  // game widget; Torn may render the queue as spans or nested labels.
+  const candidates=[...scope.querySelectorAll('[class*="gift" i],[class*="word" i]')];
+  return [...new Set(candidates.filter(n=>{
+   if(n.querySelector('input,button')||n.closest?.('[hidden],[aria-hidden="true"]'))return false;
+   if(isDrawn(n))return true;
+   // Text in a display:contents wrapper has no own box, but can be visible.
+   try{if(getComputedStyle(n).display!=='contents')return false;const r=document.createRange();r.selectNodeContents(n);const box=r.getBoundingClientRect();return box.width>1&&box.height>1;}catch(_){return false;}
+  }).map(n=>visibleGameText(n)).filter(t=>/^[a-z][a-z -]{0,35}$/i.test(t)))].slice(0,12);
  }
  function observeTypocalypse(node){
   if(!townPrefs.typoHints){updateMatchResult('typo',[],'Disabled');return;}
   const words=visibleTypocalypseWords(node);
   updateMatchResult('typo',words,words.length?'Tap a word to enter it into Torn\u2019s Typocalypse box. One word per click.':'No visible word queue detected.');
  }
+ const handledTypoClicks=new WeakSet();
  function enterTypocalypseWord(event){
   const button=event.target?.closest?.('button[data-typo-word]');
-  if(!button||!event.isTrusted||!active()||!townPrefs.typoHints||!townPrefs.autoGameHints)return;
+  if(!button||!event.isTrusted||handledTypoClicks.has(event)||!active()||!townPrefs.typoHints||!townPrefs.autoGameHints)return;
   const node=gameWidget();
   if(!node||getActiveTitle(node)!=='typo'||responseGameFinished&&responseGameType==='typo')return;
   const word=button.getAttribute('data-typo-word');
   if(!visibleTypocalypseWords(node).includes(word))return;
+  const scope=typoGameScope(node);
+  const selector='input[type="text"],input:not([type]),input[type="search"],textarea';
+  const usable=n=>!n.disabled&&!n.readOnly&&isDrawn(n)&&!n.closest?.('[hidden],[aria-hidden="true"]');
+  const fields=[...scope.querySelectorAll(selector)].filter(usable);
   const board=node.matches('[class^="board"]')?node:node.querySelector('[class^="board"]');
-  if(!board)return;
-  const fields=[...board.querySelectorAll('input[type="text"],input:not([type]),input[type="search"],textarea')].filter(n=>!n.disabled&&!n.readOnly&&isDrawn(n));
-  if(fields.length!==1)return;
-  const field=fields[0];
+  const boardFields=board?[...board.querySelectorAll(selector)].filter(usable):[];
+  // Prefer the one native textbox on the board; otherwise accept one
+  // unambiguous textbox elsewhere in the active mini-game wrapper.
+  const field=boardFields.length===1?boardFields[0]:fields.length===1?fields[0]:null;
+  if(!field)return;
   // One trusted, deliberate click enters one visible word. No synthetic submit,
   // key presses, queued words, or extra requests. Torn handles its own input.
   const proto=field.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;
   const setter=Object.getOwnPropertyDescriptor(proto,'value')?.set;
   if(!setter)return;
+  handledTypoClicks.add(event);
   setter.call(field,word);
   field.dispatchEvent(new Event('input',{bubbles:true}));
  }
@@ -2840,7 +2858,7 @@
  // Passive game-state bridge: processes only responses to Torn requests the player
  // already made on the active Christmas Town page. No additional fetch/XHR calls.
  let lastGarlandData=null,garlandBusy=false,lastGarlandKey='',lastGarlandSolution=null,garlandGeneration=0;
- let guideRow=null,guideTile=null,guideBoard=null,guideSamples=new Map();
+ let guideRow=null,guideTile=null,guideBoard=null,guideSamples=new Map(),guideRotations=new Map();
  const garlandView=()=>town.querySelector('#'+ID+'-garland');
  const garlandBtn=town.querySelector('#'+ID+'-garland-solve');
  function isGarlandGrid(g){return !!(g&&Array.isArray(g.tails)&&g.tails.length===5&&g.tails.every(r=>Array.isArray(r)&&r.length===5)&&Array.isArray(g.ends)&&g.ends.length===2);}
@@ -2849,7 +2867,7 @@
   if(guideTile)guideTile.removeAttribute('data-northstar-garland-tile');
   guideRow=null;guideTile=null;
  }
- function resetGarlandGuide(){clearGarlandGuide();garlandGeneration++;lastGarlandData=null;lastGarlandSolution=null;lastGarlandKey='';garlandBusy=false;guideBoard=null;guideSamples.clear();}
+ function resetGarlandGuide(){clearGarlandGuide();garlandGeneration++;lastGarlandData=null;lastGarlandSolution=null;lastGarlandKey='';garlandBusy=false;guideBoard=null;guideSamples.clear();guideRotations.clear();}
  function mapGarlandBoard(node){
   // Only the current visible native 5x5 fixed-size board, not arbitrary game tiles.
   const board=node.querySelector('[class^="fixedSizeBoard"],[class*=" fixedSizeBoard"]');
@@ -2902,6 +2920,34 @@
   const delta=((target-current)%period+period)%period;
   return Number.isInteger(delta/90)?delta/90:null;
  }
+ // The server-supplied board gives the starting orientation even when the
+ // native artwork uses rotated assets rather than exposed CSS transforms.
+ function seedGarlandRotations(grid){
+  guideRotations.clear();
+  for(let row=0;row<5;row++)for(let col=0;col<5;col++){
+   const t=grid?.tails?.[row]?.[col];
+   if(!t||!/(straight|angle)/i.test(t.imageName))continue;
+   const angle=rotationDegrees(t.rotation);
+   if(Number.isFinite(angle)&&angle%90===0)guideRotations.set(row+','+col,((angle%360)+360)%360);
+  }
+ }
+ function recordGarlandTileClick(event){
+  if(!event.isTrusted||!lastGarlandData||!active()||!townPrefs.autoGameHints||!townPrefs.garlandHints||!chestInline.hidden)return;
+  const node=gameWidget();
+  if(!node||responseGameFinished||getActiveTitle(node)!=='garland')return;
+  const mapping=mapGarlandBoard(node);
+  if(!mapping||!mapping.board.contains(event.target))return;
+  for(let row=0;row<5;row++)for(let col=0;col<5;col++){
+   const tile=mapping.cells[row][col],key=row+','+col;
+   if(!tile.contains(event.target)||!guideRotations.has(key))continue;
+   if(tile.matches('[disabled],[aria-disabled="true"]')||tile.closest('[aria-disabled="true"],[inert]'))return;
+   // Count exactly one real click/tap on a native tile. Do not send or
+   // simulate any action. The following guide refresh uses this estimate.
+   guideRotations.set(key,(guideRotations.get(key)+90)%360);
+   if(lastGarlandSolution)refreshMiniGame();
+   return;
+  }
+ }
  function refreshGarlandGuide(node){
   const out=garlandView(),mapping=mapGarlandBoard(node);
   const message=text=>{if(out.textContent!==text)out.textContent=text;};
@@ -2911,39 +2957,48 @@
   for(let row=0;row<5;row++)for(let col=0;col<5;col++){
    const target=lastGarlandSolution.tails[row][col];
    if(!target||!/(straight|angle)/i.test(target.imageName))continue;
-   const tile=mapping.cells[row][col],angle=readGarlandRotation(tile),turns=garlandTurns(angle,target.rotation,target.imageName);
+   const tile=mapping.cells[row][col],key=row+','+col;
+   let angle=guideRotations.get(key);
+   if(!Number.isFinite(angle)){
+    // Only use DOM orientation as a fallback if the native grid has no
+    // starting value. Unreadable unrelated cells cannot block known moves.
+    const observed=readGarlandRotation(tile),previous=guideSamples.get(key);
+    if(observed===null){unreadable=true;continue;}
+    const sample=previous&&previous.angle===observed?{angle:observed,count:Math.min(2,previous.count+1)}:{angle:observed,count:1};
+    guideSamples.set(key,sample);
+    if(sample.count<2){
+     if(previous?.count>=2)angle=previous.angle;
+     else if(previous&&Number.isFinite(previous.confirmed))angle=previous.confirmed;
+     else {unreadable=true;continue;}
+     sample.confirmed=angle;
+    }else{angle=observed;sample.confirmed=angle;}
+   }
+   const turns=garlandTurns(angle,target.rotation,target.imageName);
    if(turns===null){unreadable=true;continue;}
-   const key=row+','+col,previous=guideSamples.get(key);
-   // Require two observations for a changed rotation to avoid advancing on
-   // a transient animation frame. Node replacement is safely re-read.
-   const sample=previous&&previous.angle===angle?{angle,count:Math.min(2,previous.count+1)}:{angle,count:1};
-   guideSamples.set(key,sample);
-   if(sample.count<2){unreadable=true;continue;}
    if(turns>0)moves.push({row,col,turns,tile,rowEl:mapping.rows[row]});
   }
-  // Never skip a tile whose actual orientation has not settled yet.
-  if(unreadable){if(guideTile&&!guideTile.isConnected)clearGarlandGuide();message('Reading tile orientation…');return;}
   const next=moves[0];
-  if(!next){clearGarlandGuide();message('All suggested rotations complete. Finish the puzzle yourself if needed.');return;}
+  if(!next){clearGarlandGuide();message(unreadable?'No readable remaining moves. Check the native board.':'All suggested rotations complete. Finish the puzzle yourself if needed.');return;}
   if(guideTile!==next.tile||guideRow!==next.rowEl){clearGarlandGuide();guideRow=next.rowEl;guideTile=next.tile;guideRow.setAttribute('data-northstar-garland-row','true');guideTile.setAttribute('data-northstar-garland-tile','true');}
   message('Row '+(next.row+1)+', column '+(next.col+1)+' — rotate '+next.turns+' more time'+(next.turns===1?'':'s')+'. '+moves.length+' tile'+(moves.length===1?'':'s')+' remaining.');
  }
  async function solveGarlandData(grid,force=false){
   if(!isGarlandGrid(grid)||!townPrefs.garlandHints)return;
   const key=JSON.stringify(grid);
-  if(!force&&key===lastGarlandKey)return;
-  const generation=++garlandGeneration;lastGarlandKey=key;lastGarlandData=grid;lastGarlandSolution=null;garlandBusy=true;clearGarlandGuide();guideSamples.clear();
+  if(key===lastGarlandKey){if(force&&lastGarlandSolution)refreshMiniGame();if(!force||lastGarlandSolution||garlandBusy)return;}
+  const generation=++garlandGeneration;lastGarlandKey=key;lastGarlandData=JSON.parse(key);lastGarlandSolution=null;garlandBusy=true;clearGarlandGuide();guideSamples.clear();seedGarlandRotations(lastGarlandData);
   const out=garlandView();out.textContent='Calculating tile rotations…';
   try{
    const solution=await new GarlandSolver(grid).solve();
    if(generation!==garlandGeneration)return;
    lastGarlandSolution=solution;
-   const clicks=calculateClicks(grid,solution);
+   const clicks=calculateClicks(lastGarlandData,solution);
    out.textContent=clicks.length?'Solution ready. Follow the green tile and rotate it manually.':'The garland is already connected.';
    refreshMiniGame();
   }catch(e){if(generation===garlandGeneration)out.textContent='Could not solve this grid: '+String(e?.message||e).slice(0,140);}
   finally{if(generation===garlandGeneration)garlandBusy=false;}
  }
+ document.addEventListener('click',recordGarlandTileClick,true);
  garlandBtn?.addEventListener('click',()=>{if(lastGarlandData)solveGarlandData(lastGarlandData,true);else garlandView().textContent='Start Garland Assemble to load a board.';});
  function acceptGameResponse(url,data,init){
   if(!active()||!url.includes('christmas_town.php')||!data||typeof data!=='object')return;
@@ -3192,24 +3247,37 @@
    const r=rewardItem('',itemId,qty,kind);if(!r)return false;
    const prev=rowMap.get(itemId);if(prev){prev.qty+=qty;if(!positiveRewardQty(prev.qty))return false;}else rowMap.set(itemId,r);return true;
   }
-  const raw=d.items??d.received_items??d.reward_items??d.rewards??d.prizes??d.item??d.item_id??d.itemId;
-  let valid=true,parsedMessage=null;
+  // Quantity fields vary between legacy and newer reward logs. Never default
+  // an explicitly present but malformed quantity to one.
+  const quantity=(v)=>v?.quantity??v?.qty??v?.amount??v?.count??v?.item_quantity??v?.item_amount??v?.item_count??v?.itemQuantity??v?.itemAmount??v?.itemCount;
+  const nonItem=v=>/^(?:money|cash|christmasbucks|coupons?|ornaments?|snowglobes?|keys?|hats?)$/i.test(String(v?.category||v?.type||'').replace(/\s+/g,''));
+  const itemRef=v=>{const id=v?.item_id??v?.itemId??v?.item??v?.id??(v?.category==='tornItems'?v.type:undefined);return id&&typeof id==='object'?id.id??id.item_id??id.itemId:id;};
+  const decodeField=v=>{
+   if(typeof v==='string'&&/^[\s]*[\[{]/.test(v))try{return JSON.parse(v);}catch(_){return v;}
+   return v;
+  };
+  const hasContent=v=>v!==undefined&&v!==null&&v!==''&&(!Array.isArray(v)||v.length>0)&&(typeof v!=='object'||Object.keys(v).length>0);
+  const candidates=[d.items,d.received_items,d.reward_items,d.rewards,d.prizes,d.item,d.item_id,d.itemId,
+   d.reward&&typeof d.reward==='object'?(d.reward.items??(itemRef(d.reward)!==undefined?d.reward:undefined)):undefined].map(decodeField);
+  const raw=candidates.find(hasContent);
+  let valid=true,parsedMessage=null,explicitNonItem=false;
+  const amounts=d.quantities??d.amounts??d.counts??d.item_quantities??d.item_amounts??quantity(d);
   if(raw!==undefined&&raw!==null){
    if(Array.isArray(raw)){
-    const amounts=d.quantities??d.amounts??d.quantity??d.amount??d.qty;
     if(Array.isArray(amounts)&&amounts.length!==raw.length)valid=false;
-    for(let i=0;i<raw.length;i++){const v=raw[i],separate=Array.isArray(amounts)?amounts[i]:raw.length===1?amounts:undefined;
+    for(let i=0;i<raw.length;i++){
+     const v=raw[i],separate=Array.isArray(amounts)?amounts[i]:raw.length===1?amounts:undefined;
      if(Array.isArray(v))valid=v.length===2&&add(v[0],v[1])&&valid;
      else if(v&&typeof v==='object'){
-      if(/^(?:money|cash|christmasbucks|coupons?|ornaments?|snowglobes?|keys?|hats?)$/i.test(String(v.category||v.type||'').replace(/\s+/g,'')))continue;
-      valid=add(v.item_id??v.itemId??v.item??v.id??(v.category==='tornItems'?v.type:undefined),v.quantity??v.qty??v.amount??separate??1)&&valid;
+      if(nonItem(v)){explicitNonItem=true;continue;}
+      valid=add(itemRef(v),quantity(v)??quantity(v.item)??separate??1)&&valid;
      }else valid=add(v,separate??(amounts===undefined||Array.isArray(amounts)?1:raw.length>1&&Number(amounts)===1?1:0))&&valid;
     }
    }else if(typeof raw==='object'){
-    if(/^(?:money|cash|christmasbucks|coupons?|ornaments?|snowglobes?|keys?|hats?)$/i.test(String(raw.category||raw.type||'').replace(/\s+/g,'')))return {rows:[]};
-    if(raw.id||raw.item_id||raw.itemId||raw.item)valid=add(raw.item_id??raw.itemId??raw.item??raw.id,raw.quantity??raw.qty??raw.amount??d.quantity??d.amount??1);
-    else for(const [k,v] of Object.entries(raw))valid=add(k,typeof v==='object'?v.quantity??v.qty??v.amount:v)&&valid;
-   }else valid=add(raw,d.quantity??d.qty??d.amount??1);
+    if(nonItem(raw))explicitNonItem=true;
+    else if(itemRef(raw)!==undefined)valid=add(itemRef(raw),quantity(raw)??quantity(raw.item)??quantity(d)??1);
+    else for(const [k,v] of Object.entries(raw))valid=add(k,typeof v==='object'?quantity(v):v)&&valid;
+   }else valid=add(raw,quantity(d)??1);
   }else if(claim){parsedMessage=parseClaimItems(claim);if(parsedMessage===null)valid=false;else for(const r of parsedMessage)valid=add(r.itemId,r.qty)&&valid;}
   else if(typeof d.message==='string'){const rows=parseRewardText(d.message);for(const r of rows)if(r.itemId)valid=add(r.itemId,r.qty)&&valid;}
   if(claim&&raw!==undefined&&raw!==null){
@@ -3223,7 +3291,12 @@
    // Cash, currencies, ornament counts, keys, and activity-only entries are not item grants.
    const nonItemFields=['money','cash','christmas_bucks','christmasBucks','bucks','coupons','ornaments','snow_globes','snowglobes'].some(k=>Object.prototype.hasOwnProperty.call(d,k)&&d[k]!==null&&d[k]!==undefined);
    const nonItemTitle=/\b(?:ornaments?|snow\s*globes?|keys?)\b|(?:coupon|bucks?) (?:earn|find|receive|collect)|(?:earn|find|receive|collect) (?:coupon|bucks?)|game (?:start|play)|map (?:join|visit)|\bmovement\b/.test(title);
-   if(parsedMessage!==null&&!parsedMessage.length||claim&&nonItemRewardText(claim.body)||nonItemTitle||nonItemFields)return {rows:[]};
+   if(parsedMessage!==null&&!parsedMessage.length||claim&&nonItemRewardText(claim.body)||explicitNonItem||nonItemTitle)return {rows:[]};
+   // A coupon cost or Christmas Bucks spent is not proof that the reward was
+   // non-item. Fail closed on grant-only titles so a partial scan cannot erase
+   // existing confirmed pickups.
+   if(['find item','purchase item','coupon exchange','chest open (legacy)'].includes(exact))return {unsupported:true,rows:[]};
+   if(nonItemFields)return {rows:[]};
    if(supported||!title)return {unsupported:true,rows:[]};
    return {rows:[]};
   }
@@ -3349,38 +3422,48 @@
   try{const m=JSON.parse(readLocal(LOG_SYNC_ROOT+account)||'{}');return m&&typeof m==='object'?m:{};}catch(_){return {};}
  }
  function logSyncSummary(text){const el=$('log-summary-state');if(el)el.textContent=text;}
+ function renderLogAudit(meta){
+  const node=$('log-audit');if(!node)return;
+  const stamp=t=>new Date(t*1000).toISOString().replace('T',' ').slice(0,19)+' TCT';
+  const audit=meta?.audit;
+  if(!audit||!Array.isArray(audit.types)){node.textContent='No breakdown yet. It will appear after the next scan.';return;}
+  const lines=[(audit.complete?'Completed':'Incomplete')+' scan: '+stamp(audit.from)+' to '+stamp(audit.to),audit.logs+' unique logs · '+audit.items+' item units'];
+  for(const t of audit.types)lines.push(t.title+': '+t.logs+' logs, '+t.qty+' item units'+(t.unknown?' ('+t.unknown+' unrecognised)':'')+(t.fields?' · fields: '+t.fields:''));
+  node.textContent=lines.join('\n');
+ }
  function syncDropdownPreference(){
   const section=$('log-refresh');section.open=readLocal(LOG_DROPDOWN_KEY)!=='closed';
   section.addEventListener('toggle',()=>{try{localStorage.setItem(LOG_DROPDOWN_KEY,section.open?'open':'closed');}catch(_){}});
  }
  function autoLogError(e){return !!e?.keyRejected||[1,2,10,13,16,18].includes(e?.apiCode)||[401,403].includes(e?.httpStatus);}
  async function maybeSyncLogs(force=false,acceptedInfo=null){
-  if(officialBusy)return;
+  // Log and price requests have independent due times; price refresh cannot starve a due log scan.
   if(logBusy){if(force)logSyncQueued=true;return;}
   const scanTime=Date.now(),year=new Date(scanTime).getUTCFullYear(),account=identityFromPage()?.id||'',bounds=decemberBounds(year,scanTime);
   $('log-from').value=String(year);
-  if(!accountValid(account)||account!==accountId){logSyncSummary('Waiting for account');return;}
+  if(!accountValid(account)||account!==accountId){renderLogAudit(null);logSyncSummary('Waiting for account');return;}
   const key=readSavedLogKey(account);
-  if(!key){logSyncSummary('Live tracking only');logStatus('No API key needed for live tracking or free price estimates.');return;}
+  if(!key){renderLogAudit(null);logSyncSummary('Live tracking only');logStatus('No API key needed for live tracking or free price estimates.');return;}
   if(logRejectedAccount===account&&logRejectedKey===key){logSyncSummary('Key rejected');return;}
   if(!bounds){logSyncSummary('Outside event');logStatus('Log sync starts December 19 at 09:00 TCT for the current year.');return;}
-  if(!active()){logSyncSummary('Waiting for active page');return;}
+  if(!pricePageActive()){logSyncSummary('Waiting for active page');return;}
   const meta=readLogSyncMeta(account),end=Date.UTC(year,11,31,17)/1000;
   if(Number(meta.leaseUntil)>scanTime){logSyncSummary('Sync in progress');return;}
-  if(!force&&meta.finalYear===year&&meta.logDecoder===2){logSyncSummary('Event synced');logStatus('Final current-year log sync completed.');return;}
-  if(Number(meta.rateUntil)>scanTime||(!force&&Number(meta.nextAt)>scanTime)){if(meta.lastSuccess)logSyncSummary('Last sync '+new Date(meta.lastSuccess).toLocaleTimeString());else logSyncSummary('Waiting to sync');return;}
+  renderLogAudit(meta);
+  if(!force&&meta.finalYear===year&&meta.logDecoder===3){logSyncSummary('Event synced');logStatus('Final current-year log sync completed.');return;}
+  if(Number(meta.rateUntil)>scanTime||(!force&&Number(meta.nextAt)>scanTime)){if(meta.lastError){logSyncSummary('Sync paused');logStatus(meta.lastError+' Next retry after '+new Date(Math.max(Number(meta.nextAt)||0,Number(meta.rateUntil)||0)).toLocaleTimeString()+'.');}else if(meta.lastSuccess){logSyncSummary('Last sync '+new Date(meta.lastSuccess).toLocaleTimeString());logStatus('Logs confirmed through '+new Date((meta.through||0)*1000).toISOString().replace('T',' ').slice(0,19)+' TCT. Next automatic scan after '+new Date(Math.max(Number(meta.nextAt)||0,Number(meta.rateUntil)||0)).toLocaleTimeString()+'. Newer rewards may still be pending.');}else logSyncSummary('Waiting to sync');return;}
   const token=String(scanTime)+':'+Math.random().toString(36).slice(2),epoch=logSyncEpoch;
   const lease={...meta,token,leaseUntil:scanTime+LOG_LEASE,nextAt:scanTime+LOG_INTERVAL};
   try{localStorage.setItem(LOG_SYNC_ROOT+account,JSON.stringify(lease));if(readLogSyncMeta(account).token!==token)return;}
   catch(_){logSyncSummary('Storage unavailable');logStatus('Automatic sync needs browser storage. Live tracking continues.');return;}
   logBusy=true;logSyncSummary('Syncing…');
   let outcome={};
-  const guard=()=>{if(new Date().getUTCFullYear()!==year||logSyncEpoch!==epoch||!active()||identityFromPage()?.id!==account||accountId!==account||readSavedLogKey(account)!==key||readLogSyncMeta(account).token!==token||Date.now()>=lease.leaseUntil)throw Error('Log sync paused: active page, account, or key changed.');};
+  const guard=()=>{if(new Date().getUTCFullYear()!==year||logSyncEpoch!==epoch||!pricePageActive()||identityFromPage()?.id!==account||accountId!==account||readSavedLogKey(account)!==key||readLogSyncMeta(account).token!==token||Date.now()>=lease.leaseUntil)throw Error('Log sync paused: active page, account, or key changed.');};
   try{
    logStatus('Verifying API key ownership and permissions…');guard();
    const info=acceptedInfo||(await apiLogRequest('key/info',{},key)).info;guard();verifyLogKeyInfo(info,account);
    guard();
-   const found=new Map(),unknown=new Set(),cursors=new Set(),seenLogs=new Map();let cursor='',complete=false;
+   const found=new Map(),unknown=new Set(),cursors=new Set(),seenLogs=new Map(),byType=new Map();let cursor='',complete=false;
    for(let page=0;page<60;page++){
     guard();logStatus('Scanning Dec 19 09:00–Dec 31 17:00 TCT logs · page '+(page+1)+'…');
     const params={cat:210,limit:100,from:bounds.from};if(cursor)params.nanostamp=cursor;else params.to=bounds.to;
@@ -3392,6 +3475,12 @@
      const result=decodeChristmasLog(log);if(result.unsupported)unknown.add(String(log.details?.title||'Unrecognised log').slice(0,100));
      const fingerprint=JSON.stringify([ts,log.details?.id,log.details?.title,result.rows.map(r=>[r.id,r.qty,r.type,r.bucks])]);
      if(seenLogs.has(String(log.id))&&seenLogs.get(String(log.id))!==fingerprint)throw Error('Conflicting duplicate log ID. Inventory unchanged.');
+     if(!seenLogs.has(String(log.id))){
+      const title=String(log.details?.title||'Unknown').slice(0,100),t=byType.get(title)||{title,logs:0,qty:0,unknown:0,fields:''};
+      t.logs++;t.qty+=result.rows.reduce((n,r)=>n+r.qty,0);if(result.unsupported)t.unknown++;
+      if(result.unsupported||!result.rows.length){const keys=Object.keys(log.data||{}).filter(k=>/^[a-zA-Z_][a-zA-Z0-9_]{0,40}$/.test(k)).slice(0,20).join(', ');if(keys)t.fields=keys;}
+      byType.set(title,t);
+     }
      seenLogs.set(String(log.id),fingerprint);for(const r of result.rows)found.set(r.id,r);
     }
     if(!response._metadata?.links||!Object.prototype.hasOwnProperty.call(response._metadata.links,'prev'))throw Error('Missing pagination metadata. Inventory unchanged.');
@@ -3401,20 +3490,22 @@
     if(!/^\d{1,30}$/.test(next)||cursors.has(next))throw Error('Pagination cursor missing or repeated. No inventory changes made.');
     cursors.add(next);cursor=next;await new Promise(resolve=>setTimeout(resolve,LOG_PAGE_DELAY));
    }
+   outcome.audit={complete:complete&&!unknown.size,from:bounds.from,to:bounds.to,logs:seenLogs.size,items:[...found.values()].reduce((n,r)=>n+r.qty,0),types:[...byType.values()].slice(0,100)};
+   renderLogAudit(outcome); // display incomplete scan too
    if(!complete)throw Error('Scan limit reached; inventory unchanged.');if(unknown.size)throw Error('Unrecognised reward logs: '+[...unknown].slice(0,5).join('; ')+'. Inventory unchanged.');
    guard();if(!reloadInventory())throw Error('Cannot read inventory.');
    const result=rebuildLogInventory(ledger,[...found.values()],bounds.from,bounds.to);
    if(!result)throw Error('The rebuild exceeds storage limits. Inventory unchanged.');
    const previous=ledger;ledger=result.entries;if(!saveLedger()){ledger=previous;throw Error('Could not save rebuilt inventory.');}
    for(const [k,v] of pendingRewards)if(v.at<=bounds.to*1000+999)pendingRewards.delete(k);
-   outcome={logDecoder:2,lastSuccess:Date.now(),through:bounds.to,finalYear:bounds.to===end&&scanTime>=end*1000+60000?year:0};
+   outcome={...outcome,lastError:'',logDecoder:3,lastSuccess:Date.now(),through:bounds.to,finalYear:bounds.to===end&&scanTime>=end*1000+60000?year:0};
    renderLedger();void maybeRefreshCatalog();logSyncSummary('Synced');logStatus('Updated from '+seenLogs.size+' Christmas Town logs: '+result.confirmed+' confirmed items.');
 
 
   }catch(e){
    if(identityFromPage()?.id===account&&accountId===account&&readSavedLogKey(account)===key&&logSyncEpoch===epoch){
     if(autoLogError(e)){logRejectedAccount=account;logRejectedKey=key;try{localStorage.removeItem(LOG_KEY_ROOT+account);}catch(_){}logSyncEpoch++;syncSavedLogKey(true);priceModeChanged();logSyncSummary('Key rejected');logStatus('Saved key rejected; automatic sync stopped. Save a valid key. Live tracking continues.');}
-    else{logSyncSummary('Sync paused');logStatus(String(e?.message||'Log sync failed.').split(key).join('[KEY]').replace(/https?:\/\/\S+/g,'[URL]').slice(0,350)+' Retrying when active.');}
+    else{logSyncSummary('Sync paused');outcome.lastError=String(e?.message||'Log sync failed.').split(key).join('[KEY]').replace(/https?:\/\/\S+/g,'[URL]').slice(0,350);logStatus(outcome.lastError+' Retrying when active.');}
     if([5,8,14].includes(e?.apiCode)||e?.httpStatus===429)outcome.rateUntil=outcome.nextAt=Date.now()+30*60*1000;
    }
   }finally{
