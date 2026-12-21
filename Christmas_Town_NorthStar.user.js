@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.7.38
+// @version      1.7.42
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -15,7 +15,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.7.38',ID='bftd-ct-v1738',STORE='bftd-ct-inline-v110';
+ var VERSION='1.7.42',ID='bftd-ct-v1742',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -302,13 +302,14 @@
  #${ID}-panel .cti-drawer{display:none;border-top:1px solid var(--ct-theme-border,#445b69);padding:11px;background:var(--ct-theme-panel,#1c2a35);line-height:1.5}
  #${ID}-panel.cti-open .cti-drawer{display:block}
  #${ID}-panel .cti-cards{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;margin:9px 0;width:100%;min-width:0;box-sizing:border-box;container-type:inline-size}
- #${ID}-panel .cti-summary-primary,#${ID}-panel .cti-market-summary{display:grid;gap:7px;min-width:0;grid-template-columns:repeat(4,minmax(0,1fr))}
- #${ID}-panel .cti-summary-primary:not([data-has-tests]){grid-template-columns:repeat(3,minmax(0,1fr))}
- #${ID}-panel .cti-market-summary{grid-template-columns:repeat(5,minmax(0,1fr))}
- #${ID}-panel .cti-cards .cti-card{display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;min-width:0;min-height:70px;line-height:1.3;overflow-wrap:anywhere;padding:8px;font-size:12px}
- #${ID}-panel .cti-cards .cti-card b{font-size:16px;line-height:1.2;overflow-wrap:anywhere}
- @media(max-width:600px){#${ID}-panel .cti-summary-primary,#${ID}-panel .cti-market-summary,#${ID}-panel .cti-summary-primary:not([data-has-tests]){grid-template-columns:repeat(2,minmax(0,1fr))}#${ID}-panel .cti-summary-primary:not([data-has-tests]) .cti-card:last-child{grid-column:1/-1}}
- @container (max-width:550px){#${ID}-panel .cti-summary-primary,#${ID}-panel .cti-market-summary,#${ID}-panel .cti-summary-primary:not([data-has-tests]){grid-template-columns:repeat(2,minmax(0,1fr))}#${ID}-panel .cti-summary-primary:not([data-has-tests]) .cti-card:last-child{grid-column:1/-1}}
+ #${ID}-panel .cti-summary-primary,#${ID}-panel .cti-market-summary,#${ID}-panel .cti-currency-summary{display:grid;gap:7px;min-width:0;width:100%;grid-template-columns:repeat(3,minmax(0,1fr))}
+ #${ID}-panel .cti-summary-primary[data-has-tests]{grid-template-columns:repeat(4,minmax(0,1fr))}
+ #${ID}-panel .cti-market-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #${ID}-panel .cti-cards .cti-card{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px;box-sizing:border-box;min-width:0;min-height:70px;line-height:1.3;overflow-wrap:anywhere;padding:8px;font-size:12px}
+ #${ID}-panel .cti-cards .cti-card b{font-size:16px;line-height:1.2;overflow-wrap:anywhere;max-width:100%;margin:0}
+ #${ID}-panel .cti-cards .cti-card small{max-width:100%;text-align:center}
+ @media(max-width:600px){#${ID}-panel .cti-cards .cti-card{padding:6px;font-size:11px}#${ID}-panel .cti-summary-primary[data-has-tests]{grid-template-columns:repeat(2,minmax(0,1fr))}}
+ @container (max-width:550px){#${ID}-panel .cti-cards .cti-card{padding:6px;font-size:11px}#${ID}-panel .cti-summary-primary[data-has-tests]{grid-template-columns:repeat(2,minmax(0,1fr))}}
  #${ID}-panel .cti-card{border:1px solid var(--ct-theme-border,#466378);border-radius:6px;background:var(--ct-theme-surface,#263b49);padding:9px}
  #${ID}-panel .cti-card b{font-size:17px;display:block;margin-top:4px}
  #${ID}-panel .cti-controls{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
@@ -325,7 +326,7 @@
  #${ID}-panel .cti-find-image img{width:76px!important;height:76px!important;max-width:100%;object-fit:contain}
  #${ID}-panel .cti-ornament-bonus{font-weight:700;color:var(--ct-theme-text,#e6f0f5);overflow-wrap:anywhere;font-size:12px}
  #${ID}-panel #${ID}-ornament-status{margin:6px 0}
- #${ID}-panel #${ID}-ornament-bonuses{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ #${ID}-panel #${ID}-ornament-bonuses{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
  #${ID}-panel .cti-find-count{position:absolute;bottom:3px;right:4px;background:var(--ct-theme-panel,#1c2a35);color:var(--ct-theme-text,#e6f0f5);border:1px solid var(--ct-theme-border,#466378);padding:2px 5px;border-radius:4px;font-weight:bold}
  #${ID}-panel .cti-find-name{overflow-wrap:anywhere;font-size:13px;line-height:1.25}
  #${ID}-panel .cti-find-id{font-size:.9em;font-weight:400;opacity:.82;white-space:nowrap}
@@ -1246,7 +1247,7 @@
   }
   const avg=findsPriced?Math.round(findsTotal/findsPriced):null;
   const summaryCard=([label,val])=>`<div class="cti-card">${esc(label)}<b>${esc(val)}</b>${label==='Chests'?'<small class="cti-muted" style="display:block;line-height:1.5">Combination: '+chestCounts['Combination chest']+' · Gold: '+chestCounts['Gold chest']+' · Silver: '+chestCounts['Silver chest']+' · Bronze: '+chestCounts['Bronze chest']+(chestCounts['Unclassified chest']?' · Unknown: '+chestCounts['Unclassified chest']:'')+'</small>':label==='Keys'?'<small class="cti-muted" style="display:block;line-height:1.5">Gold: '+typeCounts['Gold key']+' · Silver: '+typeCounts['Silver key']+' · Bronze: '+typeCounts['Bronze key']+(typeCounts['Unclassified key']?' · Unknown: '+typeCounts['Unclassified key']:'')+'</small>':''}</div>`;
-  stats.innerHTML=`<div class="cti-summary-primary"${existingTests?' data-has-tests="true"':''}>${summary.map(summaryCard).join('')}</div><div class="cti-market-summary">${[['Market Value',money(prized)],['Average Item Value',avg===null?'Unpriced':money(avg)],['Christmas Bucks spent',spent]].map(summaryCard).join('')}<div class="cti-card">Current Christmas Bucks<b id="${ID}-held-bucks">Not shown</b></div><div class="cti-card">Current Exchange Coupons<b id="${ID}-held-coupons">Not shown</b></div></div>`;
+  stats.innerHTML=`<div class="cti-summary-primary"${existingTests?' data-has-tests="true"':''}>${summary.map(summaryCard).join('')}</div><div class="cti-market-summary">${[['Market Value',money(prized)],['Average Item Value',avg===null?'Unpriced':money(avg)]].map(summaryCard).join('')}</div><div class="cti-currency-summary">${summaryCard(['Christmas Bucks spent',spent])}<div class="cti-card">Current Christmas Bucks<b id="${ID}-held-bucks">Not shown</b></div><div class="cti-card">Current Exchange Coupons<b id="${ID}-held-coupons">Not shown</b></div></div>`;
   updateNativeCurrencyCards();
   const findsRows=[...finds.values()].sort((a,b)=>{
    let aValue=a[findsSort],bValue=b[findsSort];
@@ -1538,9 +1539,11 @@
  // Active document only, no new fetch/XHR, no automatic game actions.
  runtime.phase='town tools';
  const TOOLS_KEY='ct-compass-town-tools-v125';
- const toolsDefault={autoGameHints:true,garlandHints:true,typoHints:true,clawHints:true,showNPCs:true,showSanta:true,showGrinch:true,wideMap:false,clearMapShading:true,hideFog:false,joystick:false,dpadLocked:false,dpadPosition:null,dpadStyle:"rounded",dpadSize:100,dpadOpacity:100,wordHints:true,hangmanHints:true,cleanWreath:false,cleanSnowball:false,showStatus:true,gingerbreadHints:true,presentPickHints:true,spinWheelHints:true,couponHints:true,giftShopHints:true,grinchHints:true,npcColor:'#03b1ff',santaColor:'#ff0100',grinchColor:'#58e16f'};
+ const toolsDefault={autoGameHints:true,garlandHints:true,typoHints:true,clawHints:true,showNPCs:true,showSanta:true,showGrinch:true,wideMap:false,clearMapShading:true,joystick:false,dpadLocked:false,dpadPosition:null,dpadStyle:"rounded",dpadSize:100,dpadOpacity:100,wordHints:true,hangmanHints:true,cleanWreath:false,cleanSnowball:false,showStatus:true,gingerbreadHints:true,presentPickHints:true,spinWheelHints:true,couponHints:true,giftShopHints:true,grinchHints:true,npcColor:'#03b1ff',santaColor:'#ff0100',grinchColor:'#58e16f'};
  let toolsStored={};try{toolsStored=JSON.parse(localStorage.getItem(TOOLS_KEY)||'{}')||{};}catch(_){}
  const townPrefs={...toolsDefault,...toolsStored,autoGameHints:true};
+ // Remove the retired fog preference, including previously enabled settings.
+ if(Object.prototype.hasOwnProperty.call(townPrefs,'hideFog')){delete townPrefs.hideFog;saveTools();}
  const dpadStyles=['rounded','round','octagon','bevel','shield','arcade','wide','tall','compact','large'];
  if(!dpadStyles.includes(townPrefs.dpadStyle))townPrefs.dpadStyle='rounded';
  function clampDpadSize(value){const n=Number(value);return value!==null&&value!==''&&Number.isFinite(n)?Math.min(100,Math.max(60,Math.round(n))):100;}
@@ -1590,6 +1593,7 @@
  #${ID}-panel .ct-town-card .bftd-map-settings{border-top:1px solid var(--ct-theme-border,#526c7b);margin-top:12px;padding-top:12px}
  #${ID}-panel .ct-town-card .bftd-map-settings .bftd-filters,#${ID}-panel .ct-town-card .bftd-map-settings .bftd-actions{display:flex;flex-direction:column;align-items:flex-start;gap:0}
  #${ID}-panel .ct-town-card [data-pref=dpadStyle]{max-width:210px}
+ #${ID}-panel .ct-dpad-settings{border-top:1px solid var(--ct-theme-border,#455d6c);padding-top:9px;margin:10px 0;min-width:0}
  #${ID}-panel .ct-dpad-size-setting{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
  #${ID}-panel .ct-dpad-size-setting input[type=range]{width:130px;max-width:100%;padding:0;border:0;background:transparent}
  #${ID}-panel .ct-dpad-size-setting output{min-width:35px;font-variant-numeric:tabular-nums}
@@ -1703,7 +1707,6 @@
  #christmastownroot.bftd-map-clear [data-bftd-map-shade-before]::before,
  #christmastownroot.bftd-map-clear [data-bftd-map-shade-after]::after{opacity:0!important}
  #christmastownroot.bftd-map-clear [data-bftd-map-shade="host"]{box-shadow:none!important;background-image:var(--bftd-map-clean-background,none)!important}
- #christmastownroot.bftd-map-fogless .wb_fog{display:none!important}
  #christmastownroot.bftd-clean-wreath img[alt='christmas wreath']{opacity:.15!important}
  #christmastownroot.bftd-clean-snowball div[class^='moving-block'] img[alt^='santa']{opacity:.2!important}
  `;
@@ -1713,7 +1716,7 @@
  <details class="ct-town-dropdown" data-dropdown="display" name="${ID}-town-group"><summary aria-controls="${ID}-town-display" aria-expanded="false">Map & controls</summary></details>
  <details class="ct-town-dropdown" data-dropdown="colours" name="${ID}-town-group"><summary aria-controls="${ID}-town-colours" aria-expanded="false">Colours</summary></details>
  </div><div class="ct-town-panels">
- <div class="ct-town-card" data-section="display" id="${ID}-town-display" hidden><h4>🗺️ Display & manual controls</h4><label><input type="checkbox" data-pref="wideMap"> Expand map layout</label><label><input type="checkbox" data-pref="clearMapShading"> Clear native map compass, shading and direction letters</label><button type="button" id="${ID}-map-diagnostics">Copy map appearance diagnostics</button><label><input type="checkbox" data-pref="hideFog"> Hide helper fog overlays</label><label><input type="checkbox" data-pref="joystick"> Show touch D-pad</label><label><input type="checkbox" data-pref="dpadLocked"> Lock D-pad position</label><label>D-pad panel style <select data-pref="dpadStyle"><option value="rounded">Rounded square</option><option value="round">Classic circle</option><option value="octagon">Octagon</option><option value="bevel">Bevelled hex</option><option value="shield">Shield</option><option value="arcade">Arcade square</option><option value="wide">Wide controller</option><option value="tall">Tall controller</option><option value="compact">Compact square</option><option value="large">Large controller</option></select></label><label class="ct-dpad-size-setting">D-pad panel size <input type="range" min="60" max="100" step="1" data-pref="dpadSize" aria-label="D-pad panel size"><output id="${ID}-dpad-size-value">100%</output></label><label class="ct-dpad-size-setting">D-pad panel opacity <input type="range" min="10" max="100" step="1" data-pref="dpadOpacity" aria-label="D-pad panel opacity"><output id="${ID}-dpad-opacity-value">100%</output></label><label><input type="checkbox" data-pref="cleanWreath"> Reduce wreath decoration opacity</label><label><input type="checkbox" data-pref="cleanSnowball"> Reduce Snowball Shooter visual clutter</label><label><input type="checkbox" data-pref="showStatus"> Show ornament bonuses if visible</label><div id="${ID}-bonuses" class="ct-town-note"></div><p class="ct-town-note">The D-pad only sends directional key events while physically held. No unattended movement.</p><h4>Mini-game helpers</h4><label><input type="checkbox" data-pref="wordHints"> Word Fixer</label><label><input type="checkbox" data-pref="hangmanHints"> Hangman</label><label><input type="checkbox" data-pref="typoHints"> Typocalypse</label><label><input type="checkbox" data-pref="garlandHints"> Garland Assemble</label><label><input type="checkbox" data-pref="clawHints"> Santa Claws</label></div>
+ <div class="ct-town-card" data-section="display" id="${ID}-town-display" hidden><h4>🗺️ Display & manual controls</h4><label><input type="checkbox" data-pref="wideMap"> Expand map layout</label><label><input type="checkbox" data-pref="clearMapShading"> Clear native map compass, shading and direction letters</label><label><input type="checkbox" data-pref="showStatus"> Show ornament bonuses if visible</label><div id="${ID}-bonuses" class="ct-town-note"></div><section class="ct-dpad-settings" aria-labelledby="${ID}-dpad-settings-title"><h4 id="${ID}-dpad-settings-title">D-Pad Settings</h4><label><input type="checkbox" data-pref="joystick"> Show touch D-pad</label><label><input type="checkbox" data-pref="dpadLocked"> Lock D-pad position</label><label>D-pad panel style <select data-pref="dpadStyle"><option value="rounded">Rounded square</option><option value="round">Classic circle</option><option value="octagon">Octagon</option><option value="bevel">Bevelled hex</option><option value="shield">Shield</option><option value="arcade">Arcade square</option><option value="wide">Wide controller</option><option value="tall">Tall controller</option><option value="compact">Compact square</option><option value="large">Large controller</option></select></label><label class="ct-dpad-size-setting">D-pad panel size <input type="range" min="60" max="100" step="1" data-pref="dpadSize" aria-label="D-pad panel size"><output id="${ID}-dpad-size-value">100%</output></label><label class="ct-dpad-size-setting">D-pad panel opacity <input type="range" min="10" max="100" step="1" data-pref="dpadOpacity" aria-label="D-pad panel opacity"><output id="${ID}-dpad-opacity-value">100%</output></label><p class="ct-town-note">The D-pad only sends directional key events while physically held. No unattended movement.</p></section><h4>Mini-game helpers</h4><label><input type="checkbox" data-pref="wordHints"> Word Fixer</label><label><input type="checkbox" data-pref="hangmanHints"> Hangman</label><label><input type="checkbox" data-pref="typoHints"> Typocalypse</label><label><input type="checkbox" data-pref="garlandHints"> Garland Assemble</label><label><input type="checkbox" data-pref="clawHints"> Santa Claws</label><label><input type="checkbox" data-pref="cleanWreath"> Reduce wreath decoration opacity</label><label><input type="checkbox" data-pref="cleanSnowball"> Reduce Snowball Shooter visual opacity</label></div>
  <div class="ct-town-card" data-section="colours" id="${ID}-town-colours" hidden></div>
  </div><div hidden aria-hidden="true" style="display:none!important"><input type="hidden" id="${ID}-jumble"><input type="hidden" id="${ID}-hang-pattern"><input type="hidden" id="${ID}-hang-wrong"><div id="${ID}-word-answer"></div><div id="${ID}-hang-answer"></div><div id="${ID}-typo"></div><div id="${ID}-game-status"></div></div>`;
  const settingsBody=panel.querySelector('.bftd-body');
@@ -2035,23 +2038,7 @@
    }
   }
  }
- // A local debugging export, no account information, map coordinates or network calls.
- function mapAppearanceDiagnostics(){
-  const root=gameRoot();const out=[];
-  if(root)for(const map of mapShadeRoots(root)){const rr=map.getBoundingClientRect();const entries=[];
-   for(const el of [map,...map.querySelectorAll(':scope > *, :scope > * > *, :scope > * > * > *, [class*="compass" i],[class*="overlay" i],svg,svg text')]){
-    if(el.closest('#'+ID+'-hints-panel,#'+ID+'-panel,#'+ID+'-compass,.ct-item,.ct-user,.items-layer')||entries.length>=70)continue;
-    const r=el.getBoundingClientRect();if(r.width<rr.width*.45&&r.height<rr.height*.45&&!mapDirection(el))continue;
-    const sty=getComputedStyle(el),ps={};for(const p of ['before','after']){const x=getComputedStyle(el,'::'+p);ps[p]={content:x.content==='none'||x.content==='normal'?x.content:'present',background:x.backgroundImage,shadow:x.boxShadow,position:x.position,width:x.width,height:x.height};}
-    entries.push({tag:el.tagName,classes:el.getAttribute('class'),size:[Math.round(r.width),Math.round(r.height)],position:sty.position,background:sty.backgroundImage,shadow:sty.boxShadow,pointerEvents:sty.pointerEvents,opacity:sty.opacity,marked:el.getAttribute('data-bftd-map-shade'),pseudo:ps});
-   }out.push({viewport:[Math.round(rr.width),Math.round(rr.height)],entries});
-  }return JSON.stringify({version:'1.4.5',maps:out},null,2);
- }
- town.querySelector('#'+ID+'-map-diagnostics').addEventListener('click',async e=>{const btn=e.currentTarget;
-  try{await navigator.clipboard.writeText(mapAppearanceDiagnostics());btn.textContent='Copied map diagnostics';}
-  catch(_){const box=document.createElement('textarea');box.readOnly=true;box.value=mapAppearanceDiagnostics();btn.after(box);box.focus();box.select();}
- });
- function updateTownAppearance(){const root=gameRoot();if(root){updateMapShading(root);root.classList.toggle('bftd-map-wide',townPrefs.wideMap);root.classList.toggle('bftd-map-fogless',townPrefs.hideFog);root.classList.toggle('bftd-clean-wreath',townPrefs.cleanWreath);root.classList.toggle('bftd-clean-snowball',townPrefs.cleanSnowball);}
+ function updateTownAppearance(){const root=gameRoot();if(root){updateMapShading(root);root.classList.toggle('bftd-map-wide',townPrefs.wideMap);root.classList.remove('bftd-map-fogless');root.classList.toggle('bftd-clean-wreath',townPrefs.cleanWreath);root.classList.toggle('bftd-clean-snowball',townPrefs.cleanSnowball);}
   if(!townPrefs.joystick||!onRoute()||document.hidden){releaseDirection();finishDpadDrag();joystick.style.display='none';refreshDpadPosition();}else{joystick.style.display='grid';refreshDpadPosition();}
  }
  function markNPCs(){const root=gameRoot();if(!root)return;root.style.setProperty('--bftd-ring-offset',settings.ringSize+'px');for(const npc of root.querySelectorAll('.ct-user.npc')){
