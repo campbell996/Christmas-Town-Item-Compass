@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.7.55
+// @version      1.7.56
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -13,7 +13,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.7.55',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='1.7.56',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -175,13 +175,18 @@
   if(!itemArtRoute()||document.hidden||document.visibilityState==='hidden'||Date.now()-artLastInput>60000||artBlurred)return false;
   return !!document.hasFocus?.()||isMobileOrPdaView()&&Date.now()-artLastInput<15000;
  }
+ function rememberItemArt(img,id){
+  if(!img||!img.complete||!img.naturalWidth||!img.naturalHeight||img.naturalWidth>1024||img.naturalHeight>1024||itemArtId(img.currentSrc||img.src)!==String(id))return '';
+  try{const canvas=document.createElement('canvas'),scale=Math.min(1,96/Math.max(img.naturalWidth,img.naturalHeight));canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);const data=canvas.toDataURL('image/webp',.9);if(safeArtData(data)){artCache[id]=data;return data;}}catch(_){}
+  return '';
+ }
  function captureVisibleItemArt(){
   if(!itemArtActive())return false;readItemArt();let changed=false;
   for(const img of document.images||[]){
    const id=itemArtId(img.currentSrc||img.src);if(!id||artCache[id]||!img.complete||!img.naturalWidth||!img.naturalHeight||img.naturalWidth>1024||img.naturalHeight>1024||img.closest?.('#'+ID+'-panel'))continue;
    if(!isVisible(img))continue;
    const r=img.getBoundingClientRect();if(r.bottom<=0||r.right<=0||r.top>=window.innerHeight||r.left>=window.innerWidth)continue;
-   try{const canvas=document.createElement('canvas'),scale=Math.min(1,96/Math.max(img.naturalWidth,img.naturalHeight));canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);const data=canvas.toDataURL('image/webp',.9);if(safeArtData(data)){artCache[id]=data;changed=true;}}catch(_){}
+   if(rememberItemArt(img,id))changed=true;
   }
   if(changed)storeItemArt();return changed;
  }
@@ -270,7 +275,6 @@
  // The visible shell is already mounted; bridge setup is optional.
  safeTask('Game response bridge',installResponseObserver);
  function initialize(){
- const offSeasonTest=/(?:^|[?&])ct_compass_test=1(?:&|$)/.test(String(tornPageLocation()?.search||''));
  const trackPDAInteraction=e=>{
   if(!e.isTrusted||document.hidden||document.visibilityState==='hidden'||runtime.suspended||!onRoute())return;
   isPDA=isPDA||detectPDA();
@@ -698,6 +702,7 @@
  <p class="cti-muted">No external spreadsheet requests. No-key mode uses only cached official prices; uncached items remain unpriced.</p>
  <details id="${ID}-finds" class="cti-log-refresh"><summary>Items found</summary>
  <div class="cti-inventory-toolbar"><label>Sort <select id="${ID}-finds-sort"><option value="total">Total value</option><option value="qty">Quantity</option><option value="unit">Market value</option><option value="name">Name</option></select></label></div>
+ <button id="${ID}-load-item-artwork" type="button" hidden>Load official item images</button>
  <p id="${ID}-artwork-status" class="cti-muted" hidden></p><div class="cti-finds-grid" id="${ID}-finds-rows"></div>
  </details>
  <details id="${ID}-ornaments" class="cti-log-refresh"><summary>Ornaments <span id="${ID}-ornament-count" class="cti-muted"></span></summary>
@@ -715,16 +720,14 @@
  const officialCatalogKey='ct-compass-official-item-values-v138';
  const directCatalogKey='northstar-direct-item-values-v1';
  const publicCatalogKey='ct-compass-public-items-v139';
- const apiAttemptKey='northstar-public-catalog-attempt-v5';
- const catalogInterval=4*60*60*1000,retryInterval=15*60*1000;
- let publicFetchedAt=0,catalogBusy=false,catalogController=null,catalogError='',officialBusy=false,officialSessionCatalog=null,publicSessionCatalog=null;
+ const retryInterval=15*60*1000;
+ let catalogError='',officialBusy=false,officialSessionCatalog=null,publicSessionCatalog=null;
  let catalogNames=new Map();
  function readLocal(key){try{return localStorage.getItem(key)||'';}catch(_){return '';}}
  function normalizeItemName(name){return String(name||'').trim().replace(/\s+/g,' ').toLowerCase();}
  function hasSavedPriceKey(){return !!readSavedLogKey(identityFromPage()?.id||'');}
  function refreshCatalogFromLocal(){
-  itemCatalog={};catalogFetchedAt=0;publicFetchedAt=0;
-  const official=hasSavedPriceKey();
+  itemCatalog={};catalogFetchedAt=0;
   // Non-selected sources contribute item names/IDs only, never prices.
   for(const key of ['ctHelperItemInfo',catalogKey,officialCatalogKey,publicCatalogKey,directCatalogKey]){
    try{
@@ -743,7 +746,7 @@
       itemCatalog[id]={name:String(row.name||'Item #'+id).slice(0,120),value:Number.isFinite(value)&&value>=0?Math.round(value):null,image:usePrice&&row.image?officialImageReference(row.image,id):''};count++;
      }
      const time=Number(data.fetchedAt);
-     if(count&&key===directCatalogKey&&Number.isFinite(time)&&time>0&&time<=Date.now()){catalogFetchedAt=Math.max(catalogFetchedAt,time);if(key===publicCatalogKey)publicFetchedAt=time;}
+     if(count&&key===directCatalogKey&&Number.isFinite(time)&&time>0&&time<=Date.now())catalogFetchedAt=Math.max(catalogFetchedAt,time);
     }
    }catch(_){}
   }
@@ -757,12 +760,12 @@
  function catalogItemId(name,id){return /^\d{1,8}$/.test(String(id||''))?String(id):catalogNames.get(normalizeItemName(name))||'';}
  function catalogStatus(){
   const status=$('catalog-state');if(!status)return;
-  const previous=publicFetchedAt?' · Last catalog download: '+new Date(publicFetchedAt).toLocaleString():catalogFetchedAt?' · Cached prices from '+new Date(catalogFetchedAt).toLocaleString():Object.values(itemCatalog).some(r=>Number.isFinite(r.value))?' · Legacy cached prices (date unknown)':' · No cached prices';
+  const previous=catalogFetchedAt?' · Cached prices from '+new Date(catalogFetchedAt).toLocaleString():Object.values(itemCatalog).some(r=>Number.isFinite(r.value))?' · Legacy cached prices (date unknown)':' · No cached prices';
   const official=hasSavedPriceKey();
   const count=Object.values(itemCatalog).filter(r=>Number.isFinite(r.value)).length;
   let source='';try{const direct=officialSessionCatalog||JSON.parse(readLocal(directCatalogKey)||'null');if(['v1','v2','v2 + v1','v2 IDs','v2 IDs + catalog'].includes(direct?.source))source=' · Torn API '+direct.source;}catch(_){}
-  const persisted=official?readLocal('northstar-official-price-message-v5:'+accountId):readLocal('northstar-public-price-message-v5');
-  const retry=official?Number(readLocal('northstar-official-price-attempt-v5:'+accountId)):(Number(readLocal(apiAttemptKey))||0)+retryInterval;
+  const persisted=official?readLocal('northstar-official-price-message-v5:'+accountId):'';
+  const retry=official?Number(readLocal('northstar-official-price-attempt-v5:'+accountId)):0;
   const retryText=retry>Date.now()&&!officialBusy&&(!count||catalogError||persisted)?' · Next retry after '+new Date(retry).toLocaleTimeString():'';
   status.textContent=official?((officialBusy?'Updating official Torn item values…':(catalogError||persisted)?(catalogError||persisted)+' — official cache only':'Official Torn item values only')+previous+' · '+count+' priced catalog items'+source+retryText):('No API key · previously cached official prices only'+previous+' · '+count+' priced catalog items. Save an optional key for current values.');
  }
@@ -773,7 +776,7 @@
   if(hasSavedPriceKey()&&runtime.ready)await maybeRefreshOfficialCatalog();
  }
  refreshCatalogFromLocal();
- const catalogTimer=setInterval(()=>safeTask('Prices',maybeRefreshCatalog),60000);
+ setInterval(()=>safeTask('Prices',maybeRefreshCatalog),60000);
  function onCatalogFocus(){void maybeRefreshCatalog();}
  window.addEventListener('focus',onCatalogFocus);
  document.addEventListener('visibilitychange',onCatalogFocus);
@@ -785,6 +788,10 @@
 
 
  $('finds').addEventListener('toggle',()=>{if($('finds').open&&active()){captureVisibleItemArt();renderLedger();}});
+ // A user explicitly requests the native image URLs; no startup/refresh/sort
+ // path assigns a remote img src. Cached images are rendered locally.
+ const requestedInventoryArt=new Map();
+ $('load-item-artwork').addEventListener('click',loadInventoryItemArtwork);
 
  function message(s,error=false){notice.textContent=s;notice.dataset.error=String(error);}
  function accountValid(id){return /^\d{1,12}$/.test(String(id));}
@@ -1204,6 +1211,54 @@
   }
   return result;
  }
+ function inventoryArtworkActive(){return active()&&panel.classList.contains('cti-open')&&$('finds').open;}
+ function directItemArtworkUrl(id){return /^[1-9][0-9]{0,7}$/.test(String(id))?'/images/items/'+id+'/medium.png':'';}
+ function refreshInventoryArtworkControls(){
+  const grid=$('finds-rows'),status=$('artwork-status'),button=$('load-item-artwork');
+  if(!grid||!status||!button)return;
+  const missing=(grid.querySelectorAll?.('[data-item-art-id]')||[]).length;
+  const pending=(grid.querySelectorAll?.('img[data-item-art-loading]')||[]).length;
+  button.hidden=!missing;button.disabled=!missing;
+  status.hidden=!missing&&!pending;
+  status.textContent=pending?'Loading '+pending+' requested image(s)…':missing?'Use Load official item images to request '+missing+' missing image(s) directly from Torn. No extra API calls. Images are cached when possible.':'';
+ }
+ function restoreRequestedInventoryArt(){
+  const grid=$('finds-rows');if(!grid)return;
+  // Move existing requested nodes, without assigning src again, across card redraws.
+  for(const placeholder of grid.querySelectorAll?.('[data-item-art-id]')||[]){
+   const id=placeholder.getAttribute('data-item-art-id'),state=requestedInventoryArt.get(id);
+   if(state)placeholder.replaceWith(state.img);
+  }
+ }
+ function loadInventoryItemArtwork(event){
+  if(!event?.isTrusted||!inventoryArtworkActive())return;
+  const grid=$('finds-rows');if(!grid)return;
+  for(const placeholder of grid.querySelectorAll('[data-item-art-id]')){
+   const id=placeholder.getAttribute('data-item-art-id'),url=directItemArtworkUrl(id);
+   if(!url||requestedInventoryArt.has(id))continue;
+   const cached=cachedItemArt(id);
+   const img=document.createElement('img');img.width=76;img.height=76;img.alt=placeholder.getAttribute('data-item-art-name')||'Item artwork';
+   if(cached){img.src=cached;placeholder.replaceWith(img);continue;}
+   const state={img,placeholder};requestedInventoryArt.set(id,state);img.setAttribute('data-item-art-loading',id);
+   img.addEventListener('load',()=>{
+    img.removeAttribute('data-item-art-loading');requestedInventoryArt.delete(id);
+    if(inventoryArtworkActive()&&img.isConnected){
+     const data=rememberItemArt(img,id);
+     if(data){storeItemArt();img.src=data;}
+    }
+    refreshInventoryArtworkControls();
+   },{once:true});
+   img.addEventListener('error',()=>{
+    requestedInventoryArt.delete(id);
+    if(img.isConnected)img.replaceWith(placeholder);
+    refreshInventoryArtworkControls();
+   },{once:true});
+   placeholder.replaceWith(img);
+   // Same item-ID native medium PNG address, assigned only in the trusted click.
+   img.src=url;
+  }
+  refreshInventoryArtworkControls();
+ }
  function renderLedger(){
   const shownLedger=ledgerForYear();
   let spent=0,prized=0,received=0;
@@ -1246,14 +1301,12 @@
    return (findsSortDesc?-1:1)*diff;
   });
   if(active())captureVisibleItemArt();
-  let missingArt=0;
   $('finds-rows').innerHTML=findsRows.map(row=>{
    const imageRef=row.id?itemCatalog[row.id]?.image||'https://www.torn.com/images/items/'+row.id+'/medium.png':'',art=row.id?passiveArtwork(imageRef):'';
-   if(!art)missingArt++;
-   const display=art?'<img width="76" height="76" alt="" src="'+esc(art)+'">':imageRef?'<a href="'+esc(imageRef)+'" target="_blank" rel="noopener noreferrer" title="Open this official item image manually" aria-label="Open item artwork">'+ '🎁</a>':'🎁';
+   const display=art?'<img width="76" height="76" alt="" src="'+esc(art)+'">':imageRef?'<a href="'+esc(imageRef)+'" target="_blank" rel="noopener noreferrer" data-item-art-id="'+esc(row.id)+'" data-item-art-name="'+esc(row.name)+'" title="Open this official item image manually" aria-label="Open item artwork">'+ '🎁</a>':'🎁';
    return `<article class="cti-find-card"><div class="cti-find-image">${display}<span class="cti-find-count">×${row.qty.toLocaleString()}</span></div><strong class="cti-find-name">${renderMarketItemName(row)}</strong><div class="cti-find-prices"><span>Each <b>${row.unit===null?'Unpriced':money(row.unit)}</b></span><span>Total <b>${row.total===null?'Unpriced':money(row.total)}</b></span></div></article>`;
   }).join('')||'<div class="cti-empty">No recorded Torn items yet.</div>';
-  const artStatus=$('artwork-status');if(artStatus){artStatus.hidden=missingArt===0;artStatus.textContent=missingArt?'Artwork not yet cached for '+missingArt+' item type(s). Open Torn Items, click the item ID, or click a gift placeholder to view native artwork. NorthStar saves already displayed images. No extra API or automatic image requests.':'';}
+  restoreRequestedInventoryArt();refreshInventoryArtworkControls();
 
  }
  window.addEventListener('storage',e=>{if(e.key===LEDGER_ROOT+accountId&&accountValid(accountId))inventoryResult(()=>inventoryAccess(accountId,()=>({})),renderLedger,reportInventoryStorage);if(e.key===ORNAMENT_ROOT+accountId&&identityFromPage()?.id===accountId)loadOrnaments();});
@@ -1334,7 +1387,7 @@
   if(!active())return;
   const next=identityFromPage();
   if(next?.id===accountId){identity=next;return;}
-  logSyncEpoch++;activeLogLease?.wake?.();catalogController?.abort();catalogError='';
+  logSyncEpoch++;activeLogLease?.wake?.();catalogError='';
   identity=next;accountId=next?.id||'';currencyBalances.account=accountId;currencyBalances.bucks=null;currencyBalances.coupons=null;
   restoreSelectedLogYear();refreshCatalogFromLocal();loadAccount();syncSavedLogKey(true);
   // v1.3.8 keys are obsolete. Remove this script's old key for the active account only.
@@ -1345,7 +1398,7 @@
   if(runtime.ready)tryPageLoadLogSync();
  }
  refreshIdentity();
- const identityTimer=setInterval(()=>safeTask('Account',refreshIdentity),2500);
+ setInterval(()=>safeTask('Account',refreshIdentity),2500);
  function uniqueEntry(type,name,qty,bucks,signature,itemId=''){
   const owner=accountId;if(!identity||!ledgerAccountMatches(owner)||isOrnamentCount(name)||!TYPES.includes(type)||!Number.isInteger(qty)||qty<=0||qty>9999)return false;
   const entryId=('auto:'+signature).slice(0,1024),at=new Date().toISOString();
@@ -1522,7 +1575,7 @@
   rewardVisible=new Set(current.keys());
   for(const [key,entry] of pendingRewards){if(now-entry.at>=REWARD_WAIT){pendingRewards.delete(key);recordTextReward(entry.r,now);}}
  }
- const activeRewardTimer=setInterval(()=>safeTask('Rewards',scanActiveReward),450);
+ setInterval(()=>safeTask('Rewards',scanActiveReward),450);
  try{scanActiveReward();}catch(_){}
  // Also catch brief notifications and text edits between polling intervals.
  let rewardScanQueued=false;
@@ -1535,7 +1588,7 @@
  // Poll only local, active-page DOM; no outside-range network queries, game requests, or off-tab alerts.
  // The native game determines how far away objects enter its loaded map DOM.
  const timer=setInterval(()=>safeTask('Compass',scan),350);
- window.addEventListener('pagehide',()=>{catalogController?.abort();compass.style.display='none';});
+ window.addEventListener('pagehide',()=>{compass.style.display='none';});
  // Town Tools: local map display and manual controls.
  // Active document only, no new fetch/XHR, no automatic game actions.
  runtime.phase='town tools';
@@ -2576,7 +2629,6 @@
   }
   return {state:null,color:''};
  }
- function nativeDigitNodesShallow(el){return [...el.querySelectorAll('input,select,button,span,div,[role="spinbutton"]')].filter(x=>nodeDigit(x)!==null&&!x.children.length&&isDrawn(x)).length;}
  function chestSnapshot(node){
   const els=nativeDigitNodes(node);
   let digits,colors,visuals=[];
@@ -2720,7 +2772,7 @@
    if(relevant)scheduleChestScan();
   });chestObserver.observe(root,{subtree:true,childList:true,attributes:true,characterData:true,attributeFilter:['class','style','aria-hidden','open','disabled','aria-disabled','aria-valuenow','value','data-state','data-feedback']});}
  }
- const chestWatchTimer=setInterval(()=>safeTask('Chest observer',()=>{watchChestRoot();if(visualPageActive())scheduleChestScan();}),150);
+ setInterval(()=>safeTask('Chest observer',()=>{watchChestRoot();if(visualPageActive())scheduleChestScan();}),150);
  safeTask('Chest observer',watchChestRoot);scheduleChestScan();
  document.addEventListener('transitionend',e=>{if(e.target.closest?.(NATIVE_DIGIT_SELECTOR)&&!e.target.closest('#'+ID+'-hints-panel,#'+ID+'-panel'))scheduleChestScan();},true);
  window.addEventListener('scroll',scheduleChestScan,{passive:true,capture:true});
@@ -3738,23 +3790,6 @@
    if(Number.isFinite(angle)&&angle%90===0)guideRotations.set(row+','+col,((angle%360)+360)%360);
   }
  }
- function recordGarlandTileClick(event){
-  if(!event.isTrusted||!lastGarlandData||!active()||!townPrefs.autoGameHints||!townPrefs.garlandHints||!chestInline.hidden)return;
-  const node=gameWidget();
-  if(!node||responseGameFinished||getActiveTitle(node)!=='garland')return;
-  const mapping=mapGarlandBoard(node);
-  if(!mapping||!mapping.board.contains(event.target))return;
-  for(let row=0;row<5;row++)for(let col=0;col<5;col++){
-   const tile=mapping.cells[row][col],key=row+','+col;
-   if(!tile.contains(event.target)||!guideRotations.has(key))continue;
-   if(tile.matches('[disabled],[aria-disabled="true"]')||tile.closest('[aria-disabled="true"],[inert]'))return;
-   // Count exactly one real click/tap on a native tile. Do not send or
-   // simulate any action. The following guide refresh uses this estimate.
-   guideRotations.set(key,(guideRotations.get(key)+90)%360);
-   if(lastGarlandSolution)refreshMiniGame();
-   return;
-  }
- }
  function refreshGarlandGuide(node){
   const out=garlandView(),mapping=mapGarlandBoard(node);
   const message=text=>{if(out.textContent!==text)out.textContent=text;};
@@ -4222,9 +4257,8 @@
   const total=newRows.filter(r=>!isKey(r)&&!isSpendMarker(r)).reduce((n,r)=>n+r.qty,0);
   return {entries:combined,previous:replaced.filter(r=>!isKey(r)&&!isSpendMarker(r)).reduce((n,r)=>n+r.qty,0),confirmed:total,net:total};
  }
- function defaultLogYear(){return new Date().getUTCFullYear();}
  function priceModeChanged(){
-  catalogController?.abort();catalogError='';refreshCatalogFromLocal();renderLedger();catalogStatus();
+  catalogError='';refreshCatalogFromLocal();renderLedger();catalogStatus();
   // Saving and forgetting a key invoke the appropriate independent price scheduler.
  }
  function officialImageReference(raw,id){
@@ -4550,7 +4584,7 @@
    safeTask('Bonus indicators',syncOrnaments);
   }
  }
- const townTimer=setInterval(refreshTownFeatures,650);
+ setInterval(refreshTownFeatures,650);
  function resumeVisuals(){if(!visualPageActive())return;safeTask('Account',refreshIdentity);tryPageLoadLogSync();safeTask('Compass',scan);safeTask('Chest',updateAutoChest);safeTask('Town visuals',refreshTownFeatures);}
  document.addEventListener('visibilitychange',resumeVisuals);
  window.addEventListener('pageshow',resumeVisuals);
@@ -4559,7 +4593,7 @@
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&lastGameSignature==='typo')liveHints.hidden=true;});
  // A short read-only sampler keeps the guide responsive after real rotations,
  // including React's native tile replacement. It sends no events or requests.
- const garlandGuideTimer=setInterval(()=>{if(lastGarlandSolution||guideTile||(lastGameSignature==='typo'||lastGameSignature==='claw'))safeTask('Live minigame guide',refreshMiniGame);},180);
+ setInterval(()=>{if(lastGarlandSolution||guideTile||(lastGameSignature==='typo'||lastGameSignature==='claw'))safeTask('Live minigame guide',refreshMiniGame);},180);
  window.addEventListener('pagehide',e=>{if(!e.persisted)clearGarlandGuide();});
  window.addEventListener('pagehide',e=>{if(!e.persisted)clearClawGuide(true);});
 
