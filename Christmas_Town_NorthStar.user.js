@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.7.57
+// @version      1.7.58
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -13,7 +13,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.7.57',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='1.7.58',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -1678,11 +1678,11 @@
  #${ID}-panel .ct-town-note{font-size:11px;color:var(--ct-theme-muted,#b4ccdb)}
  #${ID}-panel .ct-town-smallbuttons{display:flex;gap:5px;flex-wrap:wrap}
  #${ID}-panel button[disabled]{opacity:.45;cursor:not-allowed}
- #${ID}-joystick{position:fixed;right:17px;bottom:23px;z-index:9999;box-sizing:border-box;width:164px;height:164px;max-width:calc(100vw - 8px);max-height:calc(100vh - 8px);border-radius:28px;background:var(--ct-theme-panel,#142a38e8);border:2px solid var(--ct-theme-border,#7096ad);display:none;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));padding:10px;gap:4px;touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 3px 12px #0008}
+ #${ID}-joystick{position:fixed;right:17px;bottom:23px;z-index:9999;box-sizing:border-box;width:164px;height:164px;max-width:calc(100vw - 8px);max-height:calc(100vh - 8px);border-radius:28px;background:var(--ct-theme-panel,#142a38e8);border:2px solid var(--ct-theme-border,#7096ad);display:none;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));padding:10px;gap:4px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:contain;box-shadow:0 3px 12px #0008}
  #${ID}-joystick .ct-dpad-drag-ring{position:absolute;inset:0;border:3px solid var(--ct-theme-border,#82a4b4);border-radius:inherit;box-sizing:border-box;cursor:grab;touch-action:none;z-index:0}
  #${ID}-joystick[data-position-locked="true"] .ct-dpad-drag-ring{cursor:default;border-color:var(--ct-theme-border,#526f7e)}
  #${ID}-joystick[data-dragging="true"] .ct-dpad-drag-ring{cursor:grabbing;border-color:var(--ct-theme-accent,#b8e6f6)}
- #${ID}-joystick button{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:0;min-height:0;margin:0;padding:0;background:var(--ct-theme-button,#254457);color:var(--ct-theme-text,#f3faff);border:1px solid var(--ct-theme-border,#89aabd);border-radius:11px;font:bold 20px/1 system-ui,Arial,sans-serif;touch-action:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+ #${ID}-joystick button{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:0;min-height:0;margin:0;padding:0;background:var(--ct-theme-button,#254457);color:var(--ct-theme-text,#f3faff);border:1px solid var(--ct-theme-border,#89aabd);border-radius:11px;font:bold 20px/1 system-ui,Arial,sans-serif;touch-action:none;cursor:pointer;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
  #${ID}-joystick button[data-dir=north-west]{--dpad-arrow-angle:-135deg;grid-column:1;grid-row:1}
  #${ID}-joystick button[data-dir=north]{--dpad-arrow-angle:-90deg;grid-column:2;grid-row:1}
  #${ID}-joystick button[data-dir=north-east]{--dpad-arrow-angle:-45deg;grid-column:3;grid-row:1}
@@ -1727,7 +1727,7 @@
  #${ID}-joystick[data-dpad-style="large"] button{border-radius:18px;border-width:2px}
  #${ID}-joystick[data-dpad-style="large"] button svg{width:36px;height:36px}
  #${ID}-joystick button svg{display:block;width:28px;height:28px;max-width:90%;max-height:90%;flex:none;pointer-events:none;transform:rotate(var(--dpad-arrow-angle,0deg))}
- #${ID}-joystick button[data-dir][aria-pressed="true"]{background:var(--ct-theme-active,#4b778d);border-color:var(--ct-theme-accent,#d3f4ff);color:var(--ct-theme-text,#fff);box-shadow:inset 0 0 5px #0005!important;transform:translateY(1px)}
+ #${ID}-joystick button[data-dir][aria-pressed="true"]{background:var(--ct-theme-active,#4b778d);border-color:var(--ct-theme-accent,#d3f4ff);color:var(--ct-theme-text,#fff);box-shadow:inset 0 0 5px #0005,0 0 0 1px var(--ct-theme-accent,#d3f4ff)!important;transform:translateY(1px)}
  #${ID}-joystick button:focus-visible{outline:2px solid var(--ct-theme-accent,#8bddff);outline-offset:-3px}
 
  #christmastownroot.bftd-map-wide :is(#ct-wrap,.ct-wrap){display:flex!important;flex-direction:column!important;max-width:100%!important;width:100%!important}
@@ -1791,7 +1791,7 @@
  <details class="ct-town-dropdown" data-dropdown="display" name="${ID}-town-group"><summary aria-controls="${ID}-town-display" aria-expanded="false">Map & controls</summary></details>
  <details class="ct-town-dropdown" data-dropdown="colours" name="${ID}-town-group"><summary aria-controls="${ID}-town-colours" aria-expanded="false">Colours</summary></details>
  </div><div class="ct-town-panels">
- <div class="ct-town-card" data-section="display" id="${ID}-town-display" hidden><h4>🗺️ Display & manual controls</h4><label><input type="checkbox" data-pref="wideMap"> Expand map layout</label><label><input type="checkbox" data-pref="clearMapShading"> Clear native map compass, shading and direction letters</label><label><input type="checkbox" data-pref="showStatus"> Show ornament bonuses if visible</label><label><input type="checkbox" data-pref="dailyChecklist"> Show daily checklist (saved API key required)</label><div id="${ID}-bonuses" class="ct-town-note"></div><section class="ct-dpad-settings" aria-labelledby="${ID}-dpad-settings-title"><h4 id="${ID}-dpad-settings-title">D-Pad Settings</h4><label><input type="checkbox" data-pref="joystick"> Show touch D-pad</label><label><input type="checkbox" data-pref="dpadLocked"> Lock D-pad position</label><label>D-pad panel style <select data-pref="dpadStyle"><option value="rounded">Rounded square</option><option value="round">Classic circle</option><option value="octagon">Octagon</option><option value="bevel">Bevelled hex</option><option value="shield">Shield</option><option value="arcade">Arcade square</option><option value="wide">Wide controller</option><option value="tall">Tall controller</option><option value="compact">Compact square</option><option value="large">Large controller</option></select></label><label class="ct-dpad-size-setting">D-pad panel size <input type="range" min="60" max="100" step="1" data-pref="dpadSize" aria-label="D-pad panel size"><output id="${ID}-dpad-size-value">100%</output></label><label class="ct-dpad-size-setting">D-pad panel opacity <input type="range" min="10" max="100" step="1" data-pref="dpadOpacity" aria-label="D-pad panel opacity"><output id="${ID}-dpad-opacity-value">100%</output></label><p class="ct-town-note">Hold any direction to move. Diagonals hold two native arrow keys together only while physically pressed. No unattended movement.</p></section><h4>Mini-game helpers</h4><label><input type="checkbox" data-pref="wordHints"> Word Fixer</label><label><input type="checkbox" data-pref="hangmanHints"> Hangman</label><label><input type="checkbox" data-pref="typoHints"> Typocalypse</label><label><input type="checkbox" data-pref="garlandHints"> Garland Assemble</label><label><input type="checkbox" data-pref="clawHints"> Santa Claws</label><label><input type="checkbox" data-pref="cleanWreath"> Reduce wreath decoration opacity</label><label><input type="checkbox" data-pref="cleanSnowball"> Reduce Snowball Shooter visual opacity</label></div>
+ <div class="ct-town-card" data-section="display" id="${ID}-town-display" hidden><h4>🗺️ Display & manual controls</h4><label><input type="checkbox" data-pref="wideMap"> Expand map layout</label><label><input type="checkbox" data-pref="clearMapShading"> Clear native map compass, shading and direction letters</label><label><input type="checkbox" data-pref="showStatus"> Show ornament bonuses if visible</label><label><input type="checkbox" data-pref="dailyChecklist"> Show daily checklist (saved API key required)</label><div id="${ID}-bonuses" class="ct-town-note"></div><section class="ct-dpad-settings" aria-labelledby="${ID}-dpad-settings-title"><h4 id="${ID}-dpad-settings-title">D-Pad Settings</h4><label><input type="checkbox" data-pref="joystick"> Show touch D-pad</label><label><input type="checkbox" data-pref="dpadLocked"> Lock D-pad position</label><label>D-pad panel style <select data-pref="dpadStyle"><option value="rounded">Rounded square</option><option value="round">Classic circle</option><option value="octagon">Octagon</option><option value="bevel">Bevelled hex</option><option value="shield">Shield</option><option value="arcade">Arcade square</option><option value="wide">Wide controller</option><option value="tall">Tall controller</option><option value="compact">Compact square</option><option value="large">Large controller</option></select></label><label class="ct-dpad-size-setting">D-pad panel size <input type="range" min="60" max="100" step="1" data-pref="dpadSize" aria-label="D-pad panel size"><output id="${ID}-dpad-size-value">100%</output></label><label class="ct-dpad-size-setting">D-pad panel opacity <input type="range" min="10" max="100" step="1" data-pref="dpadOpacity" aria-label="D-pad panel opacity"><output id="${ID}-dpad-opacity-value">100%</output></label><p class="ct-town-note">Hold a direction to move; on touch screens, slide to another arrow without lifting. The centre stops movement. Diagonals hold two native arrow keys. No unattended movement.</p></section><h4>Mini-game helpers</h4><label><input type="checkbox" data-pref="wordHints"> Word Fixer</label><label><input type="checkbox" data-pref="hangmanHints"> Hangman</label><label><input type="checkbox" data-pref="typoHints"> Typocalypse</label><label><input type="checkbox" data-pref="garlandHints"> Garland Assemble</label><label><input type="checkbox" data-pref="clawHints"> Santa Claws</label><label><input type="checkbox" data-pref="cleanWreath"> Reduce wreath decoration opacity</label><label><input type="checkbox" data-pref="cleanSnowball"> Reduce Snowball Shooter visual opacity</label></div>
  <div class="ct-town-card" data-section="colours" id="${ID}-town-colours" hidden></div>
  </div><div hidden aria-hidden="true" style="display:none!important"><input type="hidden" id="${ID}-jumble"><input type="hidden" id="${ID}-hang-pattern"><input type="hidden" id="${ID}-hang-wrong"><div id="${ID}-word-answer"></div><div id="${ID}-hang-answer"></div><div id="${ID}-typo"></div><div id="${ID}-game-status"></div></div>`;
  const settingsBody=panel.querySelector('.bftd-body');
@@ -2202,30 +2202,114 @@
    try{sendKey(code,true);}catch(_){releaseDirection();break;}
   }
  }
+ // A single physical touch owns the pad until release/cancellation. A neutral
+ // touch retains ownership but no held keys. Never generate movement from a timer.
+ function touchDirectionAt(x,y){
+  if(!Number.isFinite(x)||!Number.isFinite(y))return null;
+  const pad=joystick.getBoundingClientRect();
+  if(x<pad.left||x>pad.right||y<pad.top||y>pad.bottom)return null;
+  const hit=document.elementFromPoint?.(x,y),direct=hit?.closest?.('button[data-dir]');
+  if(direct&&joystick.contains(direct)&&!direct.disabled)return direct;
+  // Bridge narrow layout gutters without turning the empty centre or outside
+  // the pad into a direction. Prefer the nearest button, never an inferred route.
+  if(!hit||!joystick.contains(hit))return null;
+  let best=null,distance=5;
+  for(const btn of joystick.querySelectorAll('button[data-dir]')){
+   if(btn.disabled)continue;
+   const r=btn.getBoundingClientRect();
+   if(!(r.width>0&&r.height>0))continue;
+   const dx=Math.max(r.left-x,0,x-r.right),dy=Math.max(r.top-y,0,y-r.bottom),d=Math.hypot(dx,dy);
+   if(d<distance){distance=d;best=btn;}
+  }
+  return best;
+ }
+ function moveHeldTouch(input,id,x,y){
+  if(heldInput!==input||heldId!==id)return false;
+  if(!townPrefs.joystick||!onRoute()||document.hidden||!active()){releaseDirection();return false;}
+  const btn=touchDirectionAt(x,y);
+  if(btn===heldButton)return true;
+  const next=btn&&Object.prototype.hasOwnProperty.call(dirKeys,btn.dataset.dir)?dirKeys[btn.dataset.dir]:[];
+  const previous=heldButton;heldButton=btn;
+  if(previous)previous.setAttribute('aria-pressed','false');
+  if(btn)btn.setAttribute('aria-pressed','true');
+  // Preserve shared keys (e.g. north to north-east); release obsolete ones first.
+  // The only new key state comes from this user's actual touch-move event.
+  try{
+   for(const code of [...heldKeys].reverse()){
+    if(!next.includes(code)){sendKey(code,false);heldKeys=heldKeys.filter(k=>k!==code);}
+    if(heldInput!==input||heldId!==id||!active()||document.hidden){releaseDirection();return false;}
+   }
+   for(const code of next){
+    if(heldKeys.includes(code))continue;
+    if(heldInput!==input||heldId!==id||!active()||document.hidden){releaseDirection();return false;}
+    heldKeys.push(code);sendKey(code,true);
+   }
+   if(!active()||document.hidden){releaseDirection();return false;}
+  }catch(_){releaseDirection();return false;}
+  return true;
+ }
+ let touchPointerId=null,pairedTouchId=null,pairedPointerId=null;
  joystick.addEventListener('pointerdown',e=>{
   if(!e.isTrusted||e.isPrimary===false||e.button!==undefined&&e.button!==0)return;
-  const btn=e.target.closest('button[data-dir]');
+  const touchLike=e.pointerType==='touch'||e.pointerType==='pen';
+  if(heldInput!==null||dpadDrag){
+   if(heldInput==='touch'&&e.pointerType==='touch'&&e.isPrimary!==false&&pairedPointerId===null)pairedPointerId=e.pointerId;
+   e.preventDefault();return;
+  }
+  pairedTouchId=null;pairedPointerId=null;
+  const btn=e.target.closest?.('button[data-dir]')||(touchLike&&townPrefs.dpadLocked?touchDirectionAt(e.clientX,e.clientY):null);
   if(!btn){if(e.target===joystick||e.target===joystick.querySelector('.ct-dpad-drag-ring')){if(startDpadDrag('pointer',e.pointerId,e.clientX,e.clientY,e.target))e.preventDefault();}return;}
   e.preventDefault();pressDirection(btn,'pointer',e.pointerId);
-  if(heldInput==='pointer'&&heldId===e.pointerId)try{btn.setPointerCapture(e.pointerId);}catch(_){}
+  if(heldInput==='pointer'&&heldId===e.pointerId){
+   touchPointerId=touchLike?e.pointerId:null;
+   try{btn.setPointerCapture(e.pointerId);}catch(_){}
+  }
  });
- function endPointer(e){if(heldInput==='pointer'&&e.pointerId===heldId)releaseDirection();if(dpadDrag&&dpadDrag.input==='pointer'&&dpadDrag.id===e.pointerId)finishDpadDrag();}
- window.addEventListener('pointermove',e=>{if(e.isTrusted&&moveDpadDrag('pointer',e.pointerId,e.clientX,e.clientY))e.preventDefault();},{capture:true,passive:false});
+ function endPointer(e){
+  if(heldInput==='pointer'&&e.pointerId===heldId||heldInput==='touch'&&pairedPointerId===e.pointerId)releaseDirection();
+  if(touchPointerId===e.pointerId){touchPointerId=null;pairedTouchId=null;}
+  if(pairedPointerId===e.pointerId)pairedPointerId=null;
+  if(dpadDrag&&dpadDrag.input==='pointer'&&dpadDrag.id===e.pointerId)finishDpadDrag();
+ }
+ window.addEventListener('pointermove',e=>{
+  if(!e.isTrusted)return;
+  if(moveDpadDrag('pointer',e.pointerId,e.clientX,e.clientY)||(touchPointerId===e.pointerId&&moveHeldTouch('pointer',e.pointerId,e.clientX,e.clientY))||(heldInput==='touch'&&pairedPointerId===e.pointerId&&moveHeldTouch('touch',heldId,e.clientX,e.clientY)))e.preventDefault();
+ },{capture:true,passive:false});
  for(const event of ['pointerup','pointercancel'])window.addEventListener(event,endPointer,true);
  joystick.addEventListener('lostpointercapture',endPointer);
- if(typeof window.PointerEvent==='undefined'){
-  joystick.addEventListener('touchstart',e=>{
-   if(!e.isTrusted)return;const btn=e.target.closest('button[data-dir]'),touch=e.changedTouches&&e.changedTouches[0];if(!touch)return;
-   if(!btn){if(e.target===joystick||e.target===joystick.querySelector('.ct-dpad-drag-ring')){if(startDpadDrag('touch',touch.identifier,touch.clientX,touch.clientY,e.target))e.preventDefault();}return;}
-   e.preventDefault();pressDirection(btn,'touch',touch.identifier);
-  },{passive:false});
-  window.addEventListener('touchmove',e=>{if(!e.isTrusted||!dpadDrag||dpadDrag.input!=='touch')return;for(const touch of e.changedTouches||[])if(moveDpadDrag('touch',touch.identifier,touch.clientX,touch.clientY)){e.preventDefault();break;}},{capture:true,passive:false});
-  const endTouch=e=>{for(const touch of e.changedTouches||[]){if(heldInput==='touch'&&touch.identifier===heldId)releaseDirection();if(dpadDrag&&dpadDrag.input==='touch'&&touch.identifier===dpadDrag.id)finishDpadDrag();}};
-  for(const event of ['touchend','touchcancel'])window.addEventListener(event,endTouch,true);
- }
- for(const event of ['blur','pagehide','popstate','hashchange','contextmenu'])window.addEventListener(event,()=>{releaseDirection();finishDpadDrag();});
- window.addEventListener('resize',()=>{finishDpadDrag();refreshDpadPosition();});
- document.addEventListener('visibilitychange',()=>{if(document.hidden){releaseDirection();finishDpadDrag();}});
+ // Some PDA WebViews expose PointerEvent but only deliver touch events reliably.
+ // Accept either stream; the first trusted start owns the gesture, avoiding duplicate downs.
+ joystick.addEventListener('touchstart',e=>{
+  if(!e.isTrusted)return;
+  const touch=e.changedTouches&&e.changedTouches[0];if(!touch)return;
+  if(heldInput!==null||dpadDrag){
+   if(heldInput==='pointer'&&touchPointerId===heldId&&pairedTouchId===null&&e.touches?.length===1)pairedTouchId=touch.identifier;
+   e.preventDefault();return;
+  }
+  touchPointerId=null;pairedTouchId=null;pairedPointerId=null;
+  const btn=e.target.closest?.('button[data-dir]')||(townPrefs.dpadLocked?touchDirectionAt(touch.clientX,touch.clientY):null);
+  if(!btn){if(e.target===joystick||e.target===joystick.querySelector('.ct-dpad-drag-ring')){if(startDpadDrag('touch',touch.identifier,touch.clientX,touch.clientY,e.target))e.preventDefault();}return;}
+  e.preventDefault();pressDirection(btn,'touch',touch.identifier);
+ },{passive:false});
+ window.addEventListener('touchmove',e=>{
+  if(!e.isTrusted)return;
+  for(const touch of e.changedTouches||[]){
+   if(moveDpadDrag('touch',touch.identifier,touch.clientX,touch.clientY)||moveHeldTouch('touch',touch.identifier,touch.clientX,touch.clientY)||(heldInput==='pointer'&&pairedTouchId===touch.identifier&&moveHeldTouch('pointer',heldId,touch.clientX,touch.clientY))){e.preventDefault();break;}
+  }
+ },{capture:true,passive:false});
+ const endTouch=e=>{
+  for(const touch of e.changedTouches||[]){
+   if(heldInput==='touch'&&touch.identifier===heldId||heldInput==='pointer'&&pairedTouchId===touch.identifier){releaseDirection();touchPointerId=null;pairedTouchId=null;pairedPointerId=null;}
+   if(dpadDrag&&dpadDrag.input==='touch'&&touch.identifier===dpadDrag.id)finishDpadDrag();
+  }
+ };
+ for(const event of ['touchend','touchcancel'])window.addEventListener(event,endTouch,true);
+ // Suppress WebView long-press menus only on the controller; navigation and
+ // system cancellation still terminate all held keys.
+ joystick.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();});
+ for(const event of ['blur','pagehide','popstate','hashchange','contextmenu'])window.addEventListener(event,()=>{releaseDirection();finishDpadDrag();touchPointerId=null;pairedTouchId=null;pairedPointerId=null;});
+ window.addEventListener('resize',()=>{releaseDirection();finishDpadDrag();touchPointerId=null;pairedTouchId=null;pairedPointerId=null;refreshDpadPosition();});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){releaseDirection();finishDpadDrag();touchPointerId=null;pairedTouchId=null;pairedPointerId=null;}});
  // Remove only identifiable, already-rendered compass artwork. Never remove
  // fog, visibility masks, terrain, the world layer or movement hit targets.
  function mapVisibilityName(value){return /fog|mask|visibility|radius|range|line[-_ ]?of[-_ ]?sight|shroud/i.test(String(value||''));}
