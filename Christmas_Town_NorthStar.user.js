@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.7.46
+// @version      1.7.47
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -15,7 +15,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.7.46',ID='bftd-ct-v1746',STORE='bftd-ct-inline-v110';
+ var VERSION='1.7.47',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -642,6 +642,7 @@
  <details class="cti-log-refresh"><summary>Christmas Town log types checked</summary><div class="cti-muted">Chest open (legacy), coupon exchange, coupon receive, find item, find key, hat, items, money, ornament, pot deposit item, purchase item, purchase ornament, and reward (legacy). Confirmed key finds count separately in the Keys card. Gift-shop ornament and item purchases count towards Christmas Bucks spent, without counting ornaments as market items. Currency, keys, hats, ornaments and outgoing pot deposits are not counted as market-valued item rewards.</div></details>
  <p class="cti-muted"><strong>Privacy:</strong> Your key is stored locally for your Torn account, unencrypted, and sent only to Torn. Select Forget Key at any time to stop log syncing and return to free price estimates. Live reward tracking stays enabled.</p>
  <div id="${ID}-log-progress" role="status" aria-live="polite"></div>
+ <details class="cti-log-refresh"><summary>Daily checklist log diagnostics</summary><p class="cti-muted">Check today TCT TCT activity labels and matching tasks. If a reward is missing, copy this text (no key or account ID).</p><button type="button" id="${ID}-daily-log-copy">Copy daily log diagnostics</button><textarea id="${ID}-daily-log-details" readonly rows="7" style="width:100%;box-sizing:border-box;font:11px monospace" aria-label="Daily checklist log diagnostics">Open Inventory or reload Christmas Town to scan.</textarea></details>
  <details class="cti-log-refresh"><summary>Last log scan breakdown</summary><div id="${ID}-log-audit" class="cti-muted" style="white-space:pre-wrap;overflow-wrap:anywhere">No completed scan yet.</div><details class="cti-log-refresh"><summary>Item-by-item log diagnostics</summary><p class="cti-muted">Compare item names, quantities and IDs with your Torn activity logs. Item totals are also listed for easy comparison. Original numeric reward fields are retained below each entry. This diagnostic contains only Christmas Town reward fields, not your API key. It does not modify inventory.</p><button type="button" id="${ID}-log-copy-details">Copy item log diagnostics</button><textarea id="${ID}-log-details" readonly rows="10" style="width:100%;box-sizing:border-box;white-space:pre;font:11px monospace" aria-label="Item log diagnostics">Open Inventory or refresh Christmas Town to scan.</textarea></details></details></details>
  <label class="cti-controls">Event year (TCT) <select id="${ID}-log-from" aria-label="Inventory event year">${Array.from({length:new Date().getUTCFullYear()-2003},(_,i)=>new Date().getUTCFullYear()-i).map(y=>`<option value="${y}">${y}</option>`).join('')}</select></label>
  <div id="${ID}-ornament-bonuses" class="cti-cards"></div>
@@ -1748,23 +1749,36 @@
   if(/^(?:gingerbread|gingerbreadhouse|gingerbreadman)$/.test(n))return 'gingerbread';
   return '';
  }
+ function dailyActivityText(raw){
+  if(typeof raw!=='string')return '';
+  let v=raw.slice(0,500);
+  try{if(/%[\da-f]{2}/i.test(v))v=decodeURIComponent(v);}catch(_){}
+  return v.replace(/&(?:amp|quot|apos|nbsp|#39|#x27);/gi,m=>({ '&amp;':'&','&quot;':'"','&apos;':"'",'&nbsp;':' ','&#39;':"'",'&#x27;':"'" }[m.toLowerCase()]||' '))
+   .replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
+ }
  function dailyTask(raw){
-  if(raw&&typeof raw==='object')return [raw.name,raw.title,raw.type,raw.label].map(v=>typeof v==='string'?dailyTask(v):'').find(Boolean)||'';
-  const n=String(raw||'').toLowerCase().replace(/[^a-z0-9]/g,'').replace(/^(?:christmastown|mini?game|game)/,'');
-  if(/^(?:santa|santaclaus|santas?gifts?|santaclauss?gifts?|visitsanta(?:claus)?|santavisit|santapresents?|collectsantagifts?|daily(?:santa|santagifts?))$/.test(n))return 'santa';
-  if(/^(?:presentpick(?:er)?|pick(?:out)?(?:a|the)?present|present|pickpresent|pickoutapresent|dailypresent(?:pick)?|presentpicker)$/.test(n))return 'present';
-  if(/^(?:spin(?:the|a)?(?:christmas)?wheel|christmaswheel|wheelspin|wheel|dailywheel(?:spin)?|spinningwheel|wheeloffortune)$/.test(n))return 'wheel';
+  if(raw&&typeof raw==='object')return [raw.name,raw.title,raw.type,raw.label,raw.value,raw.activity].map(v=>typeof v==='string'?dailyTask(v):'').find(Boolean)||'';
+  if(typeof raw!=='string')return '';
+  const n=dailyActivityText(raw).toLowerCase().replace(/[^a-z0-9]/g,'').replace(/^(?:(?:christmastown|christmas|minigame|game|daily|activity|rewardfrom|reward|prizefrom|from))+/,'').replace(/(?:minigame|game|activity|reward|prize|completed|completion|claimed|received)$/,'');
+  if(/claw|grinch|snowball|shoot|hangman|typocalypse|garland|wreath|gingerbread|wordfixer|chest|couponexchange/.test(n))return '';
+  if(/^(?:(?:npc)?santa(?:claus)?(?:s)?(?:gifts?|presents?|visit|npc|dailygifts?|dailyreward)?|(?:visit|visiting|visited|meet|meeting|collect|claim|receive)(?:the)?santa(?:claus)?(?:s)?(?:gifts?|presents?)?)$/.test(n))return 'santa';
+  if(/^(?:present(?:pick(?:er|ing)?|selection)?|(?:pick(?:ing|ed)?|select(?:ing|ed)?|choose|choosing|chose|open(?:ing|ed)?)(?:out)?(?:a|the|your)?(?:daily|christmas)?present)$/.test(n))return 'present';
+  if(/^(?:(?:spin(?:ning)?|spun)(?:the|a)?(?:christmas|xmas)?wheel|(?:christmas|xmas)?wheel(?:spin|spinning|offortune|ofchristmas)?|spinningwheel)$/.test(n))return 'wheel';
   return '';
  }
  function dailyClaim(raw){
-  const c=christmasRewardClaim(raw);
-  if(c)return {'Santa gift':'santa','Present Pick':'present','Spin The Wheel':'wheel'}[c.type]||'';
   if(typeof raw!=='string')return '';
-  const t=raw.replace(/\s+/g,' ').trim();
-  if(/^you\s+(?:visited|met|spoke to)\s+santa(?: claus)?\s+and\s+(?:received|got|were given)\s+\S/i.test(t)||/^you\s+(?:received|collected|claimed)\s+.+\s+from\s+santa(?: claus)?[.!]?$/i.test(t))return 'santa';
-  if(/^you\s+(?:picked|selected|chose|opened)\s+(?:out\s+)?(?:a|the|your)\s+present\s+and\s+(?:received|got|won)\s+\S/i.test(t))return 'present';
-  if(/^you\s+spun\s+(?:the\s+)?(?:christmas\s+)?wheel\s+and\s+(?:received|won|got)\s+\S/i.test(t))return 'wheel';
+  const t=dailyActivityText(raw).replace(/^\s*(?:\d\d:\d\d(?::\d\d)?(?:\s*TCT)?\s*[-–:]?\s*)?/i,'');
+  if(/\b(?:failed|unsuccessful|could not|did not|haven't|not yet|try again|already (?:claimed|received|played))\b/i.test(t))return '';
+  const c=christmasRewardClaim(t);
+  if(c)return {'Santa gift':'santa','Present Pick':'present','Spin The Wheel':'wheel'}[c.type]||'';
+  if(/^you\s+(?:visited|met|spoke to|found)\s+santa(?: claus)?\s+and\s+(?:received|got|were given|claimed)\s+\S/i.test(t)||/^you\s+(?:received|collected|claimed|were given)\s+.+\s+from\s+santa(?: claus)?[.!]?$/i.test(t))return 'santa';
+  if(/^you\s+(?:picked|selected|chose|opened)\s+(?:out\s+)?(?:a|the|your)\s+(?:Christmas\s+)?present\s+and\s+(?:received|got|won|found)\s+\S/i.test(t)||/^you\s+(?:received|won|got|found)\s+.+\s+(?:from|by|for)\s+(?:the\s+)?(?:present pick|picking (?:out )?a present)[.!]?$/i.test(t))return 'present';
+  if(/^you\s+spun\s+(?:the\s+)?(?:christmas\s+)?wheel\s+and\s+(?:received|won|got|landed on)\s+\S/i.test(t)||/^you\s+(?:received|won|got)\s+.+\s+(?:from|by|for)\s+(?:spinning\s+)?(?:the\s+)?(?:christmas\s+)?wheel[.!]?$/i.test(t))return 'wheel';
   return '';
+ }
+ function dailyActivityFields(d){
+  return Object.entries(d||{}).filter(([k])=>/^(?:minigame(?:id|name|type|title|label)?|game(?:id|name|type|title|label)?|activity(?:name|type)?|source(?:name|type)?|rewardtype|type|event|action|npc(?:name|type)?)$/i.test(k.replace(/[_ -]/g,'')));
  }
  function dailyOwner(){return accountValid(accountId)&&identityFromPage()?.id===accountId?accountId:'';}
  function dailyState(owner,at=Date.now()){
@@ -1794,18 +1808,19 @@
   dailyMemory=v;
  }
  function dailyEvidenceFromLog(log){
-  const title=String(log?.details?.title||'').toLowerCase().trim().replace(/\s+/g,' '),category=String(log?.details?.category||'').toLowerCase().trim(),d=log?.data||{};
-  if((category&&category!=='christmas town'&&category!=='210')||!/^christmas town\s/.test(title)||Number(log.details?.id)===8931||/fail|lost|missed|unsuccessful|attempt|cancel|deposit|purchase|exchange|find item|find key/.test(title))return [];
+  const title=dailyActivityText(String(log?.details?.title||log?.title||'')).toLowerCase(),rawCategory=log?.details?.category??log?.category,category=String(typeof rawCategory==='object'&&rawCategory?rawCategory.name??rawCategory.id:rawCategory||'').toLowerCase().trim(),d=log?.data||{};
+  if((category&&category!=='christmas town'&&category!=='210')||(!category&&!/^christmas town\s/.test(title))||Number(log.details?.id)===8931||/fail|lost|missed|unsuccessful|attempt|cancel|deposit|purchase|exchange|find item|find key/.test(title))return [];
   if(d.success===false||d.won===false||/^(?:failure|fail|failed|lost|cancelled|error|preview)$/.test(String(d.status||'').toLowerCase()))return [];
   const t=title.replace(/^christmas town\s+/,'').replace(/\s+\(legacy\)$/,'');
-  const fields=[d.minigame,d.mini_game,d.minigame_name,d.minigameName,d.gameType,d.game_type,d.game,d.activity,d.source,d.rewardType,d.reward_type,d.type,d.event,d.action];
-  const claims=[d.message,d.text,d.description,log.message,log.text,log.details?.description].map(dailyClaim).filter(Boolean);
-  const rewardTitle=/^(?:coupon receive|receive coupons?|coupons? received|items?|money|bucks|christmas bucks|ornaments?|hat|reward|prize)$/.test(t);
-  // Some log variants give the activity in the title rather than the data.
-  const namedTitle=t.match(/^(.+?)\s+(?:reward|prize|items?|money|bucks|ornaments?|gift received|completed|completion|claimed|received)$/)?.[1]||t.match(/^(?:reward|prize|items?|money|bucks|ornaments?|completed|claimed|received)\s+(?:from\s+)?(.+)$/)?.[1];
+  const fields=dailyActivityFields(d).map(([,v])=>v);
+  const claims=[d.message,d.text,d.description,log.message,log.text,log.description,log.details?.description,log.details?.text,log.details?.message].map(dailyClaim).filter(Boolean);
+  const rewardTitle=/^(?:coupon receive|receive coupons?|coupons? received|items?|money|bucks|christmas bucks|ornaments?|hat|reward|prize)(?:\s+(?:receive|received|award|awarded|reward|won|claim|claimed))?$/.test(t);
+  const namedTitle=t.match(/^(.+?)\s+(?:rewards?|prizes?|items?|money|bucks|ornaments?|gifts? received|completed|completion|claimed|received|won)$/)?.[1]||t.match(/^(?:rewards?|prizes?|items?|money|bucks|ornaments?|completed|claimed|received|won)\s+(?:from\s+)?(.+)$/)?.[1];
   const titleTask=dailyTask(namedTitle);
-  if(!rewardTitle&&!titleTask&&!claims.length)return [];
-  const task=claims[0]||titleTask||fields.map(dailyTask).find(Boolean);
+  const rewardFields=Object.keys(d).some(k=>/^(?:items?|rewarditems|receiveditems|rewards?|prizes?|bucks|christmasbucks|money|ornaments?|coupon(?:s|count)?|hat)$/i.test(k.replace(/_/g,'')));
+  // Only verified category reward records, never matching item names or arbitrary user text.
+  if(!rewardTitle&&!titleTask&&!claims.length&&!rewardFields)return [];
+  const task=claims[0]||titleTask||fields.map(dailyTask).find(Boolean)||(rewardFields?dailyTask(t):'');
   if(task)return [{task}];
   const game=fields.map(v=>dailyGame(typeof v==='object'&&v?v.name??v.title??v.type:v)).find(Boolean);
   if(game)return [{game,api:true}];
@@ -1815,6 +1830,47 @@
    if(id&&!/^(?:none|null|unknown|0|coupon|christmastown)$/.test(id))return [{game:'id:'+id,api:true,unknown:true}];
   }
   return [];
+ }
+ // Current-day log diagnostics retain only the structured activity labels, not item names, accounts or credentials.
+ let dailyLogAudit=null;
+ function dailyAuditLabel(raw){
+  if(raw&&typeof raw==='object'){const out={};for(const k of ['name','title','type','label','value','activity','id'])if(Object.hasOwn(raw,k)&&typeof raw[k]!=='object')out[k]=dailyAuditLabel(raw[k]);return out;}
+  if(typeof raw==='number'&&Number.isFinite(raw))return raw;
+  if(typeof raw!=='string')return '[omitted]';
+  const text=dailyActivityText(raw);
+  return /^[a-zA-Z0-9 _'().:-]{1,80}$/.test(text)&&!/\d{7,}/.test(text)&&!(/^[a-z0-9]{16}$/i.test(text)&&!dailyTask(text)&&!dailyGame(text))&&!/\b(?=[a-z0-9]{16}\b)(?=[a-z0-9]*\d)[a-z0-9]{16}\b/i.test(text)?text:'[omitted]';
+ }
+ function startDailyLogAudit(owner,at){
+  dailyLogAudit={owner,day:dailyDay(at),at,rows:[],seen:new Set(),complete:false};
+  renderDailyLogAudit(owner);
+ }
+ function renderDailyLogAudit(owner){
+  const el=$('daily-log-details');if(!el)return;
+  if(!dailyLogAudit||dailyLogAudit.owner!==owner||dailyLogAudit.day!==dailyDay()){const prompt='Open Inventory or reload Christmas Town to check current-day logs.';if(el.value!==prompt)el.value=prompt;return;}
+  const a=dailyLogAudit,state=dailyState(owner);
+  el.value=['NorthStar daily log diagnostic · '+a.day+' TCT',a.complete?'Current-day log scan complete.':'Current-day log scan partial or in progress.','Confirmed: '+(state.tasks.join(', ')||'none')+' | Minigames '+dailyCount(state)+'/5','Current-day log rows: '+a.seen.size,'Only structured activity labels and log types are shown (no API key or account ID).',...a.rows].join('\n');
+ }
+ function consumeDailyLogPage(owner,logs,at){
+  if(dailyOwner()!==owner||dailyDay(at)!==dailyDay())return;
+  if(!dailyLogAudit||dailyLogAudit.owner!==owner||dailyLogAudit.at!==at)startDailyLogAudit(owner,at);
+  const evidence=[];
+  for(const log of logs){
+   const ts=Number(log?.timestamp);
+   if(!Number.isSafeInteger(ts)||ts<=0||ts>Math.floor(at/1000)||dailyDay(ts*1000)!==dailyDay(at)||!/^[a-z0-9_-]{1,160}$/i.test(String(log.id||'')))continue;
+   const category=String(log?.details?.category?.name??log?.details?.category?.id??log?.details?.category??'').toLowerCase();
+   if(category!=='christmas town'&&category!=='210')continue;
+   if(dailyLogAudit.seen.has(String(log.id)))continue;
+   dailyLogAudit.seen.add(String(log.id));
+   const matches=dailyEvidenceFromLog(log);evidence.push(...matches);
+   if(dailyLogAudit.rows.length<100){
+    const fields=Object.fromEntries(dailyActivityFields(log.data).map(([k,v])=>[k,dailyAuditLabel(v)]));
+    if(Object.keys(fields).length||matches.length)dailyLogAudit.rows.push(new Date(ts*1000).toISOString().slice(11,19)+' | '+dailyAuditLabel(log.details?.title||'')+' (#'+(Number(log.details?.id)||0)+') | '+JSON.stringify(fields)+' | '+(matches.map(x=>x.task||x.game).join(', ')||'unmatched'));
+   }
+  }
+  recordDaily(owner,evidence,at);renderDailyLogAudit(owner);
+ }
+ function finishDailyLogAudit(owner,at){
+  if(dailyLogAudit?.owner===owner&&dailyLogAudit.at===at){dailyLogAudit.complete=true;renderDailyLogAudit(owner);}
  }
  function observeDailyText(rawClaims,now){
   const owner=dailyOwner();if(!owner)return;
@@ -1850,7 +1906,7 @@
   if(evidence.length)recordDaily(owner,evidence);
  }
  function renderDailyChecklist(){
-  const owner=dailyOwner();if(!owner||!townPrefs.dailyChecklist||!readSavedLogKey(owner)){dailyPanel.hidden=true;return;}
+  const owner=dailyOwner();if(!owner||!readSavedLogKey(owner)){dailyPanel.hidden=true;renderDailyLogAudit('');return;}if(!townPrefs.dailyChecklist){dailyPanel.hidden=true;return;}
   const state=dailyState(owner),count=dailyCount(state),remaining=[];
   if(count<5)remaining.push('Minigames '+count+'/5');
   for(const [key,label] of [['present','Pick a Present'],['wheel','Spin the Wheel'],['santa','Santa gifts']])if(!state.tasks.includes(key))remaining.push(label);
@@ -4298,13 +4354,33 @@
    await requestGuard();checkpoint('Requesting key verification');logStatus('Verifying API key ownership and permissions…');
    const info=acceptedInfo||(await apiLogRequest('key/info',{},key,2,requestGuard)).info;guard();verifyLogKeyInfo(info,account);
    checkpoint('Key verified');guard();
+   const dailyEnabled=typeof townPrefs!=='undefined'&&townPrefs.dailyChecklist;
+   if(dailyEnabled){
+    startDailyLogAudit(account,scanTime);
+    if(year!==new Date(scanTime).getUTCFullYear()){
+     const todayFrom=Math.floor(Date.parse(dailyDay(scanTime)+'T00:00:00Z')/1000),todayTo=Math.floor(scanTime/1000),dailyCursors=new Set();let dailyCursor='';
+     for(let page=0;page<60;page++){
+      await requestGuard();logRequests++;checkpoint('Checking today TCT checklist');logStatus('Checking today TCT Christmas Town rewards…');
+      const params={cat:210,limit:100,from:todayFrom,timestamp:Math.floor(Date.now()/1000)};if(dailyCursor)params.nanostamp=dailyCursor;else params.to=todayTo;
+      const response=await apiLogRequest('user/log',params,key,2,requestGuard);guard();
+      if(!Array.isArray(response.log))throw Error('Unexpected daily log format.');
+      consumeDailyLogPage(account,response.log,scanTime);
+      if(!response._metadata?.links||!Object.hasOwn(response._metadata.links,'prev'))throw Error('Missing daily log pagination metadata.');
+      if(!response._metadata.links.prev){finishDailyLogAudit(account,scanTime);break;}
+      const next=String(response._metadata.nanostamp||'');
+      if(!response.log.length||!/^\d{1,30}$/.test(next)||dailyCursors.has(next))throw Error('Daily log pagination incomplete.');
+      dailyCursors.add(next);dailyCursor=next;await new Promise(resolve=>setTimeout(resolve,LOG_PAGE_DELAY));
+     }
+    }
+   }
+
    const found=new Map(),foundKeys=new Map(),foundSpend=new Map(),unknown=new Set(),cursors=new Set(),seenLogs=new Map(),byType=new Map(),rewardDetails=[];let rewardDetailsTruncated=false;let cursor='',complete=false;
    for(let page=0;page<60;page++){
     await requestGuard();logRequests++;checkpoint('Requesting page '+(page+1));logStatus('Scanning '+year+' Dec 19 09:00–Dec 31 17:00 TCT logs · page '+(page+1)+'…');
     const params={cat:210,limit:100,from:bounds.from,timestamp:Math.floor(Date.now()/1000)};if(cursor)params.nanostamp=cursor;else params.to=bounds.to;
     const response=await apiLogRequest('user/log',params,key,2,requestGuard);guard();pages++;
     if(!Array.isArray(response.log))throw Error('Unexpected Torn API log format.');
-    const dailyEvidence=[];
+    if(dailyEnabled&&year===new Date(scanTime).getUTCFullYear())consumeDailyLogPage(account,response.log,scanTime);
     for(const log of response.log){
      if(!log||typeof log!=='object')throw Error('Malformed log record. Inventory unchanged.');
      const ts=Number(log.timestamp);if(!Number.isSafeInteger(ts)||ts<=0)throw Error('Malformed log timestamp. Inventory unchanged.');if(ts<bounds.from||ts>bounds.to||new Date(ts*1000).getUTCFullYear()!==year)continue;
@@ -4312,7 +4388,6 @@
      const fingerprint=JSON.stringify([ts,log.details?.id,log.details?.title,result.rows.concat(result.keyRows||[],result.spendRows||[]).map(r=>[r.id,r.qty,r.type,r.bucks])]);
      if(seenLogs.has(String(log.id))&&seenLogs.get(String(log.id))!==fingerprint)throw Error('Conflicting duplicate log ID. Inventory unchanged.');
      if(!seenLogs.has(String(log.id))){
-      if(dailyDay(ts*1000)===dailyDay(scanTime))dailyEvidence.push(...dailyEvidenceFromLog(log));
       const title=String(log.details?.title||'Unknown').slice(0,100),t=byType.get(title)||{title,logs:0,qty:0,unknown:0,fields:''};
       t.logs++;t.qty+=result.rows.reduce((n,r)=>n+r.qty,0);t.bucks=(t.bucks||0)+result.rows.concat(result.spendRows||[]).reduce((n,r)=>n+r.bucks,0);if(result.unsupported)t.unknown++;
       if(result.unsupported||!result.rows.length){const keys=Object.keys(log.data||{}).filter(k=>/^[a-zA-Z_][a-zA-Z0-9_]{0,40}$/.test(k)).slice(0,20).join(', ');if(keys)t.fields=keys;}
@@ -4321,10 +4396,9 @@
      }
      seenLogs.set(String(log.id),fingerprint);for(const r of result.rows)found.set(r.id,r);for(const r of result.keyRows||[])foundKeys.set(r.id,r);for(const r of result.spendRows||[])foundSpend.set(r.id,r);
     }
-    if(dailyDay(scanTime)===dailyDay())recordDaily(account,dailyEvidence,scanTime);
     outcome.audit={complete:false,from:bounds.from,to:bounds.to,logs:seenLogs.size,items:[...found.values()].reduce((n,r)=>n+r.qty,0),bucks:[...found.values(),...foundSpend.values()].reduce((n,r)=>n+r.bucks,0),types:[...byType.values()].slice(0,100)};checkpoint('Read page '+pages);
     if(!response._metadata?.links||!Object.prototype.hasOwnProperty.call(response._metadata.links,'prev'))throw Error('Missing pagination metadata. Inventory unchanged.');
-    if(!response._metadata.links.prev){complete=true;break;}
+    if(!response._metadata.links.prev){complete=true;if(dailyEnabled&&year===new Date(scanTime).getUTCFullYear())finishDailyLogAudit(account,scanTime);break;}
     if(!response.log.length)throw Error('Empty page with a remaining cursor. Inventory unchanged.');
     const next=String(response._metadata.nanostamp||'');
     if(!/^\d{1,30}$/.test(next)||cursors.has(next))throw Error('Pagination cursor missing or repeated. No inventory changes made.');
@@ -4369,6 +4443,7 @@
  syncDropdownPreference();syncSavedLogKey(true);
  $('log-save-key').addEventListener('click',()=>{void saveLogKey();});
  $('log-forget-key').addEventListener('click',forgetLogKey);
+ $('daily-log-copy').addEventListener('click',async()=>{const el=$('daily-log-details'),btn=$('daily-log-copy');try{await navigator.clipboard.writeText(el.value);btn.textContent='Copied daily log diagnostics';}catch(_){try{el.focus();el.select();}catch(_){}btn.textContent='Select and copy daily diagnostics';}});
  $('log-copy-details').addEventListener('click',async()=>{const el=$('log-details'),btn=$('log-copy-details');if(!el)return;try{await navigator.clipboard.writeText(el.value);btn.textContent='Copied item log diagnostics';}catch(_){try{el.focus();el.select();}catch(_){}btn.textContent='Select and copy the diagnostic text';}});
  window.addEventListener('storage',e=>{if(e.key===LOG_KEY_ROOT+accountId){logSyncEpoch++;activeLogLease?.wake?.();syncSavedLogKey(true);priceModeChanged();void maybeRefreshCatalog();}});
  window.addEventListener('pagehide',e=>{if(!e.persisted)releaseLogLease();});
