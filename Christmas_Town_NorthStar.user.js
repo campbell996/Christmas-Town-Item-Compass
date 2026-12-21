@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.7.39
+// @version      1.7.38
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -15,7 +15,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.7.39',ID='bftd-ct-v1739',STORE='bftd-ct-inline-v110';
+ var VERSION='1.7.38',ID='bftd-ct-v1738',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -1246,7 +1246,7 @@
   }
   const avg=findsPriced?Math.round(findsTotal/findsPriced):null;
   const summaryCard=([label,val])=>`<div class="cti-card">${esc(label)}<b>${esc(val)}</b>${label==='Chests'?'<small class="cti-muted" style="display:block;line-height:1.5">Combination: '+chestCounts['Combination chest']+' · Gold: '+chestCounts['Gold chest']+' · Silver: '+chestCounts['Silver chest']+' · Bronze: '+chestCounts['Bronze chest']+(chestCounts['Unclassified chest']?' · Unknown: '+chestCounts['Unclassified chest']:'')+'</small>':label==='Keys'?'<small class="cti-muted" style="display:block;line-height:1.5">Gold: '+typeCounts['Gold key']+' · Silver: '+typeCounts['Silver key']+' · Bronze: '+typeCounts['Bronze key']+(typeCounts['Unclassified key']?' · Unknown: '+typeCounts['Unclassified key']:'')+'</small>':''}</div>`;
-  stats.innerHTML=`<div class="cti-summary-primary"${existingTests?' data-has-tests="true"':''}>${summary.map(summaryCard).join('')}</div><div class="cti-market-summary">${[['Market Value',money(prized)],['Average Item Value',avg===null?'Unpriced':money(avg)],['Christmas Bucks spent',spent]].map(summaryCard).join('')}<div class="cti-card">Current Christmas Bucks<b id="${ID}-held-bucks">Not shown</b></div><div class="cti-card">Current Exchange Coupons<b id="${ID}-held-coupons">Not shown</b><small class="cti-muted" style="display:block;line-height:1.5">Try to save these until you collect the last event day\u2019s coupons, then exchange them.</small></div></div>`;
+  stats.innerHTML=`<div class="cti-summary-primary"${existingTests?' data-has-tests="true"':''}>${summary.map(summaryCard).join('')}</div><div class="cti-market-summary">${[['Market Value',money(prized)],['Average Item Value',avg===null?'Unpriced':money(avg)],['Christmas Bucks spent',spent]].map(summaryCard).join('')}<div class="cti-card">Current Christmas Bucks<b id="${ID}-held-bucks">Not shown</b></div><div class="cti-card">Current Exchange Coupons<b id="${ID}-held-coupons">Not shown</b></div></div>`;
   updateNativeCurrencyCards();
   const findsRows=[...finds.values()].sort((a,b)=>{
    let aValue=a[findsSort],bValue=b[findsSort];
