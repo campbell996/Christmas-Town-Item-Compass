@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.7.42
+// @version      1.7.44
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -15,7 +15,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.7.42',ID='bftd-ct-v1742',STORE='bftd-ct-inline-v110';
+ var VERSION='1.7.44',ID='bftd-ct-v1744',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -354,7 +354,11 @@
  #${ID}-compass .bftd-needle{display:block;width:28px;height:28px;transform:rotate(0deg);transition:transform .09s linear}
  #${ID}-compass svg{display:block;width:100%;height:100%}
  .items-layer .ct-item[data-bftd-ct-type]{--bftd-item-color:#ff63c3;--bftd-ring-offset:5px;}
- .items-layer .ct-item[data-bftd-ct-type]::after{content:""!important;display:block!important;position:absolute!important;inset:calc(-1 * var(--bftd-ring-offset))!important;box-sizing:border-box!important;border:3px solid var(--bftd-item-color)!important;border-radius:50%!important;box-shadow:0 0 8px 1px var(--bftd-item-color),inset 0 0 4px var(--bftd-item-color)!important;opacity:1!important;pointer-events:none!important;transform:none!important;animation:none!important;transition:none!important;z-index:3!important}
+ .items-layer .ct-item[data-bftd-ct-type]::after,#christmastownroot .ct-user[data-bftd-npc-type] [data-bftd-npc-ring]{display:block!important;position:absolute!important;box-sizing:border-box!important;border:3px solid var(--bftd-item-color)!important;border-radius:50%!important;box-shadow:0 0 8px 1px var(--bftd-item-color),inset 0 0 4px var(--bftd-item-color)!important;opacity:1!important;pointer-events:none!important;animation:none!important;transition:none!important;z-index:3!important}
+ .items-layer .ct-item[data-bftd-ct-type]::after{content:""!important;inset:calc(-1 * var(--bftd-ring-offset))!important;transform:none!important}
+ #christmastownroot .ct-user[data-bftd-npc-type]{overflow:visible!important}
+ #christmastownroot .ct-user[data-bftd-npc-position]{position:relative!important}
+ #christmastownroot .ct-user[data-bftd-npc-type] [data-bftd-npc-ring]{left:var(--bftd-npc-x,50%)!important;top:var(--bftd-npc-y,50%)!important;right:auto!important;bottom:auto!important;width:calc(var(--bftd-npc-width,30px) + 2 * var(--bftd-ring-offset,5px))!important;height:calc(var(--bftd-npc-height,30px) + 2 * var(--bftd-ring-offset,5px))!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;transform:translate(-50%,-50%)!important;background:none!important}
  .items-layer .ct-item[data-bftd-ct-nearest="true"]::after{border-width:4px!important;box-shadow:0 0 13px 2px var(--bftd-item-color)!important}
  `;
  (document.head||document.documentElement).appendChild(css);
@@ -418,7 +422,7 @@
  toggle.addEventListener('click',()=>{settings.open=!settings.open;persist();openSettings();});openSettings();
  size.value=String(settings.ringSize);sizeValue.textContent=String(settings.ringSize);
  size.addEventListener('input',()=>{settings.ringSize=Number(size.value);sizeValue.textContent=size.value;persist();applyColors();});
- enabled.checked=settings.enabled!==false;enabled.addEventListener('change',()=>{settings.enabled=enabled.checked;persist();scan();});
+ enabled.checked=settings.enabled!==false;enabled.addEventListener('change',()=>{settings.enabled=enabled.checked;persist();scan();markNPCs();});
  const soundToggle=panel.querySelector('#'+ID+'-sound'),soundVolume=panel.querySelector('#'+ID+'-volume'),soundVolumeValue=panel.querySelector('#'+ID+'-volumevalue');
  soundToggle.checked=settings.soundEnabled!==false;soundToggle.addEventListener('change',()=>{settings.soundEnabled=soundToggle.checked;persist();});
  soundVolume.value=String(Math.max(0,Math.min(100,Number(settings.soundVolume) || 0)));soundVolumeValue.textContent=soundVolume.value;
@@ -1464,7 +1468,7 @@
  }
 
  function currentRewardEvidence(){
-  const out=new Map(),add=raw=>{for(const r of parseRewardText(raw)){const rows=r.bucks>0&&!isSpendMarker(r)?[spendMarker(r.bucks),{...r,bucks:0}]:[r];for(const row of rows){const key=evidenceSignature(row);if(!out.has(key))out.set(key,row);}}};
+  const dailyClaims=new Map();const out=new Map(),add=raw=>{if(runtime.ready){const task=dailyClaim(raw);if(task)dailyClaims.set(String(raw).replace(/\s+/g,' ').trim(),task);}for(const r of parseRewardText(raw)){const rows=r.bucks>0&&!isSpendMarker(r)?[spendMarker(r.bucks),{...r,bucks:0}]:[r];for(const row of rows){const key=evidenceSignature(row);if(!out.has(key))out.set(key,row);}}};
   const left=gameLeftPanel(), root=gameRoot();
   if(left&&root){
    const rr=root.getBoundingClientRect(),walker=document.createTreeWalker(left,NodeFilter.SHOW_TEXT);let node,limit=0;
@@ -1478,6 +1482,7 @@
   for(const el of [...document.querySelectorAll(validRewardSelector)].slice(0,80)){
    if(!candidateVisible(el)||el.querySelector(validRewardSelector))continue;add(el.innerText||el.textContent||'');
   }
+  if(runtime.ready)observeDailyText(dailyClaims,Date.now());
   return out;
  }
  function pruneRewardEvidence(now){
@@ -1660,7 +1665,7 @@
  #${ID}-joystick button svg{display:block;width:28px;height:28px;max-width:90%;max-height:90%;flex:none;pointer-events:none;transform:rotate(var(--dpad-arrow-angle,0deg))}
  #${ID}-joystick button[data-dir][aria-pressed="true"]{background:var(--ct-theme-active,#4b778d);border-color:var(--ct-theme-accent,#d3f4ff);color:var(--ct-theme-text,#fff);box-shadow:inset 0 0 5px #0005!important;transform:translateY(1px)}
  #${ID}-joystick button:focus-visible{outline:2px solid var(--ct-theme-accent,#8bddff);outline-offset:-3px}
- #christmastownroot .ct-user[data-bftd-npc-type]::after{content:""!important;display:block!important;position:absolute!important;inset:calc(-1 * var(--bftd-ring-offset,5px))!important;box-sizing:border-box!important;border:3px solid var(--bftd-npc-color)!important;border-radius:50%!important;box-shadow:0 0 8px 1px var(--bftd-npc-color),inset 0 0 4px var(--bftd-npc-color)!important;opacity:1!important;pointer-events:none!important;transform:none!important;animation:none!important;transition:none!important;z-index:30!important}
+
  #christmastownroot.bftd-map-wide :is(#ct-wrap,.ct-wrap){display:flex!important;flex-direction:column!important;max-width:100%!important;width:100%!important}
  @media(min-width:785px){
  #christmastownroot.bftd-map-wide :is(#ct-wrap,.ct-wrap) :is(.user-map-container,.map-overview){width:784px!important;max-width:100%!important;height:600px!important}
@@ -1673,6 +1678,9 @@
  }
  #${ID}-hints-panel{display:block;position:static;box-sizing:border-box;width:100%;max-width:100%;min-width:0;flex:0 0 auto;clear:both;margin:3px 0;background:var(--ct-theme-panel,var(--ct-panel-bg,#1b2630));color:var(--ct-theme-text,#e8f4fb);border:1px solid var(--ct-theme-border,#536d7c);border-radius:7px;font:12px Arial,system-ui,sans-serif;overflow:hidden}
  #${ID}-hints-panel[hidden]{display:none!important}
+ #${ID}-hints-panel .ct-daily-checklist{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:7px 10px;background:var(--ct-theme-surface,#1b3441);color:var(--ct-theme-text,#d8f5e1);border-bottom:1px solid var(--ct-theme-border,#50616a);min-width:0}
+ #${ID}-hints-panel .ct-daily-checklist[hidden]{display:none!important}
+ #${ID}-hints-panel .ct-daily-task{display:inline-block;padding:3px 7px;border:1px solid var(--ct-theme-border,#50616a);border-radius:4px;font-size:12px;white-space:normal}
  #${ID}-hints-panel .ct-live-hints{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;background:var(--ct-theme-surface,#1b3441);color:var(--ct-theme-text,#d8f5e1);min-width:0}
  #${ID}-hints-panel .ct-live-hints[hidden]{display:none!important}
  #${ID}-hints-panel .ct-live-hints .ct-live-content{min-width:0;flex:1 1 160px;overflow-wrap:anywhere}
@@ -1721,6 +1729,130 @@
  </div><div hidden aria-hidden="true" style="display:none!important"><input type="hidden" id="${ID}-jumble"><input type="hidden" id="${ID}-hang-pattern"><input type="hidden" id="${ID}-hang-wrong"><div id="${ID}-word-answer"></div><div id="${ID}-hang-answer"></div><div id="${ID}-typo"></div><div id="${ID}-game-status"></div></div>`;
  const settingsBody=panel.querySelector('.bftd-body');
  const liveHints=document.createElement('div');liveHints.className='ct-live-hints';liveHints.hidden=true;liveHints.setAttribute('role','status');liveHints.innerHTML='<strong></strong><div class="ct-live-content" tabindex="0"></div>';const helperSlot=document.createElement('section');helperSlot.id=ID+'-hints-panel';helperSlot.className='ct-helper-slot';helperSlot.hidden=true;helperSlot.setAttribute('aria-label','Christmas Town live hints');helperSlot.appendChild(liveHints);
+
+ // Daily checklist: positive evidence only, isolated by Torn account and UTC/TCT day.
+ const DAILY_KEY='ct-northstar-daily-v1:';
+ const dailyPanel=document.createElement('div');dailyPanel.className='ct-daily-checklist';dailyPanel.hidden=true;dailyPanel.setAttribute('role','status');helperSlot.insertBefore(dailyPanel,liveHints);
+ let dailyMemory=null,dailyTextOwner='',dailyVisibleClaims=null,dailyRendered='',dailyNativeGame='',dailyNativeOwner='';
+ function dailyDay(at=Date.now()){return new Date(at).toISOString().slice(0,10);}
+ function dailyGame(raw){
+  if(typeof raw!=='string'&&typeof raw!=='number')return '';
+  const n=String(raw).toLowerCase().replace(/[^a-z0-9]/g,'').replace(/^game/,'');
+  if(/^(?:wordfixer|fixword)$/.test(n))return 'word';
+  if(/^hangman$/.test(n))return 'hang';
+  if(/^typocalypse$/.test(n))return 'typo';
+  if(/^(?:garlandassemble|grasslandassemble|garland)$/.test(n))return 'garland';
+  if(/^santaclaw[sz]?$/.test(n))return 'claw';
+  if(/^(?:snowballshooter|snowballshooting|snowball)$/.test(n))return 'snowball';
+  if(/^(?:wreath|wreathdecorat(?:ion|ing|or)|decorat(?:e|ing|ion)wreath)$/.test(n))return 'wreath';
+  if(/^(?:gingerbread|gingerbreadhouse|gingerbreadman)$/.test(n))return 'gingerbread';
+  return '';
+ }
+ function dailyTask(raw){
+  const n=String(raw||'').toLowerCase().replace(/[^a-z0-9]/g,'').replace(/^game/,'');
+  if(/^(?:santa|santaclaus|santagift[s]?|visitsanta|santavisit)$/.test(n))return 'santa';
+  if(/^(?:presentpick|pickapresent|pickpresent|present|pickoutapresent)$/.test(n))return 'present';
+  if(/^(?:spinthewheel|spinwheel|christmaswheel|spinthechristmaswheel|wheelspin|wheel)$/.test(n))return 'wheel';
+  return '';
+ }
+ function dailyClaim(raw){
+  const c=christmasRewardClaim(raw);
+  if(c)return {'Santa gift':'santa','Present Pick':'present','Spin The Wheel':'wheel'}[c.type]||'';
+  return '';
+ }
+ function dailyOwner(){return accountValid(accountId)&&identityFromPage()?.id===accountId?accountId:'';}
+ function dailyState(owner,at=Date.now()){
+  const day=dailyDay(at),empty={owner,day,games:[],apiGames:[],apiUnknown:[],tasks:[]};
+  const validate=(v)=>v&&v.owner===owner&&v.day===day;
+  const merged={...empty};
+  for(const v of [dailyMemory,(()=>{try{return JSON.parse(localStorage.getItem(DAILY_KEY+owner)||'null');}catch(_){return null;}})()]){
+   if(!validate(v))continue;
+   for(const k of ['games','apiGames','apiUnknown','tasks'])if(Array.isArray(v[k]))merged[k]=[...new Set(merged[k].concat(v[k].filter(x=>typeof x==='string'&&x.length<=80)))].slice(0,30);
+  }
+  dailyMemory=merged;return merged;
+ }
+ function dailyCount(v){
+  // Opaque API minigame IDs may be the same as named live games. Do not add the two blindly.
+  const named=new Set([...v.games,...v.apiGames]).size;
+  return Math.min(5,Math.max(named,v.apiGames.length+v.apiUnknown.length));
+ }
+ function recordDaily(owner,evidence,at=Date.now()){
+  if(!owner||dailyOwner()!==owner||dailyDay(at)!==dailyDay())return;
+  const v=dailyState(owner),before=JSON.stringify(v);
+  for(const e of evidence){
+   if(!e)continue;
+   const k=e.task?'tasks':e.api?(e.unknown?'apiUnknown':'apiGames'):'games',value=e.task||e.game;
+   if(value&&!v[k].includes(value)&&v[k].length<30)v[k].push(value);
+  }
+  if(JSON.stringify(v)!==before){try{localStorage.setItem(DAILY_KEY+owner,JSON.stringify(v));}catch(_){}}
+  dailyMemory=v;
+ }
+ function dailyEvidenceFromLog(log){
+  const title=String(log?.details?.title||'').toLowerCase().trim(),d=log?.data||{};
+  if(!/^christmas town\s/.test(title)||/fail|lost|attempt|cancel|deposit|purchase|exchange|find item|find key/.test(title))return [];
+  const t=title.replace(/^christmas town\s+/,'');
+  if(!/^(?:coupon receive|items|money|bucks|ornament|hat|reward \(legacy\))$/.test(t))return [];
+  const fields=[d.minigame,d.gameType,d.game,d.activity,d.source,d.rewardType];
+  const task=[...fields.map(dailyTask),...[d.message,d.text,d.description,log.message,log.text].map(dailyClaim)].find(Boolean);
+  if(task)return [{task}];
+  const game=fields.map(dailyGame).find(Boolean);
+  if(game)return [{game,api:true}];
+  // A coupon-receive log is explicit completion evidence. Preserve its unknown game identity
+  // rather than guessing names or counting every reward from a single game.
+  if(t==='coupon receive'){
+   const raw=fields.find(x=>typeof x==='string'&&x.trim()||typeof x==='number'&&Number.isFinite(x));
+   const id=String(raw??'').trim().toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,70);
+   if(id&&!/^(?:none|null|unknown|0|coupon|christmastown)$/.test(id))return [{game:'id:'+id,api:true,unknown:true}];
+  }
+  return [];
+ }
+ function observeDailyText(rawClaims,now){
+  const owner=dailyOwner();if(!owner)return;
+  const key=owner+'|'+dailyDay(now);
+  const current=new Map(rawClaims);
+  if(dailyTextOwner!==key||!dailyVisibleClaims){dailyTextOwner=key;dailyVisibleClaims=current;return;}
+  const evidence=[];for(const [raw,task] of current)if(!dailyVisibleClaims.has(raw))evidence.push({task});
+  dailyVisibleClaims=current;if(evidence.length)recordDaily(owner,evidence,now);
+ }
+ function dailyResponseEvidence(url,data,request,rememberedGame){
+  if(!data||typeof data!=='object'||data.error||data.success===false||/^(?:error|fail|failed|failure|denied|invalid|lost)$/.test(String(data.status||'').toLowerCase()))return [];
+  const route=String(url).match(/christmas_town\.php\?q=([a-z0-9_]+)/i)?.[1]?.toLowerCase()||'';
+  const action=String(request.body?.action||'').toLowerCase(),cell=data.mapData?.cellEvent,trigger=data.mapData?.trigger;
+  if(/^(?:preview|quote|list|init|status|cancel)$/.test(action))return [];
+  const claims=[data.message,data.text,trigger?.message,cell?.message].map(dailyClaim).filter(Boolean);
+  if(claims.length)return claims.map(task=>({task}));
+  const prizes=[data.prizes,cell?.prizes,data.awardedItems].some(x=>Array.isArray(x)&&x.length>0);
+  const success=data.success===true||String(data.status||'').toLowerCase()==='success';
+  const won=data.won===true||data.win===true||data.completed===true&&success||/^congratulations\b/i.test(String(data.message||''));
+  const finished=data.finished===true||data.completed===true||data.won===true||data.win===true;
+  const task=[route,request.body?.gameType,data.gameType,data.rewardType,cell?.type,cell?.name].map(dailyTask).find(Boolean);
+  if(task&&(route==='minigameaction'||/santa|present|wheel/.test(route)||route==='move')&&prizes&&(success||finished||won))return [{task}];
+  const game=dailyGame(request.body?.gameType)||dailyGame(data.gameType)||rememberedGame;
+  if(action!=='start'&&route==='minigameaction'&&game&&((finished&&won)||(finished&&prizes)||(prizes&&won)))return [{game}];
+  return [];
+ }
+ function captureDailyResponse(url,data,request){
+  const owner=dailyOwner();if(!owner||request.account!==owner||dailyDay(request.dailyAt||Date.now())!==dailyDay())return;
+  if(/q=miniGameAction(?:&|$)/i.test(url)&&String(request.body?.action||'').toLowerCase()==='start'){
+   dailyNativeGame=dailyGame(request.body?.gameType);dailyNativeOwner=owner+'|'+dailyDay();
+  }
+  const evidence=dailyResponseEvidence(url,data,request,dailyNativeOwner===owner+'|'+dailyDay()?dailyNativeGame:'');
+  if(evidence.length)recordDaily(owner,evidence);
+ }
+ function renderDailyChecklist(){
+  const owner=dailyOwner();if(!owner){dailyPanel.hidden=true;return;}
+  const state=dailyState(owner),count=dailyCount(state),remaining=[];
+  if(count<5)remaining.push('Minigames '+count+'/5');
+  for(const [key,label] of [['present','Pick a Present'],['wheel','Spin the Wheel'],['santa','Santa gifts']])if(!state.tasks.includes(key))remaining.push(label);
+  dailyPanel.hidden=!remaining.length;
+  const signature=owner+'|'+state.day+'|'+remaining.join('|');
+  if(signature===dailyRendered)return;
+  dailyRendered=signature;dailyPanel.textContent='';
+  if(!remaining.length)return;
+  const heading=document.createElement('strong');heading.textContent='Daily checklist';dailyPanel.appendChild(heading);
+  for(const label of remaining){const card=document.createElement('span');card.className='ct-daily-task';card.textContent='☐ '+label;dailyPanel.appendChild(card);}
+ }
+
  // Move the original live settings nodes, preserving inputs, handlers and persisted values.
  town.querySelector('[data-section="colours"]').appendChild(settingsBody.querySelector('.bftd-colour-settings'));
  town.querySelector('[data-section="display"]').appendChild(settingsBody.querySelector('.bftd-map-settings'));
@@ -2041,11 +2173,62 @@
  function updateTownAppearance(){const root=gameRoot();if(root){updateMapShading(root);root.classList.toggle('bftd-map-wide',townPrefs.wideMap);root.classList.remove('bftd-map-fogless');root.classList.toggle('bftd-clean-wreath',townPrefs.cleanWreath);root.classList.toggle('bftd-clean-snowball',townPrefs.cleanSnowball);}
   if(!townPrefs.joystick||!onRoute()||document.hidden){releaseDirection();finishDpadDrag();joystick.style.display='none';refreshDpadPosition();}else{joystick.style.display='grid';refreshDpadPosition();}
  }
- function markNPCs(){const root=gameRoot();if(!root)return;root.style.setProperty('--bftd-ring-offset',settings.ringSize+'px');for(const npc of root.querySelectorAll('.ct-user.npc')){
-  const svg=npc.querySelector('svg');const colors=[svg?.getAttribute('fill'),svg?.querySelector('[fill]')?.getAttribute('fill')].filter(Boolean).map(x=>x.toLowerCase());
-  const santa=colors.some(x=>x==='#fa5b27');const identity=(npc.getAttribute('data-name')||npc.getAttribute('title')||npc.getAttribute('aria-label')||npc.textContent||'').toLowerCase();const grinch=!santa&&(/grinch/.test(identity)||npc.className.toString().toLowerCase().includes('grinch'));const enabled=santa?townPrefs.showSanta:grinch?townPrefs.showGrinch:townPrefs.showNPCs;
-  if(enabled){npc.dataset.bftdNpcType=santa?'santa':grinch?'grinch':'npc';npc.style.setProperty('--bftd-npc-color',santa?townPrefs.santaColor:grinch?townPrefs.grinchColor:townPrefs.npcColor);}else{delete npc.dataset.bftdNpcType;npc.style.removeProperty('--bftd-npc-color');}
- }}
+ // NPC artwork may occupy a tiny part of a native marker and Torn can style
+ // the marker's own pseudo-elements. Use a real, non-interactive child ring
+ // anchored to the marker so it follows native positioning and map movement.
+ function npcTileFootprint(scope){
+  const sizes=[];
+  for(const item of scope.querySelectorAll('.items-layer .ct-item')){
+   const r=item.getBoundingClientRect();
+   const w=item.clientWidth||item.offsetWidth||r.width,h=item.clientHeight||item.offsetHeight||r.height;
+   if(w>=8&&w<=96&&h>=8&&h<=96&&r.width>0&&r.height>0&&getComputedStyle(item).display!=='none')sizes.push({w,h});
+   if(sizes.length>=24)break;
+  }
+  if(!sizes.length)return null;
+  const median=field=>sizes.map(s=>s[field]).sort((a,b)=>a-b)[Math.floor(sizes.length/2)];
+  return {w:median('w'),h:median('h')};
+ }
+ function npcRingAnchor(npc,sprite,tile){
+  const rect=npc.getBoundingClientRect(),w=npc.clientWidth||npc.offsetWidth||rect.width,h=npc.clientHeight||npc.offsetHeight||rect.height;
+  // Prefer the whole native tile when the marker already has one. A compact
+  // marker instead centers on the actual rendered sprite, not its top-left.
+  if(w>=tile.w*.7&&h>=tile.h*.7||!sprite)return {x:'50%',y:'50%'};
+  const r=sprite.getBoundingClientRect();
+  if(r.width<=0||r.height<=0)return {x:'50%',y:'50%'};
+  const sx=npc.offsetWidth&&rect.width?rect.width/npc.offsetWidth:1,sy=npc.offsetHeight&&rect.height?rect.height/npc.offsetHeight:1;
+  const x=(r.left+r.width/2-rect.left)/sx-(npc.clientLeft||0),y=(r.top+r.height/2-rect.top)/sy-(npc.clientTop||0);
+  if(!Number.isFinite(x)||!Number.isFinite(y))return {x:'50%',y:'50%'};
+  return {x:x+'px',y:y+'px'};
+ }
+ function clearNpcRing(npc){
+  npc.querySelector('[data-bftd-npc-ring]')?.remove();
+  npc.removeAttribute('data-bftd-npc-type');npc.removeAttribute('data-bftd-npc-position');
+  npc.style.removeProperty('--bftd-npc-color');
+ }
+ function markNPCs(){
+  const root=gameRoot();if(!root)return;root.style.setProperty('--bftd-ring-offset',settings.ringSize+'px');
+  for(const old of root.querySelectorAll('[data-bftd-npc-type]'))if(!old.matches('.ct-user.npc'))clearNpcRing(old);
+  const fallback=npcTileFootprint(root)||{w:30,h:30},tileCache=new Map();
+  for(const npc of root.querySelectorAll('.ct-user.npc')){
+   const svg=npc.querySelector('svg'),sprite=svg||npc.querySelector('img');
+   const colors=[svg?.getAttribute('fill'),svg?.querySelector('[fill]')?.getAttribute('fill')].filter(Boolean).map(x=>x.toLowerCase());
+   const identity=[npc.getAttribute('data-name'),npc.getAttribute('title'),npc.getAttribute('aria-label'),npc.getAttribute('npctype'),npc.textContent,npc.className].filter(Boolean).join(' ').toLowerCase();
+   const santa=colors.some(x=>x==='#fa5b27')||/\bsanta\b/.test(identity),grinch=!santa&&/grinch/.test(identity);
+   const enabled=settings.enabled!==false&&(santa?townPrefs.showSanta:grinch?townPrefs.showGrinch:townPrefs.showNPCs);
+   if(!enabled){clearNpcRing(npc);continue;}
+   const scope=npc.closest('.map-overview,.ct-user-wrap .user-map,.user-map-container,[class*="mapViewport" i],[class*="mapOverview" i]')||root;
+   if(!tileCache.has(scope))tileCache.set(scope,(scope===root?fallback:npcTileFootprint(scope))||fallback);
+   const tile=tileCache.get(scope);
+   if(getComputedStyle(npc).position==='static')npc.setAttribute('data-bftd-npc-position','');
+   const anchor=npcRingAnchor(npc,sprite,tile);
+   let ring=npc.querySelector('[data-bftd-npc-ring]');
+   if(!ring){ring=document.createElement('span');ring.setAttribute('data-bftd-npc-ring','');ring.setAttribute('aria-hidden','true');npc.appendChild(ring);}
+   npc.dataset.bftdNpcType=santa?'santa':grinch?'grinch':'npc';
+   ring.style.setProperty('--bftd-item-color',santa?townPrefs.santaColor:grinch?townPrefs.grinchColor:townPrefs.npcColor);
+   ring.style.setProperty('--bftd-npc-width',tile.w+'px');ring.style.setProperty('--bftd-npc-height',tile.h+'px');
+   ring.style.setProperty('--bftd-npc-x',anchor.x);ring.style.setProperty('--bftd-npc-y',anchor.y);
+  }
+ }
  function syncOrnaments(){const node=town.querySelector('#'+ID+'-bonuses');if(!townPrefs.showStatus){node.textContent='';return;}const text=[...document.querySelectorAll('.rateBonus')].map(x=>x.textContent.trim()).filter(Boolean)[0];node.textContent=text||'Bonus indicators will appear when Torn exposes them.';}
  // Inline chest assistance shares the same location as minigame answers.
  runtime.phase='chest helper';
@@ -2116,7 +2299,7 @@
   const host=panel.parentElement;
   if(!onRoute()||!host||!panel.isConnected){helperSlot.hidden=true;if(helperSlot.parentElement)helperSlot.remove();return;}
   if(helperSlot.parentElement!==host||panel.nextElementSibling!==helperSlot)host.insertBefore(helperSlot,panel.nextElementSibling);
-  if(visualPageActive())helperSlot.hidden=chestInline.hidden&&liveHints.hidden;
+  if(visualPageActive()){renderDailyChecklist();helperSlot.hidden=chestInline.hidden&&liveHints.hidden&&dailyPanel.hidden;}
  }
  function showInlineChest(show){chestInline.hidden=!show;if(show)liveHints.hidden=true;syncHelperSlot();}
  // Read existing visible game UI only. This never requests chest data, clicks the
@@ -3582,7 +3765,7 @@
  }
  responseHandler=(args,responsePromise)=>{
   if(!active())return;
-  const request={account:identityFromPage()?.id||'',token:rewardRun+':'+(++rewardSeq),body:{}};
+  const request={account:identityFromPage()?.id||'',token:rewardRun+':'+(++rewardSeq),body:{},dailyAt:Date.now()};
   try{if(typeof args[1]?.body==='string')request.body=JSON.parse(args[1].body)||{};}catch(_){}
   let requestUrl='';const first=args[0];
   requestUrl=typeof first==='string'?first:(first?.url||'');
@@ -3598,6 +3781,7 @@
      if(active()){
       if(submittedChest&&data?.status==='success')safeTask('Chest response',()=>markChestUnlocked(submittedChest));
       if(submittedChest&&submittedChest===nativePending)scheduleChestScan();
+      safeTask('Daily checklist response',()=>captureDailyResponse(requestUrl,data,request));
       safeTask('Minigame response',()=>acceptGameResponse(requestUrl,data,args[1]));
       safeTask('Owned ornament response',()=>captureOwnedOrnaments(data,request));
       safeTask('Owned currency response',()=>captureNativeCurrencies(data,request));
@@ -4104,7 +4288,7 @@
    await requestGuard();checkpoint('Requesting key verification');logStatus('Verifying API key ownership and permissions…');
    const info=acceptedInfo||(await apiLogRequest('key/info',{},key,2,requestGuard)).info;guard();verifyLogKeyInfo(info,account);
    checkpoint('Key verified');guard();
-   const found=new Map(),foundKeys=new Map(),foundSpend=new Map(),unknown=new Set(),cursors=new Set(),seenLogs=new Map(),byType=new Map(),rewardDetails=[];let rewardDetailsTruncated=false;let cursor='',complete=false;
+   const dailyEvidence=[];const found=new Map(),foundKeys=new Map(),foundSpend=new Map(),unknown=new Set(),cursors=new Set(),seenLogs=new Map(),byType=new Map(),rewardDetails=[];let rewardDetailsTruncated=false;let cursor='',complete=false;
    for(let page=0;page<60;page++){
     await requestGuard();logRequests++;checkpoint('Requesting page '+(page+1));logStatus('Scanning '+year+' Dec 19 09:00–Dec 31 17:00 TCT logs · page '+(page+1)+'…');
     const params={cat:210,limit:100,from:bounds.from,timestamp:Math.floor(Date.now()/1000)};if(cursor)params.nanostamp=cursor;else params.to=bounds.to;
@@ -4117,6 +4301,7 @@
      const fingerprint=JSON.stringify([ts,log.details?.id,log.details?.title,result.rows.concat(result.keyRows||[],result.spendRows||[]).map(r=>[r.id,r.qty,r.type,r.bucks])]);
      if(seenLogs.has(String(log.id))&&seenLogs.get(String(log.id))!==fingerprint)throw Error('Conflicting duplicate log ID. Inventory unchanged.');
      if(!seenLogs.has(String(log.id))){
+      if(dailyDay(ts*1000)===dailyDay(scanTime))dailyEvidence.push(...dailyEvidenceFromLog(log));
       const title=String(log.details?.title||'Unknown').slice(0,100),t=byType.get(title)||{title,logs:0,qty:0,unknown:0,fields:''};
       t.logs++;t.qty+=result.rows.reduce((n,r)=>n+r.qty,0);t.bucks=(t.bucks||0)+result.rows.concat(result.spendRows||[]).reduce((n,r)=>n+r.bucks,0);if(result.unsupported)t.unknown++;
       if(result.unsupported||!result.rows.length){const keys=Object.keys(log.data||{}).filter(k=>/^[a-zA-Z_][a-zA-Z0-9_]{0,40}$/.test(k)).slice(0,20).join(', ');if(keys)t.fields=keys;}
@@ -4138,6 +4323,7 @@
    if(!complete)throw Error('Scan limit reached; inventory unchanged.');if(unknown.size)throw Error('Unrecognised reward logs: '+[...unknown].slice(0,5).join('; ')+'. Inventory unchanged.');
    if(year<new Date(scanTime).getUTCFullYear()&&!seenLogs.size)throw Error('No logs returned for '+year+'. Torn may not make this period available. Saved history retained.');
    await requestGuard();guard();
+   if(dailyDay(scanTime)===dailyDay())recordDaily(account,dailyEvidence,scanTime);
    const result=await inventoryAccess(account,rows=>{
     guard();const rebuilt=rebuildLogInventory(rows,[...found.values()],bounds.from,bounds.to,[...foundKeys.values()],[...foundSpend.values()]);
     if(!rebuilt)throw Error('The rebuild exceeds storage limits. Inventory unchanged.');
