@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.7.20
+// @version      1.7.21
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -15,7 +15,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.7.20',ID='bftd-ct-v1720',STORE='bftd-ct-inline-v110';
+ var VERSION='1.7.21',ID='bftd-ct-v1721',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -640,7 +640,7 @@
  <p class="cti-muted"><strong>Why add a key?</strong> NorthStar can check its inventory against your official Torn activity logs to recover missed rewards, correct quantities and remove duplicates. It also switches exclusively to Torn's official item market values.</p>
  <a id="${ID}-log-create-key" class="cti-create-key" href="https://www.torn.com/preferences.php#tab=api?step=addNewKey&amp;title=Christmas%20Town%20NorthStar&amp;user=log&amp;logIds=210&amp;torn=items" target="_blank" rel="noopener noreferrer">Create custom API key &#8599;</a><p class="cti-muted">This opens Torn's key creation page requesting Christmas Town activity logs (user &rarr; log, category 210) and public item data (torn &rarr; items). Review the permissions, copy the key below and select Save Key. A full-access key is not needed. <a href="https://www.torn.com/api.html" target="_blank" rel="noopener noreferrer">Manual key builder</a></p>
  <label>API key <input id="${ID}-log-key" type="password" autocomplete="off" spellcheck="false" maxlength="64" placeholder="Enter your own API key"><button type="button" id="${ID}-log-save-key">Save Key</button><button type="button" id="${ID}-log-forget-key">Forget Key</button></label><div id="${ID}-log-key-state" class="cti-muted" role="status" aria-live="polite"></div><label>Current event year (TCT) <input id="${ID}-log-from" type="number" readonly aria-readonly="true"></label>
- <p class="cti-muted"><strong>Automatic updates:</strong> Once accepted, your key enables log checks while Christmas Town is visible. Confirmed pickups and opening Inventory immediately refresh local rewards and prices and start any due log scan. Official log scans are at least 15 minutes apart; price lookups use cached data and rate limits. Each device uses its own saved key and storage. Only the current year is checked, from December 19 at 09:00 TCT until December 31 at 17:00 TCT, or the current time if the event is still running. Fully verified results replace unconfirmed rewards in that period; history outside that period is retained. Incomplete or unrecognised results leave the inventory unchanged.</p>
+ <p class="cti-muted"><strong>Automatic updates:</strong> Once accepted, your key enables log checks while Christmas Town is visible. Confirmed pickups and opening Inventory immediately refresh local rewards and prices and start any due log scan. Official log requests start a 15-minute scan interval; a failed preflight without a log request retries sooner. Price lookups use cached data and rate limits. Each device uses its own saved key and storage. Only the current year is checked, from December 19 at 09:00 TCT until December 31 at 17:00 TCT, or the current time if the event is still running. Fully verified results replace unconfirmed rewards in that period; history outside that period is retained. Incomplete or unrecognised results leave the inventory unchanged.</p>
  <details class="cti-log-refresh"><summary>Christmas Town log types checked</summary><div class="cti-muted">Chest open (legacy), coupon exchange, coupon receive, find item, find key, hat, items, money, ornament, pot deposit item, purchase item, purchase ornament, and reward (legacy). Currency, keys, hats, ornaments and outgoing pot deposits are checked but are not counted as market-valued item rewards.</div></details>
  <p class="cti-muted"><strong>Privacy:</strong> Your key is stored locally for your Torn account, unencrypted, and sent only to Torn. Select Forget Key at any time to stop log syncing and return to free price estimates. Live reward tracking stays enabled.</p>
  <div id="${ID}-log-progress" role="status" aria-live="polite"></div>
@@ -3137,8 +3137,8 @@
  };
  // Optional automatic, read-only reconciliation; key acceptance is explicit and account scoped.
  let logBusy=false,logSyncQueued=false,logRejectedAccount='',logRejectedKey='',activeLogLease=null;
- const LOG_INTERVAL=15*60*1000,LOG_PAGE_DELAY=2000,LOG_LEASE=5*60*1000;
- const logStatus=(s)=>{$('log-progress').textContent=s;};
+ const LOG_INTERVAL=15*60*1000,LOG_PAGE_DELAY=2000,LOG_LEASE=90*1000;
+ const logStatus=(s)=>{try{const el=$('log-progress');if(el)el.textContent=s;}catch(_){}};
  async function apiLogRequest(path,params,key,version=2,requestGuard=()=>{}){
   const legacy=version===1;
   if(legacy&&path!=='torn/')throw Error('Unsupported legacy API request.');
@@ -3438,10 +3438,13 @@
  // Migrate this specific orphaned state once, keeping known successes, actual
  // attempts, active leases and API rate-limit backoff intact.
  function recoverLogSchedule(account,meta,now){
-  if(meta.scheduleVersion===2)return meta;
+  if(meta.scheduleVersion===3)return meta;
   if(Number(meta.leaseUntil)>now)return meta;
   const knownAttempt=Number(meta.attempt?.at)||0,success=Number(meta.lastSuccess)||0;
-  let recovered={...meta,scheduleVersion:2};
+  let recovered={...meta,scheduleVersion:3};
+  if(meta.attempt?.phase==='Interrupted'&&Number(meta.attempt.pages||0)===0&&!meta.attempt.logRequests&&knownAttempt>0&&knownAttempt+90000<=now&&Number(meta.rateUntil||0)<=now){
+   recovered.nextAt=now;recovered.recovery='Recovered a previous interrupted zero-page scan; retrying now.';
+  }
   if(!knownAttempt&&!meta.token&&success>0&&success+LOG_INTERVAL<=now){
    recovered.nextAt=success+LOG_INTERVAL;
    recovered.recovery='Recovered legacy schedule with no recorded attempt; next log scan is due.';
@@ -3449,7 +3452,7 @@
   try{localStorage.setItem(LOG_SYNC_ROOT+account,JSON.stringify(recovered));}catch(_){return meta;}
   return recovered;
  }
- function logSyncSummary(text){const el=$('log-summary-state');if(el)el.textContent=text;}
+ function logSyncSummary(text){try{const el=$('log-summary-state');if(el)el.textContent=text;}catch(_){}}
  function renderLogAudit(meta){
   const node=$('log-audit');if(!node)return;
   const stamp=t=>Number.isFinite(Number(t))&&Number(t)>0?new Date(Number(t)*1000).toISOString().replace('T',' ').slice(0,19)+' TCT':'Not yet';
@@ -3458,7 +3461,7 @@
   if(Number(meta?.through)>0)lines.push('Last verified through: '+stamp(meta.through));
   if(meta?.recovery)lines.push(meta.recovery);
   if(Number(meta?.rateUntil)>Date.now())lines.push('Torn API rate cooldown until '+stamp(meta.rateUntil/1000)+(meta.rateSource?' ('+meta.rateSource+')':''));
-  if(attempt){lines.push('Last attempt: '+stamp(attempt.at/1000)+' · '+attempt.phase+' · '+(attempt.pages||0)+' page(s)');if(attempt.error)lines.push(attempt.error);}
+  if(attempt){lines.push('Last attempt: '+stamp(attempt.at/1000)+' · '+attempt.phase+' · '+(attempt.pages||0)+' page(s)'+(attempt.logRequests!==undefined?' · '+attempt.logRequests+' log request(s)':'')+(attempt.previousPhase?' · stopped at '+attempt.previousPhase:''));if(attempt.error)lines.push(attempt.error);}
   if(audit&&Array.isArray(audit.types)){
    lines.push((audit.complete?'Completed':'Incomplete')+' scan: '+stamp(audit.from)+' to '+stamp(audit.to),audit.logs+' unique logs · '+audit.items+' item units');
    for(const t of audit.types)lines.push(t.title+': '+t.logs+' logs, '+t.qty+' item units'+(t.unknown?' ('+t.unknown+' unrecognised)':'')+(t.fields?' · fields: '+t.fields:''));
@@ -3466,7 +3469,7 @@
   node.textContent=lines.join('\n');
  }
  function interruptedLogMeta(meta,reason){
-  return {...meta,token:'',leaseUntil:0,lastError:reason,attempt:{...(meta.attempt||{}),at:meta.attempt?.at||Math.max(0,(Number(meta.nextAt)||Date.now())-LOG_INTERVAL),phase:'Interrupted',error:reason}};
+  return {...meta,token:'',leaseUntil:0,nextAt:meta.scheduleVersion===3&&!meta.attempt?.logRequests?Math.max(Date.now()+60000,Number(meta.rateUntil)||0):meta.nextAt,lastError:reason,attempt:{...(meta.attempt||{}),at:meta.attempt?.at||Math.max(0,(Number(meta.nextAt)||Date.now())-LOG_INTERVAL),previousPhase:meta.attempt?.phase==='Interrupted'?meta.attempt?.previousPhase:meta.attempt?.phase,phase:'Interrupted',error:reason}};
  }
  function releaseLogLease(){
   const owner=activeLogLease;if(!owner)return;
@@ -3490,8 +3493,8 @@
   if(!pricePageActive()){logSyncSummary('Waiting for active page');return;}
   let meta=readLogSyncMeta(account);const end=Date.UTC(year,11,31,17)/1000;
   if(Number(meta.leaseUntil)>scanTime){renderLogAudit(meta);logSyncSummary('Sync in progress');logStatus('A log scan is already running on this browser.');return;}
-  meta=recoverLogSchedule(account,meta,scanTime);
   if(meta.token){meta=interruptedLogMeta(meta,'Previous log scan did not finish. Inventory unchanged.');try{localStorage.setItem(LOG_SYNC_ROOT+account,JSON.stringify(meta));}catch(_){}}
+  meta=recoverLogSchedule(account,meta,scanTime);
 
   renderLogAudit(meta);
   if(!force&&meta.finalYear===year&&meta.logDecoder===3){logSyncSummary('Event synced');logStatus('Final current-year log sync completed.');return;}
@@ -3504,25 +3507,26 @@
    return;
   }
   const token=String(scanTime)+':'+Math.random().toString(36).slice(2),epoch=logSyncEpoch;
-  const lease={...meta,scheduleVersion:2,token,leaseUntil:scanTime+LOG_LEASE,nextAt:scanTime+LOG_INTERVAL,attempt:{at:scanTime,phase:'Verifying key',pages:0,error:''}};
+  const lease={...meta,scheduleVersion:3,token,leaseUntil:scanTime+LOG_LEASE,nextAt:scanTime+60000,attempt:{at:scanTime,phase:'Starting',pages:0,logRequests:0,error:''}};
   try{localStorage.setItem(LOG_SYNC_ROOT+account,JSON.stringify(lease));if(readLogSyncMeta(account).token!==token)return;}
   catch(_){logSyncSummary('Storage unavailable');logStatus('Automatic sync needs browser storage. Live tracking continues.');return;}
-  logBusy=true;activeLogLease={account,token};logSyncSummary('Syncing…');renderLogAudit(lease);
-  let outcome={attempt:lease.attempt},pages=0;
-  const guard=()=>{if(new Date().getUTCFullYear()!==year||logSyncEpoch!==epoch||!onRoute()||identityFromPage()?.id!==account||accountId!==account||readSavedLogKey(account)!==key||readLogSyncMeta(account).token!==token||Date.now()>=lease.leaseUntil)throw Error('Log sync paused: route, account, key or scan lease changed.');};
+  logBusy=true;activeLogLease={account,token};
+  let outcome={attempt:lease.attempt},pages=0,logRequests=0,firstLogAt=0;
+  const guard=()=>{if(new Date().getUTCFullYear()!==year||logSyncEpoch!==epoch||!onRoute()||identityFromPage()?.id!==account||accountId!==account||readSavedLogKey(account)!==key||readLogSyncMeta(account).token!==token||Date.now()>=Number(readLogSyncMeta(account).leaseUntil))throw Error('Log sync paused: route, account, key or scan lease changed.');};
   const requestGuard=()=>{guard();if(!pricePageActive())throw Error('Log sync paused because Christmas Town is no longer visible.');};
   const checkpoint=(phase,error='')=>{
-   outcome.attempt={at:scanTime,phase,pages,error};
-   try{const m=readLogSyncMeta(account);if(m.token===token)localStorage.setItem(LOG_SYNC_ROOT+account,JSON.stringify({...m,attempt:outcome.attempt,...(outcome.audit?{audit:outcome.audit}:{})}));}catch(_){}
-   if(identityFromPage()?.id===account&&accountId===account)renderLogAudit({...readLogSyncMeta(account),...outcome});
+   outcome.attempt={at:scanTime,phase,pages,logRequests,error};
+   try{const m=readLogSyncMeta(account);if(m.token===token)localStorage.setItem(LOG_SYNC_ROOT+account,JSON.stringify({...m,leaseUntil:Date.now()+LOG_LEASE,nextAt:firstLogAt?firstLogAt+LOG_INTERVAL:m.nextAt,attempt:outcome.attempt,...(outcome.audit?{audit:outcome.audit}:{})}));}catch(_){}
+   try{if(identityFromPage()?.id===account&&accountId===account)renderLogAudit({...readLogSyncMeta(account),...outcome});}catch(_){}
   };
   try{
-   logStatus('Verifying API key ownership and permissions…');requestGuard();
+   try{logSyncSummary('Syncing…');renderLogAudit(lease);}catch(_){}
+   requestGuard();checkpoint('Requesting key verification');logStatus('Verifying API key ownership and permissions…');
    const info=acceptedInfo||(await apiLogRequest('key/info',{},key,2,requestGuard)).info;guard();verifyLogKeyInfo(info,account);
-   guard();
+   checkpoint('Key verified');guard();
    const found=new Map(),unknown=new Set(),cursors=new Set(),seenLogs=new Map(),byType=new Map();let cursor='',complete=false;
    for(let page=0;page<60;page++){
-    requestGuard();checkpoint('Requesting page '+(page+1));logStatus('Scanning Dec 19 09:00–Dec 31 17:00 TCT logs · page '+(page+1)+'…');
+    requestGuard();if(!firstLogAt)firstLogAt=Date.now();logRequests++;checkpoint('Requesting page '+(page+1));logStatus('Scanning Dec 19 09:00–Dec 31 17:00 TCT logs · page '+(page+1)+'…');
     const params={cat:210,limit:100,from:bounds.from,timestamp:Math.floor(Date.now()/1000)};if(cursor)params.nanostamp=cursor;else params.to=bounds.to;
     const response=await apiLogRequest('user/log',params,key,2,requestGuard);guard();pages++;
     if(!Array.isArray(response.log))throw Error('Unexpected Torn API log format.');
@@ -3569,7 +3573,7 @@
     if([5,8,14].includes(e?.apiCode)||e?.httpStatus===429){outcome.rateUntil=Date.now()+30*60*1000;outcome.rateSource='Christmas Town logs';outcome.nextAt=outcome.rateUntil;}
    }
   }finally{
-   try{const m=readLogSyncMeta(account);if(m.token===token)localStorage.setItem(LOG_SYNC_ROOT+account,JSON.stringify({...m,...outcome,leaseUntil:0,token:'',nextAt:Math.max(Number(m.nextAt)||0,scanTime+LOG_INTERVAL,Number(outcome.nextAt)||0)}));}catch(_){}
+   try{const m=readLogSyncMeta(account);if(m.token===token)localStorage.setItem(LOG_SYNC_ROOT+account,JSON.stringify({...m,...outcome,leaseUntil:0,token:'',nextAt:Math.max(firstLogAt?firstLogAt+LOG_INTERVAL:Date.now()+60000,Number(outcome.nextAt)||0,Number(m.rateUntil)||0)}));}catch(_){}
    activeLogLease=null;logBusy=false;if(logSyncQueued){logSyncQueued=false;void maybeSyncLogs(true);}
   }
  }
