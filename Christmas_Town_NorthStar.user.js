@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.7.50
+// @version      1.7.51
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -13,7 +13,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.7.50',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='1.7.51',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -1558,14 +1558,14 @@
  #${ID}-joystick[data-position-locked="true"] .ct-dpad-drag-ring{cursor:default;border-color:var(--ct-theme-border,#526f7e)}
  #${ID}-joystick[data-dragging="true"] .ct-dpad-drag-ring{cursor:grabbing;border-color:var(--ct-theme-accent,#b8e6f6)}
  #${ID}-joystick button{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:0;min-height:0;margin:0;padding:0;background:var(--ct-theme-button,#254457);color:var(--ct-theme-text,#f3faff);border:1px solid var(--ct-theme-border,#89aabd);border-radius:11px;font:bold 20px/1 system-ui,Arial,sans-serif;touch-action:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
- #${ID}-joystick button[data-dir=north-west]{--dpad-arrow-angle:-135deg;grid-column:1;grid-row:1;border-radius:11px;font-size:19px;background:var(--ct-theme-surface,#2b4655)}
+ #${ID}-joystick button[data-dir=north-west]{--dpad-arrow-angle:-135deg;grid-column:1;grid-row:1}
  #${ID}-joystick button[data-dir=north]{--dpad-arrow-angle:-90deg;grid-column:2;grid-row:1}
- #${ID}-joystick button[data-dir=north-east]{--dpad-arrow-angle:-45deg;grid-column:3;grid-row:1;border-radius:11px;font-size:19px;background:var(--ct-theme-surface,#2b4655)}
+ #${ID}-joystick button[data-dir=north-east]{--dpad-arrow-angle:-45deg;grid-column:3;grid-row:1}
  #${ID}-joystick button[data-dir=west]{--dpad-arrow-angle:180deg;grid-column:1;grid-row:2}
  #${ID}-joystick button[data-dir=east]{--dpad-arrow-angle:0deg;grid-column:3;grid-row:2}
- #${ID}-joystick button[data-dir=south-west]{--dpad-arrow-angle:135deg;grid-column:1;grid-row:3;border-radius:11px;font-size:19px;background:var(--ct-theme-surface,#2b4655)}
+ #${ID}-joystick button[data-dir=south-west]{--dpad-arrow-angle:135deg;grid-column:1;grid-row:3}
  #${ID}-joystick button[data-dir=south]{--dpad-arrow-angle:90deg;grid-column:2;grid-row:3}
- #${ID}-joystick button[data-dir=south-east]{--dpad-arrow-angle:45deg;grid-column:3;grid-row:3;border-radius:11px;font-size:19px;background:var(--ct-theme-surface,#2b4655)}
+ #${ID}-joystick button[data-dir=south-east]{--dpad-arrow-angle:45deg;grid-column:3;grid-row:3}
  #${ID}-joystick .ct-dpad-drag-ring{background:linear-gradient(135deg,#ffffff13,transparent 42%,#00000022);box-shadow:inset 0 0 0 1px #0007}
  #${ID}-joystick .ct-dpad-drag-ring::after{content:"";position:absolute;inset:5px;border:1px solid var(--ct-theme-border,#82a4b4);border-radius:inherit;opacity:.45;pointer-events:none}
  #${ID}-joystick button{box-shadow:inset 0 1px 0 #ffffff22,0 2px 2px #0005}
@@ -1662,7 +1662,7 @@
  <details class="ct-town-dropdown" data-dropdown="display" name="${ID}-town-group"><summary aria-controls="${ID}-town-display" aria-expanded="false">Map & controls</summary></details>
  <details class="ct-town-dropdown" data-dropdown="colours" name="${ID}-town-group"><summary aria-controls="${ID}-town-colours" aria-expanded="false">Colours</summary></details>
  </div><div class="ct-town-panels">
- <div class="ct-town-card" data-section="display" id="${ID}-town-display" hidden><h4>🗺️ Display & manual controls</h4><label><input type="checkbox" data-pref="wideMap"> Expand map layout</label><label><input type="checkbox" data-pref="clearMapShading"> Clear native map compass, shading and direction letters</label><label><input type="checkbox" data-pref="showStatus"> Show ornament bonuses if visible</label><label><input type="checkbox" data-pref="dailyChecklist"> Show daily checklist (saved API key required)</label><div id="${ID}-bonuses" class="ct-town-note"></div><section class="ct-dpad-settings" aria-labelledby="${ID}-dpad-settings-title"><h4 id="${ID}-dpad-settings-title">D-Pad Settings</h4><label><input type="checkbox" data-pref="joystick"> Show touch D-pad</label><label><input type="checkbox" data-pref="dpadLocked"> Lock D-pad position</label><label>D-pad panel style <select data-pref="dpadStyle"><option value="rounded">Rounded square</option><option value="round">Classic circle</option><option value="octagon">Octagon</option><option value="bevel">Bevelled hex</option><option value="shield">Shield</option><option value="arcade">Arcade square</option><option value="wide">Wide controller</option><option value="tall">Tall controller</option><option value="compact">Compact square</option><option value="large">Large controller</option></select></label><label class="ct-dpad-size-setting">D-pad panel size <input type="range" min="60" max="100" step="1" data-pref="dpadSize" aria-label="D-pad panel size"><output id="${ID}-dpad-size-value">100%</output></label><label class="ct-dpad-size-setting">D-pad panel opacity <input type="range" min="10" max="100" step="1" data-pref="dpadOpacity" aria-label="D-pad panel opacity"><output id="${ID}-dpad-opacity-value">100%</output></label><p class="ct-town-note">Hold a cardinal button or tap a diagonal button once per movement. Diagonals use the visible native map. No unattended movement.</p></section><h4>Mini-game helpers</h4><label><input type="checkbox" data-pref="wordHints"> Word Fixer</label><label><input type="checkbox" data-pref="hangmanHints"> Hangman</label><label><input type="checkbox" data-pref="typoHints"> Typocalypse</label><label><input type="checkbox" data-pref="garlandHints"> Garland Assemble</label><label><input type="checkbox" data-pref="clawHints"> Santa Claws</label><label><input type="checkbox" data-pref="cleanWreath"> Reduce wreath decoration opacity</label><label><input type="checkbox" data-pref="cleanSnowball"> Reduce Snowball Shooter visual opacity</label></div>
+ <div class="ct-town-card" data-section="display" id="${ID}-town-display" hidden><h4>🗺️ Display & manual controls</h4><label><input type="checkbox" data-pref="wideMap"> Expand map layout</label><label><input type="checkbox" data-pref="clearMapShading"> Clear native map compass, shading and direction letters</label><label><input type="checkbox" data-pref="showStatus"> Show ornament bonuses if visible</label><label><input type="checkbox" data-pref="dailyChecklist"> Show daily checklist (saved API key required)</label><div id="${ID}-bonuses" class="ct-town-note"></div><section class="ct-dpad-settings" aria-labelledby="${ID}-dpad-settings-title"><h4 id="${ID}-dpad-settings-title">D-Pad Settings</h4><label><input type="checkbox" data-pref="joystick"> Show touch D-pad</label><label><input type="checkbox" data-pref="dpadLocked"> Lock D-pad position</label><label>D-pad panel style <select data-pref="dpadStyle"><option value="rounded">Rounded square</option><option value="round">Classic circle</option><option value="octagon">Octagon</option><option value="bevel">Bevelled hex</option><option value="shield">Shield</option><option value="arcade">Arcade square</option><option value="wide">Wide controller</option><option value="tall">Tall controller</option><option value="compact">Compact square</option><option value="large">Large controller</option></select></label><label class="ct-dpad-size-setting">D-pad panel size <input type="range" min="60" max="100" step="1" data-pref="dpadSize" aria-label="D-pad panel size"><output id="${ID}-dpad-size-value">100%</output></label><label class="ct-dpad-size-setting">D-pad panel opacity <input type="range" min="10" max="100" step="1" data-pref="dpadOpacity" aria-label="D-pad panel opacity"><output id="${ID}-dpad-opacity-value">100%</output></label><p class="ct-town-note">Hold any direction to move. Diagonals hold two native arrow keys together only while physically pressed. No unattended movement.</p></section><h4>Mini-game helpers</h4><label><input type="checkbox" data-pref="wordHints"> Word Fixer</label><label><input type="checkbox" data-pref="hangmanHints"> Hangman</label><label><input type="checkbox" data-pref="typoHints"> Typocalypse</label><label><input type="checkbox" data-pref="garlandHints"> Garland Assemble</label><label><input type="checkbox" data-pref="clawHints"> Santa Claws</label><label><input type="checkbox" data-pref="cleanWreath"> Reduce wreath decoration opacity</label><label><input type="checkbox" data-pref="cleanSnowball"> Reduce Snowball Shooter visual opacity</label></div>
  <div class="ct-town-card" data-section="colours" id="${ID}-town-colours" hidden></div>
  </div><div hidden aria-hidden="true" style="display:none!important"><input type="hidden" id="${ID}-jumble"><input type="hidden" id="${ID}-hang-pattern"><input type="hidden" id="${ID}-hang-wrong"><div id="${ID}-word-answer"></div><div id="${ID}-hang-answer"></div><div id="${ID}-typo"></div><div id="${ID}-game-status"></div></div>`;
  const settingsBody=panel.querySelector('.bftd-body');
@@ -2004,53 +2004,16 @@
  applyAppearance();
 
  let heldKeys=[],heldButton=null,heldInput=null,heldId=null,dpadDrag=null;
- const dirKeys={north:['ArrowUp'],east:['ArrowRight'],south:['ArrowDown'],west:['ArrowLeft']};
- const diagonalVectors={'north-east':[1,-1],'south-east':[1,1],'south-west':[-1,1],'north-west':[-1,-1]};
- // Locate one visible native map target; never synthesize two arrow key presses.
- // A diagonal tap generates one ordinary mouse click, with no retry or hold timer.
- function nativeDiagonalTarget(dir){
-  const vector=diagonalVectors[dir];if(!vector||!active()||document.hidden)return null;
-  const root=gameRoot();if(!root)return null;
-  const worlds=[...root.querySelectorAll('#world')].filter(el=>!el.closest('[hidden],[aria-hidden="true"],[inert]')&&getComputedStyle(el).display!=='none'&&getComputedStyle(el).visibility!=='hidden');
-  if(worlds.length!==1)return null;
-  const world=worlds[0],map=world.closest('.map-overview,.ct-user-wrap .user-map,[class*="mapViewport" i],[class*="mapOverview" i]');
-  if(!map||!isDrawn(map)||map.closest('[hidden],[aria-hidden="true"],[inert]'))return null;
-  const r=map.getBoundingClientRect(),origin=center(map);
-  if(r.width<90||r.height<90||!Number.isFinite(origin.x)||!Number.isFinite(origin.y))return null;
-  // Use the rendered tile footprint where available. The centered native map
-  // uses 30 CSS-pixel tiles; scale the fallback using the native world box.
-  const footprints=[...world.querySelectorAll('.items-layer .ct-item')].filter(isDrawn).map(el=>el.getBoundingClientRect()).filter(t=>t.width>=8&&t.width<=96&&t.height>=8&&t.height<=96);
-  const median=values=>values.sort((a,b)=>a-b)[Math.floor(values.length/2)];
-  const wr=world.getBoundingClientRect();
-  const zoomRaw=getComputedStyle(world).zoom,zoom=zoomRaw==='normal'||zoomRaw===''||zoomRaw===undefined?1:parseFloat(zoomRaw)/(String(zoomRaw).endsWith('%')?100:1);
-  const sx=world.offsetWidth>0&&wr.width>0?wr.width/world.offsetWidth:map.offsetWidth>0?r.width/map.offsetWidth*zoom:NaN,sy=world.offsetHeight>0&&wr.height>0?wr.height/world.offsetHeight:map.offsetHeight>0?r.height/map.offsetHeight*zoom:NaN;
-  const w=footprints.length?median(footprints.map(t=>t.width)):30*sx,h=footprints.length?median(footprints.map(t=>t.height)):30*sy;
-  if(!Number.isFinite(w)||!Number.isFinite(h)||w<8||h<8||w>96||h>96)return null;
-  // If the centered player's explicit native marker is available, prefer it.
-  const players=[...world.querySelectorAll('.ct-user.player,.ct-user.self,.ct-user.me,.ct-user.current,.ct-user[data-self="true"],[data-player="true"]')].filter(isDrawn);
-  if(players.length>1)return null;
-  const p=players.length===1?center(players[0]):origin;
-  const x=Math.round(p.x+vector[0]*w),y=Math.round(p.y+vector[1]*h);
-  const vv=window.visualViewport,vx=vv?.offsetLeft||0,vy=vv?.offsetTop||0;
-  const vw=vv?.width||window.innerWidth,vh=vv?.height||window.innerHeight;
-  if(!Number.isFinite(x)||!Number.isFinite(y)||x<=r.left||x>=r.right||y<=r.top||y>=r.bottom||x<=vx||x>=vx+vw||y<=vy||y>=vy+vh)return null;
-  const hit=document.elementFromPoint(x,y);
-  if(!hit||!map.contains(hit)||hit.closest('button,a,input,textarea,select,[role="button"],[role="dialog"],[hidden],[aria-hidden="true"],[inert],.ct-item,.ct-user,#'+ID+'-compass,#'+ID+'-panel,#'+ID+'-hints-panel,#'+ID+'-joystick'))return null;
-  return {hit,x,y};
- }
- function clickNativeDiagonal(dir){
-  const target=nativeDiagonalTarget(dir);if(!target)return false;
-  const {hit,x,y}=target;
-  // Only one event routed through Torn's own visible map handler.
-  hit.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window,clientX:x,clientY:y,button:0,buttons:0,detail:1}));
-  return true;
- }
+ // A diagonal is Torn's native held directional chord. Both key states
+ // are set synchronously by the same physical gesture and released together.
+ // No key repeat, sequence, movement timer, map click, or gameplay request.
+ const dirKeys={north:['ArrowUp'],'north-east':['ArrowUp','ArrowRight'],east:['ArrowRight'],'south-east':['ArrowDown','ArrowRight'],south:['ArrowDown'],'south-west':['ArrowDown','ArrowLeft'],west:['ArrowLeft'],'north-west':['ArrowUp','ArrowLeft']};
  const keyNumbers={ArrowUp:38,ArrowDown:40,ArrowLeft:37,ArrowRight:39};
  function sendKey(code,down){const n=keyNumbers[code];if(!n)return;document.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{key:code,code,keyCode:n,which:n,bubbles:true,repeat:false}));}
  function releaseDirection(){
   const keys=heldKeys,btn=heldButton;heldKeys=[];heldButton=null;heldInput=null;heldId=null;
   if(btn)btn.setAttribute('aria-pressed','false');
-  for(const code of keys)try{sendKey(code,false);}catch(_){}
+  for(const code of [...keys].reverse())try{sendKey(code,false);}catch(_){}
  }
  function dpadViewport(){
   const w=Number(window.innerWidth)||Number(document.documentElement.clientWidth)||0;
@@ -2099,13 +2062,16 @@
  function pressDirection(btn,input,id){
   if(!townPrefs.joystick||!onRoute()||document.hidden||!active()||heldInput!==null||dpadDrag)return;
   const dir=btn.dataset.dir;
-  const keys=dirKeys[dir],diagonal=Object.prototype.hasOwnProperty.call(diagonalVectors,dir);
-  if(!diagonal&&(!keys||keys.length!==1))return;
+  const keys=Object.prototype.hasOwnProperty.call(dirKeys,dir)?dirKeys[dir]:null;
+  if(!keys||keys.length<1||keys.length>2||btn.disabled)return;
   heldButton=btn;heldInput=input;heldId=id;btn.setAttribute('aria-pressed','true');
-  // A physical press can cause at most one native action; duplicate presses
-  // are blocked until the actual release. No click/keyboard fallback chain.
-  if(diagonal){try{clickNativeDiagonal(dir);}catch(_){}return;}
-  for(const code of keys){heldKeys.push(code);try{sendKey(code,true);}catch(_){releaseDirection();break;}}
+  // This is a held native key state, not a scripted sequence of steps.
+  // Dispatch both diagonal downs in the same trusted press handler.
+  for(const code of keys){
+   if(heldInput!==input||heldId!==id||heldButton!==btn||!active()||document.hidden){releaseDirection();break;}
+   heldKeys.push(code);
+   try{sendKey(code,true);}catch(_){releaseDirection();break;}
+  }
  }
  joystick.addEventListener('pointerdown',e=>{
   if(!e.isTrusted||e.isPrimary===false||e.button!==undefined&&e.button!==0)return;
@@ -2128,7 +2094,7 @@
   const endTouch=e=>{for(const touch of e.changedTouches||[]){if(heldInput==='touch'&&touch.identifier===heldId)releaseDirection();if(dpadDrag&&dpadDrag.input==='touch'&&touch.identifier===dpadDrag.id)finishDpadDrag();}};
   for(const event of ['touchend','touchcancel'])window.addEventListener(event,endTouch,true);
  }
- for(const event of ['blur','pagehide','popstate','hashchange'])window.addEventListener(event,()=>{releaseDirection();finishDpadDrag();});
+ for(const event of ['blur','pagehide','popstate','hashchange','contextmenu'])window.addEventListener(event,()=>{releaseDirection();finishDpadDrag();});
  window.addEventListener('resize',()=>{finishDpadDrag();refreshDpadPosition();});
  document.addEventListener('visibilitychange',()=>{if(document.hidden){releaseDirection();finishDpadDrag();}});
  // Match viewport-sized decorative compass overlays without changing game visibility,
