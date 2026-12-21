@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.7.59
+// @version      1.7.60
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -13,7 +13,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.7.59',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='1.7.60',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -301,7 +301,7 @@
   const now=Date.now(),wasIdle=focusRevoked||now-lastTrustedActivity>=60000||!lastPDAInteraction;
   if(!isPDA&&typeof document.hasFocus==='function'&&!document.hasFocus())return;
   focusRevoked=false;lastTrustedActivity=now;lastPDAInteraction=now;
-  if(wasIdle&&runtime.ready)defer(()=>{idleVisual('Compass',scan);idleVisual('NPC rings',markNPCs);idleVisual('Chest',updateAutoChest);idleVisual('Minigames',refreshMiniGame);safeTask('Prices',maybeRefreshCatalog);safeTask('Account',refreshIdentity);tryPageLoadLogSync();});
+  if(wasIdle&&runtime.ready)defer(()=>{watchFastRingRoot(true);idleVisual('Compass',scan);idleVisual('NPC rings',markNPCs);idleVisual('Chest',updateAutoChest);idleVisual('Minigames',refreshMiniGame);safeTask('Prices',maybeRefreshCatalog);safeTask('Account',refreshIdentity);tryPageLoadLogSync();});
  };
  for(const event of ['pointerdown','pointerup','touchstart','touchmove','touchend','keydown','click','wheel'])document.addEventListener(event,trackPDAInteraction,{capture:true,passive:true});
  document.addEventListener('visibilitychange',()=>{if(document.hidden){lastPDAInteraction=0;focusRevoked=true;runtime.suspended=true;}else{runtime.suspended=false;if(runtime.ready)safeTask('Panel',mountPanel);}});
@@ -1629,7 +1629,7 @@
  safeTask('Panel',mountPanel);if(active())safeTask('Colors',applyColors);safeTask('Compass',scan);
  // Poll only local, active-page DOM; no outside-range network queries, game requests, or off-tab alerts.
  // The native game determines how far away objects enter its loaded map DOM.
- const timer=setInterval(()=>{if(!onRoute())scan();else idleVisual('Compass',scan);},350);
+ const timer=setInterval(()=>{watchFastRingRoot();if(!onRoute())scan();else idleVisual('Compass',scan);},350);
  window.addEventListener('pagehide',()=>{compass.style.display='none';});
  // Town Tools: local map display and manual controls.
  // Active document only, no new fetch/XHR, no automatic game actions.
@@ -2505,12 +2505,23 @@
   npc.removeAttribute('data-bftd-npc-type');npc.removeAttribute('data-bftd-npc-position');
   npc.style.removeProperty('--bftd-npc-color');
  }
- function markNPCs(){
+ const npcFootprints=new WeakMap();
+ function fastNpcFootprint(scope){
+  const cached=npcFootprints.get(scope);if(cached)return cached;
+  const item=scope.querySelector?.('.items-layer .ct-item');
+  const w=item?.clientWidth||item?.offsetWidth||0,h=item?.clientHeight||item?.offsetHeight||0;
+  if(w>=8&&w<=96&&h>=8&&h<=96){const size={w,h};npcFootprints.set(scope,size);return size;}
+  return null;
+ }
+ function markNPCs(targets=null){
   if(!active())return;
   const root=gameRoot();if(!root)return;if(root.style.getPropertyValue('--bftd-ring-offset')!==settings.ringSize+'px')root.style.setProperty('--bftd-ring-offset',settings.ringSize+'px');
-  for(const old of root.querySelectorAll('[data-bftd-npc-type]'))if(!old.matches('.ct-user.npc'))clearNpcRing(old);
-  const fallback=npcTileFootprint(root)||{w:30,h:30},tileCache=new Map();
-  for(const npc of root.querySelectorAll('.ct-user.npc')){
+  if(!targets)for(const old of root.querySelectorAll('[data-bftd-npc-type]'))if(!old.matches('.ct-user.npc'))clearNpcRing(old);
+  const fallback=(targets?fastNpcFootprint(root):npcTileFootprint(root))||{w:30,h:30},tileCache=new Map();
+  if(!targets)npcFootprints.set(root,fallback);
+  for(const npc of targets||root.querySelectorAll('.ct-user.npc')){
+   if(targets&&!root.contains(npc))continue;
+   if(!npc.matches('.ct-user.npc')){clearNpcRing(npc);continue;}
    const svg=npc.querySelector('svg'),sprite=svg||npc.querySelector('img');
    const colors=[svg?.getAttribute('fill'),svg?.querySelector('[fill]')?.getAttribute('fill')].filter(Boolean).map(x=>x.toLowerCase());
    const identity=[npc.getAttribute('data-name'),npc.getAttribute('title'),npc.getAttribute('aria-label'),npc.getAttribute('npctype'),npc.textContent,npc.className].filter(Boolean).join(' ').toLowerCase();
@@ -2518,7 +2529,10 @@
    const enabled=settings.enabled!==false&&(santa?townPrefs.showSanta:grinch?townPrefs.showGrinch:townPrefs.showNPCs);
    if(!enabled){clearNpcRing(npc);continue;}
    const scope=npc.closest('.map-overview,.ct-user-wrap .user-map,.user-map-container,[class*="mapViewport" i],[class*="mapOverview" i]')||root;
-   if(!tileCache.has(scope))tileCache.set(scope,(scope===root?fallback:npcTileFootprint(scope))||fallback);
+   if(!tileCache.has(scope)){
+    const measured=scope===root?fallback:targets?fastNpcFootprint(scope)||fallback:npcTileFootprint(scope)||fallback;
+    tileCache.set(scope,measured);if(!targets)npcFootprints.set(scope,measured);
+   }
    const tile=tileCache.get(scope);
    if(getComputedStyle(npc).position==='static'){
     if(!npc.hasAttribute?.('data-bftd-npc-position'))npc.setAttribute('data-bftd-npc-position','');
@@ -2530,6 +2544,96 @@
    if(!ring){ring=document.createElement('span');ring.setAttribute('data-bftd-npc-ring','');ring.setAttribute('aria-hidden','true');npc.appendChild(ring);}
    const type=santa?'santa':grinch?'grinch':'npc';if(npc.dataset.bftdNpcType!==type)npc.dataset.bftdNpcType=type;
    for(const [key,val] of [['--bftd-item-color',santa?townPrefs.santaColor:grinch?townPrefs.grinchColor:townPrefs.npcColor],['--bftd-npc-width',tile.w+'px'],['--bftd-npc-height',tile.h+'px'],['--bftd-npc-x',anchor.x],['--bftd-npc-y',anchor.y]])if(ring.style.getPropertyValue(key)!==val)ring.style.setProperty(key,val);
+  }
+ }
+ // Render new highlights in the next visual frame, independent of idle
+ // compass/minigame scans. This only uses markers Torn has inserted into its DOM.
+ const fastItemSelector='.items-layer .ct-item,[data-bftd-ct-type]';
+ const fastNpcSelector='.ct-user.npc,[data-bftd-npc-type]';
+ const fastRingSelector=fastItemSelector+','+fastNpcSelector;
+ let fastRingRoot=null,fastRingObserver=null,fastRingFrame=false;
+ const fastItems=new Set(),fastNpcs=new Set();
+ function queueFastRingMarker(el){
+  if(!el||el.nodeType!==1)return;
+  if(el.matches(fastItemSelector))fastItems.add(el);
+  if(el.matches(fastNpcSelector))fastNpcs.add(el);
+ }
+ function collectFastRingNodes(node,descendants=false){
+  const el=node?.nodeType===1?node:node?.parentElement;
+  if(!el||el.closest?.('[data-bftd-npc-ring]'))return;
+  queueFastRingMarker(el.closest?.(fastRingSelector));
+  if(descendants&&el.childElementCount!==0)for(const child of el.querySelectorAll?.(fastRingSelector)||[])queueFastRingMarker(child);
+ }
+ function paintFastItemRing(el){
+  const type=el.matches('.items-layer .ct-item')?itemType(el):null;
+  if(!settings.enabled||!type||settings.filters[type]===false){
+   if(el.hasAttribute('data-bftd-ct-type'))clearRing(el);return;
+  }
+  if(el.dataset.bftdCtType!==type)el.dataset.bftdCtType=type;
+  const color=settings.colors[type],offset=settings.ringSize+'px';
+  if(el.style.getPropertyValue('--bftd-item-color')!==color)el.style.setProperty('--bftd-item-color',color);
+  if(el.style.getPropertyValue('--bftd-ring-offset')!==offset)el.style.setProperty('--bftd-ring-offset',offset);
+  // Nearest-item emphasis and audio remain managed by the idle compass scan.
+ }
+ function flushFastRings(){
+  fastRingFrame=false;
+  if(!active()||!fastRingRoot||gameRoot()!==fastRingRoot){fastItems.clear();fastNpcs.clear();return;}
+  // Bound each frame; a large map replacement cannot introduce one long task.
+  let n=0;
+  for(const el of fastItems){
+   fastItems.delete(el);if(fastRingRoot.contains(el))paintFastItemRing(el);
+   if(++n>=32)break;
+  }
+  const npcs=[];
+  for(const el of fastNpcs){
+   fastNpcs.delete(el);if(fastRingRoot.contains(el))npcs.push(el);
+   if(npcs.length>=8)break;
+  }
+  if(npcs.length)markNPCs(npcs);
+  scheduleFastRings();
+ }
+ function scheduleFastRings(){
+  if(fastRingFrame||(!fastItems.size&&!fastNpcs.size)||!active())return;
+  fastRingFrame=true;
+  if(typeof window.requestAnimationFrame==='function')window.requestAnimationFrame(()=>safeTask('Fast map rings',flushFastRings));
+  else setTimeout(()=>safeTask('Fast map rings',flushFastRings),16);
+ }
+ function fastRingMutations(records){
+  if(!active())return;
+  for(const m of records){
+   if(m.type==='attributes'){
+    // Observe identity changes only; never native movement styles/transforms.
+    collectFastRingNodes(m.target,m.attributeName==='class'&&m.target.matches?.('.items-layer'));
+   }else if(m.type==='characterData'){
+    collectFastRingNodes(m.target);
+   }else if(m.type==='childList'){
+    const added=Array.from(m.addedNodes||[]),removed=Array.from(m.removedNodes||[]);
+    // Ignore our own attached ring. A native removal is eligible for repair.
+    if(added.length&&added.every(n=>n.nodeType===1&&n.matches?.('[data-bftd-npc-ring]'))&&!removed.length)continue;
+    collectFastRingNodes(m.target);
+    for(const node of added)if(node.nodeType===1)collectFastRingNodes(node,true);
+   }
+  }
+  scheduleFastRings();
+ }
+ function fastRingImageLoaded(e){if(!active()||!e.target?.matches?.('img'))return;collectFastRingNodes(e.target);scheduleFastRings();}
+ function watchFastRingRoot(seed=false){
+  const root=onRoute()?gameRoot():null;
+  if(root!==fastRingRoot){
+   fastRingObserver?.disconnect();fastRingObserver=null;
+   fastRingRoot?.removeEventListener?.('load',fastRingImageLoaded,true);
+   fastItems.clear();fastNpcs.clear();fastRingRoot=root;seed=true;
+   if(root){
+    try{
+     fastRingObserver=new MutationObserver(fastRingMutations);
+     fastRingObserver.observe(root,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','src','srcset','alt','title','data-name','aria-label','npctype','data-type','fill']});
+     root.addEventListener?.('load',fastRingImageLoaded,{capture:true,passive:true});
+    }catch(_){fastRingObserver=null;}
+   }
+  }
+  if(root&&seed&&active()){
+   for(const el of root.querySelectorAll(fastRingSelector))queueFastRingMarker(el);
+   scheduleFastRings();
   }
  }
  function syncOrnaments(){if(!active())return;const node=town.querySelector('#'+ID+'-bonuses');if(!townPrefs.showStatus){node.textContent='';return;}const text=[...document.querySelectorAll('.rateBonus')].map(x=>x.textContent.trim()).filter(Boolean)[0];node.textContent=text||'Bonus indicators will appear when Torn exposes them.';}
@@ -4738,7 +4842,7 @@
   }
  }
  setInterval(()=>{if(!active())refreshTownFeatures();else idleVisual('Town visuals',refreshTownFeatures);},650);
- function resumeVisuals(){if(!visualPageActive())return;safeTask('Account',refreshIdentity);tryPageLoadLogSync();safeTask('Compass',scan);safeTask('Chest',updateAutoChest);safeTask('Town visuals',refreshTownFeatures);}
+ function resumeVisuals(){if(!visualPageActive())return;watchFastRingRoot(true);safeTask('Account',refreshIdentity);tryPageLoadLogSync();safeTask('Compass',scan);safeTask('Chest',updateAutoChest);safeTask('Town visuals',refreshTownFeatures);}
  document.addEventListener('visibilitychange',resumeVisuals);
  window.addEventListener('pageshow',resumeVisuals);
  window.addEventListener('focus',resumeVisuals);
@@ -4753,7 +4857,7 @@
  window.addEventListener('pagehide',()=>{releaseDirection();joystick.style.display='none';});
  refreshArtwork=()=>{if(active()&&panel.classList.contains('cti-open'))renderLedger();};
  window.addEventListener('storage',e=>{if(e.key===ART_STORE)refreshArtwork();});
- runtime.phase='ready';runtime.ready=true;void maybeRefreshCatalog();tryPageLoadLogSync();
+ runtime.phase='ready';runtime.ready=true;watchFastRingRoot(true);void maybeRefreshCatalog();tryPageLoadLogSync();
  recoverPanel=()=>{if(!onRoute())return;mountPanel();safeTask('Compass',scan);safeTask('Town tools',refreshTownFeatures);updateDiagnostics();
   if(panel.isConnected&&isDrawn(panel)){if(bootNotice)bootNotice.remove();bootNotice=null;}
   else if(!document.hidden)showBootNotice('Christmas Town NorthStar '+VERSION+' is running but the inline panel is not visible. Screenshot this message for diagnosis.');
