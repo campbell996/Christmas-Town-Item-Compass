@@ -16,11 +16,8 @@ Christmas Town NorthStar is a configurable seasonal helper for Torn's Christmas 
 
 The helper is designed for manual gameplay: **you move, collect, open chests, play minigames and submit answers yourself.** The script does not extend Torn's server-provided item visibility or automatically play the event.
 
-<img src="NorthStar_Logo.png" alt="NorthStar compass emblem" width="200">
-
 ## Contents
 
-- [Installation](#installation)
 - [Quick start](#quick-start)
 - [Main panel](#main-panel)
 - [Item compass and highlight rings](#item-compass-and-highlight-rings)
@@ -28,22 +25,15 @@ The helper is designed for manual gameplay: **you move, collect, open chests, pl
 - [Inventory and rewards](#inventory-and-rewards)
 - [Combination chest hints](#combination-chest-hints)
 - [Minigame hints](#minigame-hints)
+- [Daily checklist](#daily-checklist)
 - [Map and controls](#map-and-controls)
 - [Touch D-pad](#touch-d-pad)
 - [Panel themes](#panel-themes)
-- [Saving settings and backups](#saving-settings-and-backups)
+- [Saving settings](#saving-settings)
 - [Privacy, requests and Torn rules](#privacy-requests-and-torn-rules)
 - [Troubleshooting](#troubleshooting)
 - [Release notes and validation](#release-notes-and-validation)
-- [Credits](#credits)
 
-## Installation
-
-The same file, `Christmas_Town_NorthStar.user.js`, is used on both PC and Torn PDA. No separate mobile edition, API key, account credentials or backend setup is required.
-
-```
-
-> The link above points at the author's repository. The repository must contain the desired release before installing or updating from that URL. Check that the installed userscript reports version 1.6.0; this README does not verify the repository's current published version.
 
 ### Desktop (Tampermonkey)
 
@@ -68,14 +58,6 @@ The metadata matches Torn's main domains so the launcher can handle internal nav
 
 PDA uses its native HTTP bridge when available for the public item price catalog, while desktop can use the userscript manager's HTTP permission. Either platform can run the core launcher without that bridge.
 
-### Updating an existing installation
-
-- Export an inventory backup before updating if you want an extra copy.
-- Update the same installed script, retaining the existing namespace and storage keys.
-- If using a GitHub-hosted import, publish the new file to the existing raw path and refresh/update it through your manager.
-- Do not leave both an old and new copy enabled.
-- Existing colours, themes, chosen sounds, inventory and control preferences are normally retained in local storage.
-
 ## Quick start
 
 1. Open Christmas Town and wait for the inline **Your NorthStar** panel.
@@ -83,7 +65,7 @@ PDA uses its native HTTP bridge when available for the public item price catalog
 3. Watch the arrow above the map. When a supported item is detected, the arrow changes to that item's highlight colour and points towards it.
 4. Follow the arrow manually, or use the optional touch D-pad.
 5. Open **Settings → Colours** to customise highlights, alert sounds and panel appearance.
-6. Open **Inventory** to check your recorded rewards and their estimated values.
+6. Open **Inventory** to check recorded rewards and their estimated values. Expand **Optional API | Recommended** if you want to reconcile earned rewards with your Torn activity logs, obtain official item values and enable the Daily checklist.
 7. Use Torn's own controls to open any combination chest or start a minigame. Supported hints appear in the temporary inline hints bar.
 
 ## Main panel
@@ -92,13 +74,13 @@ The inline panel is titled **Your NorthStar**, with a festive NorthStar compass 
 
 | Control | Function |
 | --- | --- |
-| **Inventory** | Opens or closes your local reward ledger, price table and backup tools. |
+| **Inventory** | Opens or closes your local reward ledger, price cards and automatic log sync. |
 | **Bigger Map / Normal Map** | Toggles the expanded map display. |
 | **Settings** | Opens the configuration area. |
 
-Settings has three equal-width dropdowns: **Mini-game hints**, **Map & controls**, and **Colours**. Only one settings section is open at a time. The dropdowns start closed; select one to view its options. Opening another closes the previous section.
+Settings has two equal-width dropdowns: **Map & controls** and **Colours**. Only one settings section is open at a time. The dropdowns start closed; select one to view its options. Opening another closes the previous section.
 
-The temporary hints panel is separate from the main panel. It is positioned between the game area and the map directory and appears only when a supported chest or minigame is detected. It is not a movable floating chest window.
+The temporary hints panel is separate from the main panel. It is positioned directly below the main Your NorthStar panel, above the map and can display the Daily checklist and supported chest or minigame hints. The checklist requires a saved API key and incomplete tasks; puzzle hints appear only when applicable. It is not a movable floating chest window.
 
 ## Item compass and highlight rings
 
@@ -130,7 +112,7 @@ All loaded item layers are considered, including loaded elements outside the vis
 | Grinch | Green — `#58E16F` | Ring only |
 | Other NPCs | Blue — `#03B1FF` | Ring only |
 
-The default colours are based on the author's supplied screenshot. NPC rings have matching spacing controls but are not compass destinations and do not have the eight item-specific alert selectors.
+The default colours are based on the author's supplied screenshot. NPC rings use the same border, glow, spacing and measured map item-tile footprint, centered on the native NPC marker or its rendered sprite. If no item tiles are loaded, they use a 30px tile fallback. NPC rings are not compass destinations and do not have the eight item-specific alert selectors.
 
 ### Changing colours
 
@@ -141,7 +123,7 @@ The default colours are based on the author's supplied screenshot. NPC rings hav
 
 Under **Map & controls**, use **Show item types** to enable or disable individual item and NPC types. The eight item filters control both highlights and compass eligibility. NPC filters operate on their own rings.
 
-**Ring spacing** adjusts the offset around items and NPCs (2–12 px, default 5 px). **Show compass and rings** disables the item compass and item rings together; use the separate NPC filters to hide NPC highlights.
+**Ring spacing** adjusts the offset around items and NPCs (2–12 px, default 5 px). **Show compass and rings** disables the custom compass and all item and NPC rings together. Use the individual NPC filters if you only want to hide particular NPC types.
 
 **Reset colours** restores the eleven highlight defaults without resetting sounds, themes or inventory.
 
@@ -184,7 +166,7 @@ Browsers and mobile WebViews may block audio until you interact with the page. T
 
 ## Inventory and rewards
 
-The inventory is an **earned-rewards history**, not a mirror of your current Torn item inventory. A reward remains in the log even if you subsequently use, sell or give away the actual item in Torn.
+The inventory is an **earned-rewards history**, not a mirror of your current Torn item inventory. The tracked amount does not automatically change when you subsequently use, sell or give away the actual item in Torn. All earned quantities are shown; there are no individual removal or undo controls.
 
 ### Automatic recording
 
@@ -193,74 +175,75 @@ While Christmas Town is active and your account can be detected, the script look
 - Mystery gift pickups and confirmed gift contents.
 - Bronze, silver, gold and combination chest events and confirmed chest rewards.
 - Bronze, silver and gold keys.
-- Other rewards, including supported minigame prizes.
+- Other rewards, including supported Santa gifts, Spin The Wheel, Present Pick and other minigame prizes.
+- Recognised coupon exchanges, including multi-item awards.
 - Recognised Christmas Bucks purchases and recorded Bucks spent.
 
 Simply seeing an item or watching it disappear is not counted as a pickup. A chest or gift event and its named contents are separate records; named chest contents are not counted as another chest.
 
-Recording depends on the message format and response data that Torn exposes. Unsupported or ambiguous confirmations can be missed. Duplicate guards suppress repeated notifications and some repeated responses; they may also suppress legitimate repeated identical messages. There is no automatic reconstruction of rewards collected before the helper was installed or while it was inactive.
+Recording depends on the message format and response data that Torn exposes. Unsupported or ambiguous confirmations can be missed. The recorder reconciles mirrored response arrays and notification evidence by item ID and quantity. Unique request/server IDs prevent repeated responses from adding duplicate records, while distinct confirmed requests can add the same item again. A short confirmation queue and 30-second evidence window deduplicate visible announcements. Ambiguous or unsupported formats may be missed, especially repeated identical text-only rewards. Historical recovery is optional through Automatic log sync.
 
 ### Using the Inventory panel
 
 Open the **Inventory** button in the main panel. You can view:
 
-- Gifts, chests and keys recorded.
+- Chests and keys summary counts; gift contents remain included in reward item totals.
 - Number of named reward items.
-- Christmas Bucks spent.
-- Known market value and unpriced rewards.
-- An aggregated item table with item image, name/ID, amount, price per item and total value.
-- Total value of priced items, total item quantity, average priced item value and number of items without prices.
+- Live item spawn and walking speed bonus cards above Reward items, Chests and Keys.
+- **Market Value**, **Average Item Value**, **Christmas Bucks spent**, **Current Christmas Bucks** and **Current Exchange Coupons**. Current balances are read from visible owned items under the native map, not calculated from rewards. If not explicitly displayed, the card shows Not shown.
+- Select an event year to view that calendar year’s locally recorded rewards. Live balances and bonuses always refer to the active game.
+- Expand **Items found** for an aggregated grid of three item cards per row on desktop and PDA, with 76 × 76 images, item names and Torn item IDs, quantity, unit price and total value.
+- The **Items found** and **Ornaments** dropdowns initially start closed and remember their open/closed preferences. The top cards are centred in four rows: two bonuses, three reward/chest/key cards, two market-value cards and three currency/coupon cards. Chests and Keys include breakdowns by type; an unknown type is shown rather than guessed.
 
-Click the **Item name**, **Amount**, **Price** or **Total** table heading to sort, and click again to reverse the order. Where possible, duplicate item names are combined by the actual Torn item ID. The average price is weighted by quantity of priced items.
+Choose **Total value**, **Quantity**, **Market value** or **Name** in the Sort dropdown. Where possible, duplicate item names are combined by the actual Torn item ID. The average price is weighted by quantity of priced items.
 
 Gift/chest/key counts use explicit category events, not the number of named items in those containers. Therefore named reward totals and container counts can differ.
 
-### Automatic market values (no API key)
+### Owned ornaments
 
-The helper uses the public Christmas Town Helper+ spreadsheet price catalog, requested through a fixed Google Apps Script endpoint. It does not require your Torn API key.
+Open Inventory and expand **Ornaments**. Each owned ornament has its own card, with the native image, name (or ID if the name is not available), and its reported item-spawn or walking-speed bonus. The summary shows the owned count and known bonus totals. The helper reads the native Christmas Town inventory response and visible owned-items container only; it never opens the shop, requests hidden inventory data, or counts ornaments as market-valued rewards. No API key is required. The last known snapshot is saved separately for each account and updated when Torn supplies the inventory. An empty native inventory clears the snapshot. Incomplete DOM-only results are labelled as known bonuses; missing values are not guessed.
 
-- Checks whether prices need refreshing while the game is active and the current account is verified.
-- A successful public catalog download is cached for four hours.
-- Failed attempts have a 15-minute retry delay; previously cached prices remain available.
-- Current prices are used to estimate the value of previously collected items.
-- Items without a usable price are displayed as **Unpriced**, rather than being given an invented value.
+### Refreshing inventory
 
-The catalog is a third-party snapshot; the upstream data collection and freshness are not independently verified. These are estimates, not live market offers, sale proceeds or guaranteed values. Other locally cached legacy catalogs and imported account price overrides may provide fallbacks.
+Whenever Inventory is opened, NorthStar reloads the current account's records, ornament snapshot, cached prices and totals, reads visible ornaments, and immediately checks whether API log/price refreshes are due. Existing API request intervals, active-page requirements and backoff remain in force. Reopening Inventory with an accepted key starts an on-demand log check; simultaneous checks are combined and genuine rate-limit cooldowns remain in force. Prices use their own cache and retry rules.
+
+Individual item removal and undo were removed in v1.7.14. Previously reduced quantities are displayed at their original earned amounts; actual Torn items are unaffected. The destructive Clear Inventory control was removed in v1.7.37.
+
+
+### Optional API | Recommended
+
+Ordinary compass, controls, puzzle hints, live reward capture and public price estimates work without a key. The Daily checklist is visible only with a saved key. The **Optional API | Recommended** dropdown is always in Inventory, starts open and remembers its last open/closed state across sessions.
+
+1. Use **Create custom API key** to open Torn's official key creation page, requesting user log access restricted to Christmas town (category 210) and public item data. Review the permissions and copy the key manually. Newly saved keys must have both user → log and torn → items. The button explicitly requests both permissions; no full-access key is required. Existing log-only keys can still reconcile rewards, but official prices require a replacement key with item access.
+2. Paste your own key and click **Save Key**. Once verified for the logged-in player, it is saved locally and automatic reconciliation starts when the Christmas Town page is active. No scan, preview, apply or cancel click is required.
+3. After saving a key, log reconciliation runs only when Inventory is opened or Christmas Town is loaded/refreshed. There is no scheduled log scan or fixed interval. Confirmed pickups still update local inventory and market values immediately. Existing in-flight checks are combined; actual API rate-limit cooldowns are retained. The scan requests category 210 (Christmas Town), explicitly recognising chest open (legacy), coupon exchange, coupon receive, find item, find key, hat, items, money, ornament, pot deposit item, purchase item, purchase ornament, and reward (legacy). Only confirmed incoming market items contribute to item totals. Currency, coupons received, keys, hats, ornaments and pot deposits are recognised without being credited as market items. Requests are limited to 60 log pages with a two-second delay between pages. Rate-limit errors trigger at least 30 minutes of backoff. Choose an event year from 2004 through the current TCT year; selecting a year also starts an on-demand scan with a saved key. Each year retains the configured December 19 at 09:00 through December 31 at 17:00 inclusive window (capped at the current time). Access depends on Torn’s historical log availability. A historical scan returning no logs does not erase saved history.
+4. Complete verified logs replace unconfirmed named item entries in the scanned interval and deduplicate by log ID. Earlier and later entries are retained. Obsolete local quantity reductions are ignored; confirmed earned quantities are shown in full. Incomplete or ambiguous results leave the inventory unchanged.
+5. **Forget Key** disables log sync and removes the saved key locally. Live tracking continues. A rejected saved key stops automatic sync.
+
+Supported reward types include gift finds, chests, coupon and Bucks exchanges, Santa, Spin the Wheel and Present Pick. Unsupported log formats may prevent a reconciliation. Historical container counts may be incomplete. The key is saved unencrypted in Torn-origin browser storage and sent only to api.torn.com using an Authorization header or query authentication depending on the supported transport. There is no cloud sync or transfer. Do not save a key on a shared device.
+
+### Automatic market values (key optional)
+
+The two market price modes are mutually exclusive:
+
+- **Saved API key:** Official Torn item data only. The script requests the actual collected item IDs in batches of up to 25 from the official Torn v2 endpoint torn/{ids}/items, reads value.market_price and caches it for 15 minutes. If necessary it uses the full official v2 catalog to resolve names or missing IDs, followed by the official legacy Torn items endpoint and its market_value field. Prices are independent of the activity-log scan, and opening Inventory on a visible Christmas Town page permits the official price update even if the browser or PDA has not reported focus. Rate-limit errors stop the fallback and respect the cooldown. The full catalog also resolves name-only inventory entries. Saving an accepted key starts the price refresh immediately when active; prices can refresh independently of the log scan. Older partial-price caches are automatically refreshed once after upgrading. No free-catalog requests or cached free-catalog prices are used. If official lookups fail, only previously cached official values are retained; otherwise items are unpriced.
+- **No saved API key:** The public third-party spreadsheet catalog is used automatically through its fixed Google Apps Script endpoint. It does not receive player IDs, reward history or keys. Successful price downloads are cached for four hours, with a 15-minute retry delay. Previously cached official prices are not used.
+
+Each item card shows its unit market value and combined value. Click or tap a known item ID beside its name to open that item in a new Torn Item Market tab. Unknown IDs are not guessed. Torn PDA uses its native new-tab handling; its tabs feature must be enabled if required. The price status shows the number of priced catalog entries and the successful official API source when available; the summary is recalculated when prices change. The public catalog is a third-party snapshot whose upstream collection and freshness are not independently verified. Official values are Torn's reported market values, not guaranteed sale proceeds. Unavailable prices are marked **Unpriced**.
 
 ### Account-separated local history
 
-The helper reads the authenticated player ID and displayed name from Torn's own page bootstrap. It automatically loads only that account's local ledger. There is no account-picker and no password/API-key collection. If identity cannot be verified, the inventory is locked.
+The helper reads the authenticated player ID and displayed name from Torn's own page bootstrap. It automatically loads only that account's local ledger. There is no account-picker or password collection. A user-supplied optional API key is stored separately for that verified account. If identity cannot be verified, the inventory is locked.
 
-The ledger supports up to 10,000 records per account on the current browser. Browser storage can be cleared by the device, browser settings, private browsing or app-data resets. Export backups regularly if you want to preserve your history.
+The ledger supports up to 10,000 records per account on the current browser. Where available, IndexedDB stores rewards independently of the small localStorage preferences area. Browser storage can be cleared by the device, browser settings, private browsing or app-data resets. There is no inventory import or restore tool; HTML export is a read-only report. Current-event logs can be reconstructed with an accepted key on each device.
 
-### Exporting and transferring inventory
+### Export Inventory HTML
 
-**Desktop:**
+Open Inventory and click **Export Inventory HTML** at the bottom. This downloads a read-only HTML snapshot of the selected event year's displayed totals, bonus cards, live currency balances, market values, item cards and ornaments, with the current panel theme and layout. Both reward and ornament dropdowns open in the report so all cards are included; the original dropdown preferences are unchanged.
 
-1. Open Inventory.
-2. Press **Export account backup (JSON)**.
-3. Save the downloaded JSON file somewhere safe.
+The complete **Optional API | Recommended** section (including account identity, key field, sync status and log diagnostics) is excluded. Live operational controls and transient notices are also excluded; the year and sort selection are displayed without live editing. No API call, upload or inventory change is made. Item and ornament images use Torn image URLs and may need an internet connection when viewing the report. Item Market links remain clickable.
 
-**PDA/mobile fallback:**
-
-1. Open Inventory.
-2. Expand **Copy or paste account backup (mobile fallback)**.
-3. Press **Copy backup**; if clipboard access is blocked, manually copy the selected text.
-4. Keep the JSON in a trusted local file or transfer it privately to your other device.
-
-To import, log in to the **same Torn account** on the destination browser, open Inventory, select the JSON file using **Import same-account backup**, or paste its contents into the mobile backup text area and press **Import pasted backup**.
-
-Confirm the proposed merge. Existing records are preserved; entries with IDs already present are not added again. Imports must have the matching Torn player ID and supported JSON format. The file/text size limit is 3 MB and the entry limit is 10,000. A backup contains locally recorded rewards, account ID/name and account price overrides; it does not contain login credentials or synchronise panel settings.
-
-The script does not perform automatic cross-device sync. Do not use or share backups belonging to other players.
-
-### Clearing inventory
-
-1. Go to Inventory and press **Clear Inventory**.
-2. Read the **Are you sure?** confirmation.
-3. Select **Yes, clear inventory** or **No, keep inventory**.
-
-Clearing permanently removes the currently verified account's local reward history on that browser, not any real items from Torn. Your saved prices, settings and sounds are retained. Export a backup first if needed.
+On PC the browser downloads the HTML file. Torn PDA uses its native download/share handling where enabled. The export is not an inventory backup for re-import and does not affect saved rewards.
 
 ## Combination chest hints
 
@@ -269,7 +252,7 @@ The chest helper automatically appears in the temporary hints panel when a suppo
 ### How to use it
 
 1. Open a combination chest in Torn.
-2. Read **Next best numbers** in the inline panel (initial suggestion is normally `1 · 5 · 9`).
+2. Read **Try** in the inline panel. The opening sequence is always `1 · 2 · 3`, then `4 · 5 · 6`, then `7 · 8 · 9`, unless the chest has already opened.
 3. Set Torn's three digits manually.
 4. Press Torn's **Unlock** button yourself.
 5. The helper records your submitted digits as a new **Check** row and waits for confirmation.
@@ -278,7 +261,7 @@ The chest helper automatically appears in the temporary hints panel when a suppo
 
 ### How the decoder works
 
-It considers 504 possible combinations of three distinct digits from 1–9. No zero or repeated digit is proposed. After a confirmed result, it narrows the remaining codes, choosing a guess that aims to minimise the worst remaining set of candidates.
+It considers 504 possible combinations of three distinct digits from 1–9. No zero or repeated digit is proposed. After each confirmed result, it narrows the remaining codes. After the three opening checks it recommends a code consistent with every confirmed colour. If multiple possible codes remain, it recommends an untried candidate that best separates the remaining possibilities; it does not claim the answer is guaranteed.
 
 | Native feedback | Interpretation |
 | --- | --- |
@@ -292,48 +275,75 @@ The decoder uses the current chest's known feedback, not a secret solution from 
 
 ## Minigame hints
 
-Open **Settings → Mini-game hints**. Enable **Read visible game details automatically** and the relevant helper. Supported hints may appear inline between the game and map list while the game is detected. The chest helper takes priority if a chest is open.
+Open **Settings → Map & controls → Mini-game helpers**. All five helpers are enabled by default and each can be switched on or off independently. Existing individual preferences are retained. Supported hints may appear inline directly below Your NorthStar, above the map while the game is detected. The chest helper takes priority if a chest is open.
 
-The helper reads existing visible game details and supported responses to your ordinary game requests. It never clicks or submits answers on your behalf.
+The helper reads existing visible game details and supported responses to your ordinary game requests. It does not automatically play games. Typocalypse is the sole manual word-entry shortcut: each trusted click enters one currently visible word into the native input field, and Torn handles its ordinary input event.
 
 | Minigame | Assistance | Status |
 | --- | --- | --- |
-| Word Fixer | Unscramble letters using a built-in seasonal word list | Automatic detection and manual input |
-| Hangman | Filter possible words based on known letters and incorrect guesses | Automatic detection and manual input |
-| Typocalypse | Display a detected word queue | Advisory; type each word yourself |
-| Santa Clawz | Display labelled controls and general manual timing guidance | Limited; no guaranteed timing solution |
+| Word Fixer | Unscramble letters using a built-in seasonal word list | Automatic detection |
+| Hangman | Filter possible words based on known letters and incorrect guesses | Automatic detection |
+| Typocalypse | Individual tappable cards for visible words | One word entered per deliberate click or tap |
+| Santa Claws | Blue outlines around pending cat and dog targets; green after a manual click | Advisory image recognition |
 | Garland Assemble | Board orientation guide and 5×5 rotation suggestions when supported data is available | Advisory solver |
-| Gingerbread Men | Separate preference switch | Not fully implemented |
-| Present Pick / Pick your present | Separate preference switch | Not fully implemented |
-| Spin The Wheel | Separate preference switch | Not fully implemented |
-| Coupon Exchange | Separate preference switch | Not fully implemented |
-| Gift Shop | Separate preference switch | Not fully implemented |
 
 ### Word Fixer
 
-Start Word Fixer normally. If the scrambled word is recognised, the helper fills its own hint field and shows possible answers. Otherwise, enter the scrambled letters into **Type scrambled word** in the settings. For example, `tfgi` can suggest `gift`. If multiple matches are shown, choose the one fitting your game. Type the answer in Torn yourself.
+Start Word Fixer normally. If the scrambled word is recognised, the helper shows possible answers automatically. For example, `tfgi` can suggest `gift`. Each possible answer appears on its own high-contrast card in the temporary hints panel. If multiple matches are shown, choose the one fitting your game. Type the answer in Torn yourself.
 
 ### Hangman
 
-Start Hangman normally. The helper attempts to recognise the known letters and wrong guesses. You can also enter a pattern manually (for example, `g_ft`) and wrong letters (for example, `B C D`) in the corresponding settings fields.
+Start Hangman normally. The helper attempts to recognise the known letters and wrong guesses.
 
-Use an underscore or question mark for each unknown letter; spaces separate words in a multi-word phrase. The answer list is based on the built-in vocabulary rather than all possible English words.
+Each matching word or phrase has its own high-contrast card. The answer list is based on the built-in vocabulary rather than all possible English words.
 
 ### Typocalypse
 
-Start the minigame and look for the **Visible word queue** hint. Type the displayed words yourself in Torn. It may not detect the queue when the game's visual structure changes, and it does not auto-type or reveal future unloaded words.
+Start Typocalypse and look for the individual word buttons in the temporary hints panel. Click or tap a word to insert it directly into Torn's own text field. Each intentional click enters exactly one currently visible word and sends one ordinary input event to Torn; no queued typing, timed submissions, keyboard simulation, or additional gameplay requests. If the game or a unique textbox cannot be identified, the shortcut does nothing. The clipboard is not modified.
 
-### Santa Clawz
+### Santa Claws
 
-The helper offers a manual timing reminder and lists available labelled controls when it detects the game. Watch the claw and select the desired prize using Torn's native control. It is not an automated claw controller or precise predictive timer.
+Start the game and manually click the blue-outlined cats and dogs. Each clicked target turns green; this indicates a trusted click, not a guarantee that Torn accepted the answer. The helper reads visible image labels and a supported legacy PNG fingerprint set; unfamiliar artwork may not be correctly recognised. The outline-only guide replaces the inline hints panel and updates as images change. No clicks are performed automatically.
 
 ### Garland Assemble
 
-Start Garland Assemble and allow the helper to read the current board. When supported 5×5 board data is available, it provides instructions such as `Row 2, column 4: rotate 1 time`. Rows and columns are numbered from 1. Follow the instructions manually using Torn's controls.
+Start Garland Assemble and follow the green row and target square directly on Torn’s game board. The helper automatically advances when you have manually rotated the current square the suggested number of times. The inline hint panel, text instructions and settings recalculation control are removed; the green highlights toggle is in Map & controls. If Torn ignores a manual click, the tracked orientation can become out of step. No rotations are performed automatically.
 
-If the data-based solution is unavailable, the visible board guide may show tile symbols and orientations. Use **Recalculate visible garland** to recompute from the last supported board data. Check that instructions fit the current board; puzzle markup and game changes can prevent correct detection.
+Minigame hints are advisory, can be incomplete and may need verification.
 
-The other per-game switches are reserved preferences and are not promises of completed solvers. Minigame hints are advisory, can be incomplete and may need verification.
+Under **Settings → Map & controls → Mini-game helpers**, the two optional appearance settings are also available:
+
+- **Reduce wreath decoration opacity:** Makes supported wreath decoration images less visually intrusive.
+- **Reduce Snowball Shooter visual opacity:** Reduces opacity of supported Snowball Shooter character images without playing the game.
+
+
+## Daily checklist
+
+NorthStar displays a temporary daily checklist directly below **Your NorthStar**, alongside the applicable puzzle hints. It is intended to help you remember your daily activities, not to complete them automatically.
+
+Enable or disable it in **Settings → Map & controls → Show daily checklist (saved API key required)**. The setting is enabled by default and is remembered locally, but the panel only appears when the active Torn account has its own saved API key and at least one task remains incomplete.
+
+| Daily task | Completion evidence |
+| --- | --- |
+| Minigames (0/5 to 5/5) | Five distinct eligible minigame completions; repeated games do not increase the count. |
+| Pick a Present | Confirmed present reward. |
+| Spin the Wheel | Confirmed Christmas Wheel reward. |
+| Santa gifts | Confirmed Santa visit reward, not Santa Claws. |
+
+Confirmed tasks disappear individually. When all four requirements are complete, the checklist hides itself without hiding active chest or minigame hints. Progress persists for the current account and resets on the next **TCT/UTC calendar day** (00:00 TCT), not midnight in your local timezone. Hiding the checklist or forgetting the key does not erase existing progress.
+
+### Log recovery and diagnostics
+
+With an accepted key, the helper uses confirmed category-210 Christmas Town activity logs to identify today's completed activities, including rewards received before opening NorthStar. Current-year inventory checks reuse the existing log request. When you view an older event year, a separate current-day check uses the same authenticated scan and API pacing. This does not change historical inventory totals or introduce scheduled log polling.
+
+If a task is still shown after you collected the reward:
+
+1. Verify the installed version is **1.7.47**, the correct account is detected, and an accepted API key is saved.
+2. Reopen Inventory or reload Christmas Town to trigger a log check. Allow the scan to finish.
+3. Open **Inventory → Optional API | Recommended → Daily checklist log diagnostics**.
+4. Select **Copy daily log diagnostics**, review the copied activity labels and send them to the author if a confirmed reward was not recognised. The diagnostic excludes free-form message text and credentials; do not share your key.
+
+The current release recognises alternate structured activity labels and confirmed reward message formats. The actual live API response may differ from the displayed Torn activity message; unrecognised evidence is not guessed. The three reported real reward messages have been added to regression fixtures, but the user's live API data still needs testing.
 
 ## Map and controls
 
@@ -343,19 +353,16 @@ Open **Settings → Map & controls** to access the following options.
 | --- | --- |
 | Expand map layout | Use a larger map layout; equivalent to the main Bigger Map button. |
 | Clear native map compass, shading and direction letters | Attempts to hide native compass overlay, darkened edges and N/E/S/W labels, while retaining the custom item compass. |
-| Copy map appearance diagnostics | Collects map appearance information for troubleshooting. |
-| Hide helper fog overlays | Hides detected helper fog overlays; does not load hidden map objects. |
 | Show touch D-pad | Enables the optional movable touchscreen direction panel. |
 | Lock D-pad position | Prevents dragging without disabling movement buttons. |
 | D-pad panel style | Chooses one of the ten controller shapes. |
 | D-pad panel size | Changes controller size between 60% and 100%. |
 | D-pad panel opacity | Changes controller transparency between 10% and 100%. |
-| Reduce wreath decoration opacity | Makes supported wreath decorations less visually intrusive. |
-| Reduce Snowball Shooter visual clutter | Reduces supported visual clutter without playing the game. |
 | Show ornament bonuses if visible | Displays ornament bonus information when Torn exposes it. |
+| Show daily checklist (saved API key required) | Enabled by default; show only incomplete daily activities when the active account has a saved key. |
 | Show item types | Enable or disable individual item/NPC categories. |
 | Ring spacing | Adjust highlight spacing around items and NPCs. |
-| Show compass and rings | Enable or disable the custom item compass and item highlights. |
+| Show compass and rings | Enable or disable the custom compass and all item and NPC highlights. |
 | Alert on new target | Enable or disable target-change alerts. |
 | Sound volume | Adjust the alert sound volume. |
 | Reset colours | Restore all eleven highlight colours. |
@@ -367,11 +374,11 @@ Map appearance changes are visual and depend on the game markup. They do not pro
 
 ### Enabling and using the D-pad
 
-1. Open **Settings → Map & controls**.
+1. Open **Settings → Map & controls → D-Pad Settings**.
 2. Tick **Show touch D-pad**.
 3. Hold a direction button to move using Torn's normal directional input.
 4. Release the button to stop sending that held input.
-5. Tap the centre X to hide the D-pad. Enable it again from settings when needed.
+5. Untick **Show touch D-pad** in Map & controls to hide it. All ten designs now have an empty centre.
 
 The eight directions are north, north-east, east, south-east, south, south-west, west and north-west. The diagonal buttons hold two directional keys together; actual diagonal behaviour depends on Torn's handling of those keys. The script releases input when the physical press ends, is cancelled, the controller is hidden, or the page becomes inactive. It has no unattended movement timer, route-following or automatic collection.
 
@@ -434,11 +441,11 @@ The selected theme applies to the script's panels, including inventory and inlin
 
 Use **Reset panel themes** to return inline panels to Torn dark and floating panels to Match inline theme. This also resets custom palette values but does not reset item highlights, alert selections or inventory. The old Classic (original) theme is no longer offered; old selections migrate to Torn dark.
 
-## Saving settings and backups
+## Saving settings
 
 The helper uses browser-local storage for configuration and inventory. Stored preferences include item/NPC colours and filters, sound selections and volume, ring spacing, map options, minigame switches, custom panel palettes and D-pad style/position/size/opacity.
 
-Settings are local to the browser or PDA WebView; inventory is additionally separated by detected Torn ID. The inventory backup transfers rewards and account price overrides only, not the theme/control configuration or public catalog cache. Nothing is automatically synced to a cloud account.
+Settings are local to the browser or PDA WebView. Reward history, saved API keys, selected year, ornament snapshots and daily progress are scoped to the detected Torn account. Inventory uses a dedicated local IndexedDB database where available, with a browser-storage fallback. The log, item and ornament dropdown preferences are remembered locally. Nothing is automatically synced to a cloud account. HTML export is a report, not a restorable backup.
 
 Updates are designed to migrate older defaults while retaining custom settings. Older Classic ding selections were treated as previous defaults in v1.5.8; users can still choose Classic ding manually.
 
@@ -447,15 +454,15 @@ Updates are designed to migrate older defaults while retaining custom settings. 
 The implementation is intended as an assistive, manually operated userscript, not a gameplay bot:
 
 - Item scanning uses locally available active-map DOM elements only.
-- Movement requires physical user input; no automatic walking, routing, collection, chest opening, answer submission or minigame play.
+- Movement requires physical user input; no automatic walking, routing, collection, chest opening, unattended answer submission or minigame play. Typocalypse’s manually clicked word entry performs one native input event per click; no separate submit or automated queue.
 - The script may passively observe supported native game fetch responses while the relevant page is active. It does not issue additional gameplay requests or modify the returned game data.
-- The price catalog request is a fixed public URL hosted on Google Apps Script. No Torn identity, password, API key or reward history is included by the script in that request. Standard network metadata may still be visible to the provider.
-- Desktop userscript HTTP permission and PDA HTTP transport are used for the catalog; the browser fallback omits credentials.
+- Without a saved API key, the price catalog request is a fixed public URL hosted on Google Apps Script. No Torn identity, password, API key or reward history is included by the script in that request. Standard network metadata may still be visible to the provider.
+- Desktop userscript HTTP permission and PDA HTTP transport are used for catalog and official API requests; the browser fallback omits browser credentials. With a saved key, official item prices and category-210 user logs are requested from Torn only. The key is stored locally unencrypted, never sent to the public catalog provider, and omitted from HTML exports and diagnostics.
 - Item thumbnail images use Torn-hosted item image paths.
-- The current account ID/name is read locally to scope inventory; backups remain under the user's control.
-- The script checks active-page/focus state and avoids target alerts and active gameplay processing while the relevant page is inactive. PDA uses recent trusted interaction as an active-session signal.
+- The current account ID/name is read locally to scope inventory; inventory remains local.
+- The script keeps read-only visuals on visible unfocused Christmas Town pages and preserves their last state while hidden. It checks active-page/focus state for target alerts and active gameplay processing. PDA uses recent trusted interaction as an active-session signal.
 
-**This is not an official Torn product or a guarantee of staff approval.** Torn can change its scripting rules, game implementation or event mechanics. Review the current Torn rules and staff guidance before using the script; disable any feature if it is not permitted. No API key is needed for the existing feature set.
+**This is not an official Torn product or a guarantee of staff approval.** Torn can change its scripting rules, game implementation or event mechanics. Review the current Torn rules and staff guidance before using the script; disable any feature if it is not permitted. No API key is needed for ordinary features. The Daily checklist, optional automatic log reconciliation and official item valuations require a saved Torn API key.
 
 ## Troubleshooting
 
@@ -467,12 +474,14 @@ The implementation is intended as an assistive, manually operated userscript, no
 | Compass does not find distant items | The script cannot detect items that Torn has not loaded into the local map. No additional scan radius can override server visibility. |
 | Alerts silent | Enable Alert on new target, raise Sound volume, interact with the page to unlock audio, and try the sound preview. Check media volume and app/browser audio restrictions. |
 | NPC rings missing | Check Santa, Grinch and Other NPCs filters individually. NPC detection depends on native labels and marker appearance. |
-| Native map overlay still visible | Enable Clear native map compass, shading and direction letters. Use **Copy map appearance diagnostics** to report unexpected overlays. |
+| Native map overlay still visible | Enable Clear native map compass, shading and direction letters. Share a screenshot and compatibility diagnostics if unexpected overlays remain. |
 | Inventory locked | Reload the logged-in Torn Christmas Town page. The helper must detect the local player ID from Torn's own bootstrap; it cannot accept a manually selected inventory. |
 | Inventory missing rewards | Check that the game was active and identity detected when the reward was received. Unsupported messages and responses can be missed; merely seeing an item is not a reward. |
 | Prices show Unpriced or update unavailable | Wait for automatic refresh while active. A failed request is retried after the backoff; existing cache may still be used. The third-party service can be unavailable or incomplete. |
-| Backup rejected | Use valid JSON exported by the helper for the exact same Torn ID, within the file/entry limits. Do not edit the player ID to force import. |
-| No chest or minigame hints | Open the supported game normally. For minigames, enable automatic reading and the specific helper. Check native feedback and manual input where supported. |
+| Daily checklist missing | In Map & controls, enable Show daily checklist (saved API key required). Verify a key is saved; the checklist is also hidden if all daily tasks are complete. |
+| Completed daily tasks still shown | Reopen Inventory or reload the page, allow the current-day log check to finish, then use Daily checklist log diagnostics in Optional API to report unmatched activities. |
+| Log reconciliation incomplete | See Last log scan breakdown and Item-by-item log diagnostics. Incomplete scans preserve your existing history; respect rate-limit cooldowns. |
+| No chest or minigame hints | Open the supported game normally. For minigames, enable the specific helper in Map & controls. Check native feedback and manual input where supported. |
 | D-pad cannot be dragged | Untick Lock D-pad position and drag the outer frame rather than a direction button. |
 | D-pad is too small/faint | Increase the size or opacity in Map & controls. If needed, hide and re-enable it via Show touch D-pad. |
 | Settings not saved | Check local storage availability and whether the browser or PDA clears website data. Private browsing and app storage resets can remove preferences and rewards. |
@@ -481,43 +490,37 @@ The implementation is intended as an assistive, manually operated userscript, no
 
 Include:
 
-- Installed version (1.6.0).
+- Installed version (1.7.47).
 - PC browser and script manager, or PDA version and Android device.
 - What you expected and what actually happened.
 - Steps to reproduce, screenshots where appropriate and the helper's compatibility diagnostics.
-- For rendering bugs, the map appearance diagnostics.
 
-Avoid sharing sensitive information, account backups, tokens, or login details. Review diagnostics before posting publicly.
+For missing daily tasks, include the Daily checklist log diagnostics; for missing inventory rewards, include Item-by-item log diagnostics. Avoid sharing sensitive information, API keys, tokens, or login details. Review diagnostics before posting publicly.
 
 ## Release notes and validation
 
-### v1.6.0
+### v1.7.47 — current release
 
-- Rebranded as Christmas Town NorthStar with the inline header **Your NorthStar**.
-- Original NorthStar compass emblem embedded locally in the script; no logo network requests.
-- Existing settings and account-separated reward history preserved.
-- The old repository/update URL is retained for compatibility; publish the new script to that existing URL if you want existing installations to update. The new package filename is Christmas_Town_NorthStar.user.js.
+- Current-day daily log matching runs before inventory decoding and recognises additional structured activity formats and confirmed reward messages.
+- Today's checklist is checked even when a historical inventory year is selected. Current-year requests are reused; there is no scheduled polling.
+- Added **Daily checklist log diagnostics** to the Optional API section.
+- Exact supplied Santa, Christmas Wheel and Pick a Present messages are covered by regression tests. Live authenticated API field formats still need validation.
 
-### v1.5.9
+### Recent improvements
 
-- D-pad opacity slider (10–100%) directly below size.
-- D-pad minimum size increased to 60%; existing smaller preferences migrated.
-- Size and opacity stored locally; all ten layouts retain movement, position locking and dragging.
+| Version | Changes |
+| --- | --- |
+| 1.7.46 | Checklist only appears with a saved API key; clear setting label, defaults on. |
+| 1.7.45 | Added checklist preference and reward-log recovery. |
+| 1.7.44 | Added daily checklist, automatic task removal and midnight TCT reset. |
+| 1.7.43 | NPC rings resized and centred on the actual NPC tile or rendered sprite. |
+| 1.7.42 | Dedicated D-Pad Settings section. |
+| 1.7.41 | Simplified Map & controls; relocated minigame opacity options. |
+| 1.7.40 | Centred inventory summary cards and four-row layout, including HTML reports. |
+| 1.7.38 | Confirmed gift-shop ornament purchases count towards Christmas Bucks spent. |
+| 1.7.37 | Export Inventory HTML replaces Clear Inventory. |
+| 1.7.36 | Renamed Market Value and Average Item Value cards; added key counts by colour. |
+| 1.7.35 and earlier | Historical inventory years, IndexedDB reward storage, official API prices, on-demand log sync, improved puzzle helpers, retained background visuals and PC/PDA compatibility. |
 
-### Recent features retained
 
-- v1.5.8: screenshot-matched alert defaults, reset sounds and D-pad size controls.
-- v1.5.7: 30 themes, Torn dark default, redesigned D-pad styles and eleven default highlight colours.
-- Earlier versions: inline settings and temporary hints, PDA loading improvements, account-separated inventory, automatic price catalog, chest decoder, map options and minigame assistance.
-
-### Validation status
-
-For v1.6.0, the JavaScript syntax, PDA source compatibility checks, eleven simulated desktop/PDA startup and feature scenarios, catalog and chest regression tests, and release ZIP integrity checks passed. Simulated cases do not replace real gameplay testing. Live visual rendering and audio playback on actual PDA devices, and the current live event's reward and puzzle markup, still require user testing.
-
-## Credits
-
-- **Evil_Panda_420** — Christmas Town NorthStar.
-- **Christmas Town Helper+** — Hardy and zstorm; credited reference for the adapted Garland Assemble solver (the source comments identify Helper+ 3.1.5 and its MIT licence) and public price catalog used by the inventory.
-- **Torn** — original game, Christmas Town event and native game interface.
-
-This is an independent tool and is not affiliated with or endorsed by Torn. Third-party code and assets retain their respective rights and terms; this README does not declare a new software licence for the complete project.
+Torn owns the original game and its native game interface. NorthStar is independent and is not affiliated with or endorsed by Torn. Third-party code and assets retain their respective rights and terms.
