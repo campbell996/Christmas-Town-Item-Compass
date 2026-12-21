@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.7.51
+// @version      1.7.52
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -13,7 +13,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.7.51',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='1.7.52',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -1652,7 +1652,7 @@
  #christmastownroot.bftd-map-clear [data-bftd-map-direction]{opacity:0!important}
  #christmastownroot.bftd-map-clear [data-bftd-map-shade-before]::before,
  #christmastownroot.bftd-map-clear [data-bftd-map-shade-after]::after{opacity:0!important}
- #christmastownroot.bftd-map-clear [data-bftd-map-shade="host"]{box-shadow:none!important;background-image:var(--bftd-map-clean-background,none)!important}
+ #christmastownroot.bftd-map-clear [data-bftd-map-shade="host"]{background-image:var(--bftd-map-clean-background,none)!important}
  #christmastownroot.bftd-clean-wreath img[alt='christmas wreath']{opacity:.15!important}
  #christmastownroot.bftd-clean-snowball div[class^='moving-block'] img[alt^='santa']{opacity:.2!important}
  `;
@@ -2097,89 +2097,87 @@
  for(const event of ['blur','pagehide','popstate','hashchange','contextmenu'])window.addEventListener(event,()=>{releaseDirection();finishDpadDrag();});
  window.addEventListener('resize',()=>{finishDpadDrag();refreshDpadPosition();});
  document.addEventListener('visibilitychange',()=>{if(document.hidden){releaseDirection();finishDpadDrag();}});
- // Match viewport-sized decorative compass overlays without changing game visibility,
- // map loading, loaded tiles, movement targets or item detection.
- function mapShadeImage(bg){return /radial-gradient\(|(?:compass|vignette|map[-_]?overlay|map[-_]?mask|map[-_]?shade|map[-_]?navigation)[^/]*\.(?:png|svg|webp|gif)/i.test(String(bg||''));}
+ // Remove only identifiable, already-rendered compass artwork. Never remove
+ // fog, visibility masks, terrain, the world layer or movement hit targets.
+ function mapVisibilityName(value){return /fog|mask|visibility|radius|range|line[-_ ]?of[-_ ]?sight|shroud/i.test(String(value||''));}
+ function isMapDecorationName(value){const name=String(value||'');return !mapVisibilityName(name)&&/compass|navigation[-_ ]?rose|(?:map|compass)[-_ ]?(?:vignette|shade|shading)|(?:^|[ /_-])vignette(?:[._ /-]|$)/i.test(name);}
  function splitMapBackground(value){
   const result=[];let start=0,depth=0,quote='';
-  for(let i=0;i<value.length;i++){const c=value[i];if(quote){if(c===quote&&value[i-1]!=='\\')quote='';continue;}if(c==='"'||c==="'"){quote=c;continue;}if(c==='(')depth++;else if(c===')')depth--;else if(c===','&&depth===0){result.push(value.slice(start,i).trim());start=i+1;}}
+  for(let i=0;i<value.length;i++){const c=value[i];if(quote){if(c===quote&&value[i-1]!=='\\')quote='';continue;}if(c==='"'||c==="'"){quote=c;continue;}if(c==='(')depth++;else if(c===')')depth--;else if(c===','&&!depth){result.push(value.slice(start,i).trim());start=i+1;}}
   result.push(value.slice(start).trim());return result;
  }
- function mapShadeStyle(style){
-  const shadow=String(style.boxShadow||'');
-  return mapShadeImage(style.backgroundImage)||mapShadeImage(style.maskImage)||mapShadeImage(style.webkitMaskImage)
-   ||(shadow.includes('inset')&&/\b(?:[3-9]\d|[1-9]\d{2,})px\b/.test(shadow));
- }
- function isMapDecorationName(name){
-  return /compass|vignette|(?:map|viewport)[-_ ]?(?:overlay|mask|shade|shading|navigation|direction|frame|border)|(?:direction|navigation)[-_ ]?(?:overlay|rose|ring|compass)|radar[-_ ]?(?:overlay|mask)|(?:circle|radial)[-_ ]?(?:mask|overlay|shade)|(?:^|[ _-])(?:mapOverlay|mapMask|mapShadow|mapGradient|mapCompass|compassRose|compassMask)/i.test(name);
- }
- function mapNodeName(el){return [el.id,el.getAttribute('class'),el.getAttribute('src'),el.getAttribute('aria-label')].filter(Boolean).join(' ');}
+ function mapNodeName(el){return [el.id,el.getAttribute('class'),el.getAttribute('src'),el.getAttribute('alt'),el.getAttribute('aria-label')].filter(Boolean).join(' ');}
  function mapDirection(el){return /^(?:N|E|S|W)$/i.test((el.textContent||'').trim())||/^(?:north|east|south|west)$/i.test(el.getAttribute('aria-label')||'');}
  function mapShadeRoots(root){return [...new Set(root.querySelectorAll('.map-overview,.ct-user-wrap .user-map,.user-map-container,[class*="mapOverview" i],[class*="mapViewport" i]'))];}
- function updateMapShading(root){
-  root.classList.toggle('bftd-map-clear',!!townPrefs.clearMapShading);
-  if(!townPrefs.clearMapShading){
-   for(const el of root.querySelectorAll('[data-bftd-map-shade],[data-bftd-map-shade-before],[data-bftd-map-shade-after],[data-bftd-map-direction]')){
-    for(const attr of ['data-bftd-map-shade','data-bftd-map-shade-before','data-bftd-map-shade-after','data-bftd-map-direction'])el.removeAttribute(attr);
-    el.style.removeProperty('--bftd-map-clean-background');
-   }
-   return;
+ function mapNativeMask(style){return [style.maskImage,style.webkitMaskImage].some(v=>v&&v!=='none');}
+ function mapContainsVisibility(el,sensitive){
+  if(el.querySelector(sensitive))return true;
+  for(const child of el.querySelectorAll('*')){
+   if(mapVisibilityName(mapNodeName(child))||mapNativeMask(getComputedStyle(child)))return true;
   }
-  const protectedSelector='#world,.items-layer,.ct-item,.ct-user,.ct-user-wrap,.user-map,[class*="tileLayer" i],[class*="terrain" i],[class*="objectLayer" i],[class*="playerMarker" i]';
-  for(const map of mapShadeRoots(root)){
-   const mr=map.getBoundingClientRect();if(mr.width<140||mr.height<140)continue;
-   const candidates=[map,...map.querySelectorAll(':scope > *, :scope > * > *, :scope > * > * > *, [class*="compass" i], [id*="compass" i], [class*="vignette" i], [class*="overlay" i], [class*="mask" i], [class*="direction" i], [class*="gradient" i], img, svg, svg text, span')];
-   for(const el of new Set(candidates)){
-    if(el.closest('#'+ID+'-compass,#'+ID+'-hints-panel,#'+ID+'-panel,.items-layer,.ct-item,.ct-user')||el.matches('input,textarea,select'))continue;
-    const r=el.getBoundingClientRect(),name=mapNodeName(el),named=/compass|navigation[-_ ]?rose/i.test(name)&&!/fog|mask|visibility|radius|range/i.test(name),style=getComputedStyle(el);
-    const world=el.closest('#world'),host=el===map||el.matches('.map-overview,.user-map-container,[class*="mapOverview" i],[class*="mapViewport" i],#world')||!!el.querySelector(protectedSelector)||!!el.querySelector('#'+ID+'-compass');
-    const big=r.width>=mr.width*.60&&r.height>=mr.height*.60;
-    const inside=r.left>=mr.left-12&&r.right<=mr.right+12&&r.top>=mr.top-12&&r.bottom<=mr.bottom+12;
-    const overlayPos=/absolute|fixed/.test(style.position),sameCenter=Math.abs((r.left+r.right-mr.left-mr.right)/2)<mr.width*.18&&Math.abs((r.top+r.bottom-mr.top-mr.bottom)/2)<mr.height*.18;
-    const edge=Math.min(Math.abs(r.left-mr.left),Math.abs(r.right-mr.right),Math.abs(r.top-mr.top),Math.abs(r.bottom-mr.bottom))<Math.max(35,Math.min(mr.width,mr.height)*.15);
-    // Cardinal letters in map HUDs, including SVG text and directional buttons;
-    // opacity preserves the movement hit areas.
-    if(el!==map&&!host&&mapDirection(el)&&r.width<=70&&r.height<=70&&inside&&edge&&(!world||named||el.matches('svg text'))){el.setAttribute('data-bftd-map-direction','');continue;}
-    if(!big)continue;
-    if(world&&!named&&el!==map)continue;
-    // Full-size pseudo-elements on the HUD or viewport may paint the ring even
-    // when their image URL/class is hashed. Never alter pseudo-elements of tiles.
-    for(const side of ['before','after']){
-     const attr='data-bftd-map-shade-'+side;if(el.hasAttribute(attr))continue;
-     const pseudo=getComputedStyle(el,'::'+side);
-     if(pseudo.content==='none'||pseudo.content==='normal')continue;
-     const pseudoFill=pseudo.backgroundImage!=='none'||pseudo.boxShadow!=='none'||mapShadeImage(pseudo.content);
-     const pw=parseFloat(pseudo.width),ph=parseFloat(pseudo.height);
-     const fills=(pw>=mr.width*.6&&ph>=mr.height*.6)||((pseudo.top==='0px'||pseudo.inset==='0px')&&(pseudo.left==='0px'||pseudo.inset==='0px')&&(pseudo.right==='0px'||pseudo.inset==='0px')&&(pseudo.bottom==='0px'||pseudo.inset==='0px'));
-     if((named||/compass|navigation[-_ ]?rose/i.test(String(pseudo.backgroundImage)+' '+String(pseudo.content)))&&!/fog|mask|visibility|radius|range/i.test(String(pseudo.backgroundImage)+' '+String(pseudo.content))&&fills&&pseudoFill)el.setAttribute(attr,'');
-    }
-    if(host&&el.getAttribute('data-bftd-map-shade')==='overlay')el.removeAttribute('data-bftd-map-shade');
-    if(el.hasAttribute('data-bftd-map-shade'))continue;
-    if(host){
-     if(el===map&&/compass|navigation[-_ ]?rose/i.test(style.backgroundImage)&&!/fog|mask|visibility|radius|range/i.test(style.backgroundImage)){
-      const layers=splitMapBackground(style.backgroundImage||'none').filter(bg=>!/compass|navigation[-_ ]?rose/i.test(bg));
-      el.style.setProperty('--bftd-map-clean-background',layers.join(', ')||'none');el.setAttribute('data-bftd-map-shade','host');
+  return false;
+ }
+ function clearMapMark(el){
+  for(const attr of ['data-bftd-map-shade','data-bftd-map-shade-before','data-bftd-map-shade-after','data-bftd-map-direction'])el.removeAttribute(attr);
+  el.style.removeProperty('--bftd-map-clean-background');
+ }
+ function updateMapShading(root){
+  const marked='[data-bftd-map-shade],[data-bftd-map-shade-before],[data-bftd-map-shade-after],[data-bftd-map-direction]';
+  if(!townPrefs.clearMapShading){root.classList.remove('bftd-map-clear');for(const el of root.querySelectorAll(marked))clearMapMark(el);return;}
+  // Temporarily lift our CSS when reading computed paint, so repeated scans and
+  // native rerenders never mistake our own override for the original artwork.
+  root.classList.remove('bftd-map-clear');
+  const prior=new Set(root.querySelectorAll(marked)),seen=new Set();
+  const owned='#'+ID+'-compass,#'+ID+'-hints-panel,#'+ID+'-panel,[data-bftd-npc-ring]';
+  const world='#world,.items-layer,.ct-item,.ct-user,[class*="tileLayer" i],[class*="terrain" i],[class*="objectLayer" i],[class*="playerMarker" i],canvas';
+  const sensitive='[class*="fog" i],[id*="fog" i],[class*="mask" i],[id*="mask" i],[class*="visibility" i],[id*="visibility" i],[class*="shroud" i],[id*="shroud" i]';
+  const viewport='.map-overview,.ct-user-wrap,.user-map,.user-map-container,[class*="mapOverview" i],[class*="mapViewport" i]';
+  try{
+   for(const map of mapShadeRoots(root)){
+    const mr=map.getBoundingClientRect();if(mr.width<100||mr.height<100)continue;
+    const selector=':scope > *, :scope > * > *, :scope > * > * > *, [class*="compass" i],[id*="compass" i],[class*="vignette" i],[id*="vignette" i],[class*="mapShade" i],[class*="map-shad" i],[class*="navigation" i],[class*="direction" i],img,svg,svg text,span,b,strong,[class*="compass" i] div,[id*="compass" i] div';
+    for(const el of new Set([map,...map.querySelectorAll(selector)])){
+     if(seen.has(el)||el.closest(owned)||el.closest(world)||el.closest(sensitive)||el.matches('input,textarea,select'))continue;
+     const r=el.getBoundingClientRect(),name=mapNodeName(el),style=getComputedStyle(el);
+     if(mapVisibilityName(name)||mapNativeMask(style))continue;
+     const named=isMapDecorationName(name),host=el===map||el.matches(viewport)||!!el.querySelector(world+','+viewport+','+owned);
+     const big=r.width>=mr.width*.55&&r.height>=mr.height*.55;
+     const near=r.left>=mr.left-20&&r.right<=mr.right+20&&r.top>=mr.top-20&&r.bottom<=mr.bottom+20;
+     const center=Math.abs((r.left+r.right-mr.left-mr.right)/2)<mr.width*.25&&Math.abs((r.top+r.bottom-mr.top-mr.bottom)/2)<mr.height*.25;
+     const edge=Math.min(Math.abs(r.left-mr.left),Math.abs(r.right-mr.right),Math.abs(r.top-mr.top),Math.abs(r.bottom-mr.bottom))<Math.max(35,Math.min(mr.width,mr.height)*.18);
+     const ancestor=el.parentElement?.closest('[class*="compass" i],[id*="compass" i],[class*="navigation" i],[class*="vignette" i]');
+     const inCompass=!!ancestor&&!ancestor.closest(sensitive)&&isMapDecorationName(mapNodeName(ancestor));
+     if(!host&&mapDirection(el)&&r.width<=70&&r.height<=70&&near&&(edge||inCompass)){
+      clearMapMark(el);el.setAttribute('data-bftd-map-direction','');seen.add(el);continue;
      }
-     continue;
-    }
-    // Avoid changing rendered game world, tiles, NPCs, loot or actual map canvas.
-    if(el.matches(protectedSelector)||el.querySelector(protectedSelector)||el.closest('[class*="tile" i],[class*="terrain" i]'))continue;
-    if(el.querySelector('input,select,textarea'))continue;
-    const hasDirections=[...el.querySelectorAll('span,div,svg text,b,strong,button')].some(x=>mapDirection(x));
-    const art=el.matches('img,svg')||style.backgroundImage!=='none'||style.boxShadow!=='none'||!!el.querySelector('svg,img');
-    const paint=mapShadeStyle(style)||/circle\(|ellipse\(/i.test(style.clipPath||'')||(/50%/.test(style.borderRadius||'')&&style.boxShadow!=='none');
-    const text=(el.textContent||'').replace(/\s+/g,'').trim(),directionText=/^[NESW]{1,4}$/i.test(text);
-    // A centered viewport-sized passive decoration, isolated from the loaded
-    // world, may be an unnamed SVG/image or hashed React overlay.
-    const passive=style.pointerEvents==='none'||Number(style.opacity)<1&&Number(style.opacity)>0;
-    const nativeWorld=map.querySelector('#world');const aboveWorld=!!nativeWorld&&!world&&!el.contains(nativeWorld)&&((nativeWorld.compareDocumentPosition(el)&Node.DOCUMENT_POSITION_FOLLOWING)!==0||Number(style.zIndex)>0);
-    const fullOverlayArt=aboveWorld&&sameCenter&&overlayPos&&art&&(!text||directionText)&&!el.matches('canvas');
-    const isOverlay=named&&overlayPos&&sameCenter&&art&&(!text||directionText);
-    if(isOverlay){
-     if(el.querySelector('#'+ID+'-compass'))el.setAttribute('data-bftd-map-shade','surface');
-     else el.setAttribute('data-bftd-map-shade','overlay');
+     if(!big||!center)continue;
+     // Read only the named artwork layers; preserve unrelated snow/map textures.
+     const layers=splitMapBackground(style.backgroundImage||'none'),artLayers=layers.filter(isMapDecorationName);
+     const directionText=/^[NESW]{0,4}$/i.test((el.textContent||'').replace(/\s+/g,''));
+     const pure=!host&&!el.querySelector(sensitive+','+world+','+owned+',input,select,textarea')&&directionText;
+     // A named isolated compass can be a relatively positioned image or SVG,
+     // a background, or a group of cardinal letters. It need not be absolute.
+     const art=el.matches('img,svg')||artLayers.length>0||style.backgroundImage!=='none'||style.boxShadow!=='none'||!!el.querySelector('img,svg')||(el.textContent||'').trim().length>0;
+     clearMapMark(el);seen.add(el);
+     if(pure&&named&&art&&!mapContainsVisibility(el,sensitive)){el.setAttribute('data-bftd-map-shade','overlay');continue;}
+     if(artLayers.length){
+      el.style.setProperty('--bftd-map-clean-background',layers.filter(v=>!isMapDecorationName(v)).join(', ')||'none');
+      el.setAttribute('data-bftd-map-shade','host');
+     }
+     for(const side of ['before','after']){
+      const pseudo=getComputedStyle(el,'::'+side);
+      if(pseudo.content==='none'||pseudo.content==='normal'||mapNativeMask(pseudo))continue;
+      const paint=String(pseudo.backgroundImage)+' '+String(pseudo.content);
+      if(mapVisibilityName(paint))continue;
+      const cardinal=/^["']?[NESW]["']?$/.test(String(pseudo.content));
+      const filled=pseudo.backgroundImage!=='none'||pseudo.boxShadow!=='none'||cardinal;
+      if((isMapDecorationName(paint)&&splitMapBackground(pseudo.backgroundImage||'none').every(v=>v==='none'||isMapDecorationName(v)))||(pure&&named&&filled&&!mapContainsVisibility(el,sensitive))||(cardinal&&named))el.setAttribute('data-bftd-map-shade-'+side,'');
+     }
     }
    }
+  }finally{
+   for(const el of prior)if(!seen.has(el))clearMapMark(el);
+   root.classList.add('bftd-map-clear');
   }
  }
  function updateTownAppearance(){if(!active())return;const root=gameRoot();if(root){updateMapShading(root);root.classList.toggle('bftd-map-wide',townPrefs.wideMap);root.classList.remove('bftd-map-fogless');root.classList.toggle('bftd-clean-wreath',townPrefs.cleanWreath);root.classList.toggle('bftd-clean-snowball',townPrefs.cleanSnowball);}
