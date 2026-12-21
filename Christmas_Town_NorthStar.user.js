@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.7.19
+// @version      1.7.20
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -15,7 +15,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.7.19',ID='bftd-ct-v1719',STORE='bftd-ct-inline-v110';
+ var VERSION='1.7.20',ID='bftd-ct-v1720',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -73,7 +73,7 @@
   if(!routeMatches()||!document.body)return null;
   if(!state.panel){
    var panel=document.getElementById(ID+'-panel')||document.createElement('section');
-   panel.id=ID+'-panel';panel.setAttribute('aria-label','Christmas Town NorthStar settings');
+   panel.id=ID+'-panel';panel.setAttribute('data-northstar-version',VERSION);panel.setAttribute('aria-label','Christmas Town NorthStar settings');
    panel.style.cssText='display:block!important;visibility:visible!important;opacity:1!important;box-sizing:border-box;width:100%;max-width:100%;min-width:0;position:relative;clear:both;flex-shrink:0;margin:6px 0 9px;padding:8px 10px;background:#1b2630;border:1px solid #536d7c;border-radius:7px;color:#e8f4fb;font:12px Arial,sans-serif';
    panel.textContent='Christmas Town NorthStar v'+VERSION+' — loading…';state.panel=panel;
   }
@@ -635,7 +635,7 @@
  <p class="cti-muted">Automatically looks up each reward item\u2019s market value. Uses Torn\u2019s official catalog exclusively when a key is saved. The public catalog is used only without a saved key. Values are estimates.</p>
  <div class="cti-controls"><span id="${ID}-catalog-state" class="cti-muted" role="status">Checking saved prices…</span></div>
  <p class="cti-muted">No-key source: public Helper+ spreadsheet catalog. Only the same fixed public catalog is requested; no account details, API keys or reward history are sent. The provider's upstream collection and freshness are not independently verified.</p>
- <details id="${ID}-log-refresh" class="cti-log-refresh" open><summary>Optional API sync &amp; official item values <span id="${ID}-log-summary-state" class="cti-muted"></span></summary>
+ <details id="${ID}-log-refresh" class="cti-log-refresh" open><summary>Optional API sync &amp; official item values <small>v${VERSION}</small> <span id="${ID}-log-summary-state" class="cti-muted"></span></summary>
  <p class="cti-muted"><strong>An API key is not required to use NorthStar.</strong> Without one, rewards are tracked automatically as you play and item values are estimated using the free public catalog.</p>
  <p class="cti-muted"><strong>Why add a key?</strong> NorthStar can check its inventory against your official Torn activity logs to recover missed rewards, correct quantities and remove duplicates. It also switches exclusively to Torn's official item market values.</p>
  <a id="${ID}-log-create-key" class="cti-create-key" href="https://www.torn.com/preferences.php#tab=api?step=addNewKey&amp;title=Christmas%20Town%20NorthStar&amp;user=log&amp;logIds=210&amp;torn=items" target="_blank" rel="noopener noreferrer">Create custom API key &#8599;</a><p class="cti-muted">This opens Torn's key creation page requesting Christmas Town activity logs (user &rarr; log, category 210) and public item data (torn &rarr; items). Review the permissions, copy the key below and select Save Key. A full-access key is not needed. <a href="https://www.torn.com/api.html" target="_blank" rel="noopener noreferrer">Manual key builder</a></p>
@@ -3427,12 +3427,27 @@
   }catch(e){
    if(accountId===account&&readSavedLogKey(account)===key&&logSyncEpoch===epoch){
     catalogError=officialPriceError(e,key);try{localStorage.setItem(messageKey,catalogError);}catch(_){}
-    if(priceRateLimited(e))try{const until=Date.now()+30*60*1000;localStorage.setItem(attemptKey,String(until));const m=readLogSyncMeta(account);localStorage.setItem(LOG_SYNC_ROOT+account,JSON.stringify({...m,rateUntil:until,nextAt:Math.max(Number(m.nextAt)||0,until)}));}catch(_){}
+    if(priceRateLimited(e))try{const until=Date.now()+30*60*1000;localStorage.setItem(attemptKey,String(until));const m=readLogSyncMeta(account);localStorage.setItem(LOG_SYNC_ROOT+account,JSON.stringify({...m,rateUntil:Math.max(Number(m.rateUntil)||0,until),rateSource:'Official item prices'}));}catch(_){}
    }
   }finally{officialBusy=false;catalogStatus();}
  }
  function readLogSyncMeta(account){
   try{const m=JSON.parse(readLocal(LOG_SYNC_ROOT+account)||'{}');return m&&typeof m==='object'?m:{};}catch(_){return {};}
+ }
+ // Older versions could persist a future nextAt without a recorded scan.
+ // Migrate this specific orphaned state once, keeping known successes, actual
+ // attempts, active leases and API rate-limit backoff intact.
+ function recoverLogSchedule(account,meta,now){
+  if(meta.scheduleVersion===2)return meta;
+  if(Number(meta.leaseUntil)>now)return meta;
+  const knownAttempt=Number(meta.attempt?.at)||0,success=Number(meta.lastSuccess)||0;
+  let recovered={...meta,scheduleVersion:2};
+  if(!knownAttempt&&!meta.token&&success>0&&success+LOG_INTERVAL<=now){
+   recovered.nextAt=success+LOG_INTERVAL;
+   recovered.recovery='Recovered legacy schedule with no recorded attempt; next log scan is due.';
+  }
+  try{localStorage.setItem(LOG_SYNC_ROOT+account,JSON.stringify(recovered));}catch(_){return meta;}
+  return recovered;
  }
  function logSyncSummary(text){const el=$('log-summary-state');if(el)el.textContent=text;}
  function renderLogAudit(meta){
@@ -3441,6 +3456,8 @@
   const audit=meta?.audit,attempt=meta?.attempt;
   const lines=[];
   if(Number(meta?.through)>0)lines.push('Last verified through: '+stamp(meta.through));
+  if(meta?.recovery)lines.push(meta.recovery);
+  if(Number(meta?.rateUntil)>Date.now())lines.push('Torn API rate cooldown until '+stamp(meta.rateUntil/1000)+(meta.rateSource?' ('+meta.rateSource+')':''));
   if(attempt){lines.push('Last attempt: '+stamp(attempt.at/1000)+' · '+attempt.phase+' · '+(attempt.pages||0)+' page(s)');if(attempt.error)lines.push(attempt.error);}
   if(audit&&Array.isArray(audit.types)){
    lines.push((audit.complete?'Completed':'Incomplete')+' scan: '+stamp(audit.from)+' to '+stamp(audit.to),audit.logs+' unique logs · '+audit.items+' item units');
@@ -3473,13 +3490,21 @@
   if(!pricePageActive()){logSyncSummary('Waiting for active page');return;}
   let meta=readLogSyncMeta(account);const end=Date.UTC(year,11,31,17)/1000;
   if(Number(meta.leaseUntil)>scanTime){renderLogAudit(meta);logSyncSummary('Sync in progress');logStatus('A log scan is already running on this browser.');return;}
+  meta=recoverLogSchedule(account,meta,scanTime);
   if(meta.token){meta=interruptedLogMeta(meta,'Previous log scan did not finish. Inventory unchanged.');try{localStorage.setItem(LOG_SYNC_ROOT+account,JSON.stringify(meta));}catch(_){}}
 
   renderLogAudit(meta);
   if(!force&&meta.finalYear===year&&meta.logDecoder===3){logSyncSummary('Event synced');logStatus('Final current-year log sync completed.');return;}
-  if(Number(meta.rateUntil)>scanTime||Number(meta.nextAt)>scanTime){if(meta.lastError){logSyncSummary('Sync paused');logStatus(meta.lastError+' Next retry after '+new Date(Math.max(Number(meta.nextAt)||0,Number(meta.rateUntil)||0)).toLocaleTimeString()+'.');}else if(meta.lastSuccess){logSyncSummary('Last successful sync '+new Date(meta.lastSuccess).toLocaleString());logStatus('Logs confirmed through '+new Date((meta.through||0)*1000).toISOString().replace('T',' ').slice(0,19)+' TCT. Next automatic scan after '+new Date(Math.max(Number(meta.nextAt)||0,Number(meta.rateUntil)||0)).toLocaleTimeString()+'. Newer rewards may still be pending.');}else logSyncSummary('Waiting to sync');return;}
+  if(Number(meta.rateUntil)>scanTime){logSyncSummary('Torn API rate cooldown');logStatus('Torn API rate cooldown until '+new Date(Number(meta.rateUntil)).toLocaleString()+'. Last verified inventory retained.');return;}
+  if(Number(meta.nextAt)>scanTime){
+   const due=new Date(Number(meta.nextAt)).toLocaleString();
+   if(meta.lastError){logSyncSummary('Sync paused');logStatus(meta.lastError+' Next retry after '+due+'.');}
+   else if(meta.lastSuccess){logSyncSummary('Last successful sync '+new Date(meta.lastSuccess).toLocaleString());logStatus('Logs confirmed through '+new Date((meta.through||0)*1000).toISOString().replace('T',' ').slice(0,19)+' TCT. Next automatic scan after '+due+'. Newer rewards may still be pending.');}
+   else{logSyncSummary('Waiting to sync');logStatus('Next automatic scan after '+due+'.');}
+   return;
+  }
   const token=String(scanTime)+':'+Math.random().toString(36).slice(2),epoch=logSyncEpoch;
-  const lease={...meta,token,leaseUntil:scanTime+LOG_LEASE,nextAt:scanTime+LOG_INTERVAL,attempt:{at:scanTime,phase:'Verifying key',pages:0,error:''}};
+  const lease={...meta,scheduleVersion:2,token,leaseUntil:scanTime+LOG_LEASE,nextAt:scanTime+LOG_INTERVAL,attempt:{at:scanTime,phase:'Verifying key',pages:0,error:''}};
   try{localStorage.setItem(LOG_SYNC_ROOT+account,JSON.stringify(lease));if(readLogSyncMeta(account).token!==token)return;}
   catch(_){logSyncSummary('Storage unavailable');logStatus('Automatic sync needs browser storage. Live tracking continues.');return;}
   logBusy=true;activeLogLease={account,token};logSyncSummary('Syncing…');renderLogAudit(lease);
@@ -3489,7 +3514,7 @@
   const checkpoint=(phase,error='')=>{
    outcome.attempt={at:scanTime,phase,pages,error};
    try{const m=readLogSyncMeta(account);if(m.token===token)localStorage.setItem(LOG_SYNC_ROOT+account,JSON.stringify({...m,attempt:outcome.attempt,...(outcome.audit?{audit:outcome.audit}:{})}));}catch(_){}
-   if(identityFromPage()?.id===account&&accountId===account)renderLogAudit(outcome);
+   if(identityFromPage()?.id===account&&accountId===account)renderLogAudit({...readLogSyncMeta(account),...outcome});
   };
   try{
    logStatus('Verifying API key ownership and permissions…');requestGuard();
@@ -3541,7 +3566,7 @@
    if(identityFromPage()?.id===account&&accountId===account&&readSavedLogKey(account)===key&&logSyncEpoch===epoch){
     if(autoLogError(e)){logRejectedAccount=account;logRejectedKey=key;try{localStorage.removeItem(LOG_KEY_ROOT+account);}catch(_){}logSyncEpoch++;syncSavedLogKey(true);priceModeChanged();logSyncSummary('Key rejected');logStatus('Saved key rejected; automatic sync stopped. Save a valid key. Live tracking continues.');}
     else{logSyncSummary('Sync paused');outcome.lastError=String(e?.message||'Log sync failed.').split(key).join('[KEY]').replace(/https?:\/\/\S+/g,'[URL]').slice(0,350);logStatus(outcome.lastError+' Retrying when active.');}
-    if([5,8,14].includes(e?.apiCode)||e?.httpStatus===429)outcome.rateUntil=outcome.nextAt=Date.now()+30*60*1000;
+    if([5,8,14].includes(e?.apiCode)||e?.httpStatus===429){outcome.rateUntil=Date.now()+30*60*1000;outcome.rateSource='Christmas Town logs';outcome.nextAt=outcome.rateUntil;}
    }
   }finally{
    try{const m=readLogSyncMeta(account);if(m.token===token)localStorage.setItem(LOG_SYNC_ROOT+account,JSON.stringify({...m,...outcome,leaseUntil:0,token:'',nextAt:Math.max(Number(m.nextAt)||0,scanTime+LOG_INTERVAL,Number(outcome.nextAt)||0)}));}catch(_){}
@@ -3553,7 +3578,7 @@
  $('log-save-key').addEventListener('click',()=>{void saveLogKey();});
  $('log-forget-key').addEventListener('click',forgetLogKey);
  window.addEventListener('storage',e=>{if(e.key===LOG_KEY_ROOT+accountId){logSyncEpoch++;syncSavedLogKey(true);priceModeChanged();void maybeRefreshCatalog();void maybeSyncLogs();}});
- const logSyncTimer=setInterval(()=>void maybeSyncLogs(),30000);
+ const logSyncTimer=setInterval(()=>safeTask('Log sync timer',maybeSyncLogs),15000);
  window.addEventListener('focus',()=>void maybeSyncLogs());
  window.addEventListener('pagehide',releaseLogLease);
  window.addEventListener('pageshow',()=>void maybeSyncLogs());
