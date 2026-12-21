@@ -10,8 +10,6 @@
 // @connect      api.torn.com
 // @connect      script.google.com
 // @connect      script.googleusercontent.com
-// @downloadURL  https://raw.githubusercontent.com/campbell996/Christmas-Town-NorthStar/refs/heads/main/Christmas_Town_NorthStar.user.js
-// @updateURL    https://raw.githubusercontent.com/campbell996/Christmas-Town-NorthStar/refs/heads/main/Christmas_Town_NorthStar.user.js
 // ==/UserScript==
 (function christmasTownLauncher() {
  'use strict';
