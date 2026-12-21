@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.7.54
+// @version      1.7.55
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -13,7 +13,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.7.54',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='1.7.55',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -1543,6 +1543,14 @@
  const toolsDefault={dailyChecklist:true,autoGameHints:true,garlandHints:true,typoHints:true,clawHints:true,showNPCs:true,showSanta:true,showGrinch:true,wideMap:false,clearMapShading:true,joystick:false,dpadLocked:false,dpadPosition:null,dpadStyle:"rounded",dpadSize:100,dpadOpacity:100,wordHints:true,hangmanHints:true,cleanWreath:false,cleanSnowball:false,showStatus:true,gingerbreadHints:true,presentPickHints:true,spinWheelHints:true,couponHints:true,giftShopHints:true,grinchHints:true,npcColor:'#03b1ff',santaColor:'#ff0100',grinchColor:'#58e16f'};
  let toolsStored={};try{toolsStored=JSON.parse(localStorage.getItem(TOOLS_KEY)||'{}')||{};}catch(_){}
  const townPrefs={...toolsDefault,...toolsStored,autoGameHints:true};
+ // The native pseudo-element is cosmetic CSS; enable it independently of
+ // focus, active-map scans, map dimensions and native React remounts.
+ function syncNativeCompassPreference(){
+  const enabled=!!townPrefs.clearMapShading;
+  document.documentElement?.classList?.toggle('bftd-native-compass-clear',enabled);
+  if(!enabled)gameRoot()?.classList?.remove('bftd-map-clear');
+ }
+ syncNativeCompassPreference();
  // Remove the retired fog preference, including previously enabled settings.
  if(Object.prototype.hasOwnProperty.call(townPrefs,'hideFog')){delete townPrefs.hideFog;saveTools();}
  const dpadStyles=['rounded','round','octagon','bevel','shield','arcade','wide','tall','compact','large'];
@@ -1557,7 +1565,7 @@
   for(const key of Object.keys(previous))if(typeof townPrefs[key]==='string'&&townPrefs[key].toLowerCase()===previous[key])townPrefs[key]=toolsDefault[key];
   townPrefs.highlightDefaults157=true;saveTools();
  }
- function saveTools(){try{localStorage.setItem(TOOLS_KEY,JSON.stringify(townPrefs));}catch(_){}}
+ function saveTools(){syncNativeCompassPreference();try{localStorage.setItem(TOOLS_KEY,JSON.stringify(townPrefs));}catch(_){}}
  const toolCss=document.createElement('style');toolCss.id=ID+'-town-css';toolCss.textContent=`
  #${ID}-panel .ct-town{display:none;border-top:1px solid var(--ct-theme-border,#455d6c);padding:10px;background:var(--ct-theme-panel,#202f3c);color:var(--ct-theme-text,#e9f3fa)}
  #${ID}-panel.ct-town-open .ct-town{display:block}
@@ -1704,6 +1712,9 @@
  #${ID}-chest-inline .ct-check-row .ct-number-unavailable{width:25px;height:24px;background:transparent;border:1px solid var(--ct-theme-border,#647481);border-radius:4px;color:inherit}
  #${ID}-chest-inline .ct-check-row small,#${ID}-chest-inline .ct-chest-note{font-size:11px;color:var(--ct-theme-muted,#bed0dc)}
  /* Only native map decoration; keep the item-finder compass and hit areas. */
+ /* Restore the specific native compass artwork selector used in v1.7.40. */
+ #christmastownroot.bftd-map-clear .ct-user-wrap .user-map::before{display:none!important}
+ html.bftd-native-compass-clear #christmastownroot .ct-user-wrap .user-map::before{display:none!important}
  #christmastownroot.bftd-map-clear [data-bftd-map-shade="overlay"]{opacity:0!important}
  #christmastownroot.bftd-map-clear [data-bftd-map-shade="surface"]{background-image:none!important;background-color:transparent!important;box-shadow:none!important;border-color:transparent!important}
  #christmastownroot.bftd-map-clear [data-bftd-map-direction]{opacity:0!important}
