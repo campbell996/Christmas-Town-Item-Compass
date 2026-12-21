@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.7.21
+// @version      1.7.22
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -15,7 +15,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.7.21',ID='bftd-ct-v1721',STORE='bftd-ct-inline-v110';
+ var VERSION='1.7.22',ID='bftd-ct-v1722',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -644,7 +644,7 @@
  <details class="cti-log-refresh"><summary>Christmas Town log types checked</summary><div class="cti-muted">Chest open (legacy), coupon exchange, coupon receive, find item, find key, hat, items, money, ornament, pot deposit item, purchase item, purchase ornament, and reward (legacy). Currency, keys, hats, ornaments and outgoing pot deposits are checked but are not counted as market-valued item rewards.</div></details>
  <p class="cti-muted"><strong>Privacy:</strong> Your key is stored locally for your Torn account, unencrypted, and sent only to Torn. Select Forget Key at any time to stop log syncing and return to free price estimates. Live reward tracking stays enabled.</p>
  <div id="${ID}-log-progress" role="status" aria-live="polite"></div>
- <details class="cti-log-refresh"><summary>Last log scan breakdown</summary><div id="${ID}-log-audit" class="cti-muted" style="white-space:pre-wrap;overflow-wrap:anywhere">No completed scan yet.</div></details></details>
+ <details class="cti-log-refresh"><summary>Last log scan breakdown</summary><div id="${ID}-log-audit" class="cti-muted" style="white-space:pre-wrap;overflow-wrap:anywhere">No completed scan yet.</div><details class="cti-log-refresh"><summary>Item-by-item log diagnostics</summary><p class="cti-muted">Compare the original reward fields with the counted item IDs and quantities. This diagnostic contains only Christmas Town reward fields, not your API key. It does not modify inventory.</p><button type="button" id="${ID}-log-copy-details">Copy item log diagnostics</button><textarea id="${ID}-log-details" readonly rows="10" style="width:100%;box-sizing:border-box;white-space:pre;font:11px monospace" aria-label="Item log diagnostics">Waiting for the next due scan.</textarea></details></details></details>
  <div class="cti-inventory-toolbar"><strong>Items found</strong><label>Sort <select id="${ID}-finds-sort"><option value="total">Total value</option><option value="qty">Quantity</option><option value="unit">Market value</option><option value="name">Name</option></select></label></div>
  <div class="cti-finds-grid" id="${ID}-finds-rows"></div>
  <details id="${ID}-ornaments" class="cti-log-refresh"><summary>Ornaments <span id="${ID}-ornament-count" class="cti-muted"></span></summary>
@@ -3262,7 +3262,14 @@
   }
   // Quantity fields vary between legacy and newer reward logs. Never default
   // an explicitly present but malformed quantity to one.
-  const quantity=(v)=>v?.quantity??v?.qty??v?.amount??v?.count??v?.item_quantity??v?.item_amount??v?.item_count??v?.itemQuantity??v?.itemAmount??v?.itemCount;
+  const qtyKeys=['quantity','qty','amount','count','item_quantity','item_amount','item_count','itemQuantity','itemAmount','itemCount'];
+  let conflictingQty=false;
+  const quantity=(v,strict=false)=>{
+   if(!v||typeof v!=='object')return undefined;
+   const values=qtyKeys.map(k=>v[k]).filter(x=>x!==undefined&&x!==null);
+   if(strict&&values.length>1&&values.some(x=>String(x)!==String(values[0])))conflictingQty=true;
+   return values[0];
+  };
   const nonItem=v=>/^(?:money|cash|christmasbucks|coupons?|ornaments?|snowglobes?|keys?|hats?)$/i.test(String(v?.category||v?.type||'').replace(/\s+/g,''));
   const itemRef=v=>{const id=v?.item_id??v?.itemId??v?.item??v?.id??(v?.category==='tornItems'?v.type:undefined);return id&&typeof id==='object'?id.id??id.item_id??id.itemId:id;};
   const decodeField=v=>{
@@ -3283,14 +3290,14 @@
      if(Array.isArray(v))valid=v.length===2&&add(v[0],v[1])&&valid;
      else if(v&&typeof v==='object'){
       if(nonItem(v)){explicitNonItem=true;continue;}
-      valid=add(itemRef(v),quantity(v)??quantity(v.item)??separate??1)&&valid;
+      valid=add(itemRef(v),quantity(v,true)??quantity(v.item,true)??separate??1)&&valid;
      }else valid=add(v,separate??(amounts===undefined||Array.isArray(amounts)?1:raw.length>1&&Number(amounts)===1?1:0))&&valid;
     }
    }else if(typeof raw==='object'){
     if(nonItem(raw))explicitNonItem=true;
-    else if(itemRef(raw)!==undefined)valid=add(itemRef(raw),quantity(raw)??quantity(raw.item)??quantity(d)??1);
-    else for(const [k,v] of Object.entries(raw))valid=add(k,typeof v==='object'?quantity(v):v)&&valid;
-   }else valid=add(raw,quantity(d)??1);
+    else if(itemRef(raw)!==undefined)valid=add(itemRef(raw),quantity(raw,true)??quantity(raw.item,true)??quantity(d)??1);
+    else for(const [k,v] of Object.entries(raw))valid=add(k,typeof v==='object'?quantity(v,true):v)&&valid;
+   }else valid=add(raw,quantity(d,true)??1);
   }else if(claim){parsedMessage=parseClaimItems(claim);if(parsedMessage===null)valid=false;else for(const r of parsedMessage)valid=add(r.itemId,r.qty)&&valid;}
   else if(typeof d.message==='string'){const rows=parseRewardText(d.message);for(const r of rows)if(r.itemId)valid=add(r.itemId,r.qty)&&valid;}
   if(claim&&raw!==undefined&&raw!==null){
@@ -3299,7 +3306,7 @@
     if(textRows.length!==rowMap.size||textRows.some(r=>rowMap.get(r.itemId)?.qty!==r.qty))return {unsupported:true,rows:[]};
    }else if(!rowMap.size)return {unsupported:true,rows:[]};
   }
-  if(!valid||rowMap.size&&!supported)return {unsupported:true,rows:[]};
+  if(conflictingQty||!valid||rowMap.size&&!supported)return {unsupported:true,rows:[]};
   if(!rowMap.size){
    // Cash, currencies, ornament counts, keys, and activity-only entries are not item grants.
    const nonItemFields=['money','cash','christmas_bucks','christmasBucks','bucks','coupons','ornaments','snow_globes','snowglobes'].some(k=>Object.prototype.hasOwnProperty.call(d,k)&&d[k]!==null&&d[k]!==undefined);
@@ -3316,6 +3323,37 @@
   const bucks=kind==='Christmas Bucks purchase'?Number(claim?.bucks??d.bucks_spent??d.christmas_bucks_spent??d.christmas_bucks??d.bucks??0):0;
   let first=true;
   return {rows:[...rowMap.values()].sort((a,b)=>a.itemId.localeCompare(b.itemId,'en',{numeric:true})).map(r=>{const row={...r,id:'auto:log:'+id+':'+r.itemId,date:new Date(date*1000).toISOString(),source:'auto',bucks:first&&Number.isSafeInteger(bucks)&&bucks>=0&&bucks<=999999?bucks:0};first=false;return row;})};
+ }
+ // Reward-only audit: retain numeric item IDs and quantities, not arbitrary log text, user IDs or credentials.
+ function logRewardDiagnostic(log,result){
+  const keys=['items','received_items','reward_items','rewards','prizes','item','item_id','itemId','reward','quantity','qty','amount','count','item_quantity','item_amount','item_count','itemQuantity','itemAmount','itemCount','quantities','amounts','counts','item_quantities','item_amounts','minigame','game','chest_type','chestType','chest','bucks','coupons','bucks_spent','christmas_bucks_spent'];
+  const nested=new Set([...keys,'id','type','category','name']);
+  const safe=(v,depth=0)=>{
+   if(depth>5)return '[depth limit]';
+   if(typeof v==='number')return Number.isFinite(v)?v:null;
+   if(typeof v==='string'){
+    if(/^\d{1,9}$/.test(v))return v;
+    if(/^[\s]*[\[{]/.test(v)){try{return safe(JSON.parse(v),depth+1);}catch(_){}}
+    return /^(?:tornItems|items?|money|cash|christmasbucks|coupons?|ornaments?|keys?|hats?|bronze|silver|gold|combination|bronzeChest|silverChest|goldChest|combinationChest|santa|presentPick|spinTheWheel)$/i.test(v)?v:'[text omitted]';
+   }
+   if(Array.isArray(v))return v.slice(0,100).map(x=>safe(x,depth+1));
+   if(v&&typeof v==='object'){const o={};for(const [k,x] of Object.entries(v).slice(0,100))if(nested.has(k)||/^\d{1,8}$/.test(k))o[k]=safe(x,depth+1);return o;}
+   return null;
+  };
+  const fields={};for(const k of keys)if(Object.prototype.hasOwnProperty.call(log.data||{},k))fields[k]=safe(log.data[k]);
+  const title=String(log.details?.title||'').toLowerCase().replace(/[^a-z0-9 ()_-]/g,'').slice(0,100);
+  return {ts:Number(log.timestamp),title,fields,rows:result.rows.map(r=>[String(r.itemId),r.qty]),unsupported:!!result.unsupported};
+ }
+ function rewardDiagnosticText(audit){
+  if(!audit||!Array.isArray(audit.rewardDetails))return 'Waiting for the next due scan. No extra API requests are made.';
+  const stamp=t=>new Date(t*1000).toISOString().replace('T',' ').slice(0,19)+' TCT';
+  const lines=['NorthStar reward log diagnostics','Scan: '+stamp(audit.from)+' to '+stamp(audit.to),'Unique logs: '+audit.logs+' | Counted units: '+audit.items,'Only reward data is included; no API key or account ID.'];
+  for(const [i,r] of audit.rewardDetails.entries()){
+   lines.push((i+1)+'. '+stamp(r.ts)+' | '+r.title+' | '+r.rows.reduce((n,x)=>n+x[1],0)+' units'+(r.unsupported?' | UNRECOGNISED':''),
+     '  Counted: '+JSON.stringify(r.rows),'  Source fields: '+JSON.stringify(r.fields));
+  }
+  if(audit.rewardDetailsTruncated)lines.push('Diagnostic truncated after 500 reward logs. Counts still include every verified log.');
+  return lines.join('\n');
  }
  function rebuildLogInventory(old,confirmed,from,to){
   const inWindow=e=>Date.parse(e.date)>=from*1000&&Date.parse(e.date)<=to*1000+999;
@@ -3467,6 +3505,7 @@
    for(const t of audit.types)lines.push(t.title+': '+t.logs+' logs, '+t.qty+' item units'+(t.unknown?' ('+t.unknown+' unrecognised)':'')+(t.fields?' · fields: '+t.fields:''));
   }else lines.push('No completed log breakdown yet.');
   node.textContent=lines.join('\n');
+  const detail=$('log-details');if(detail)detail.value=rewardDiagnosticText(audit);
  }
  function interruptedLogMeta(meta,reason){
   return {...meta,token:'',leaseUntil:0,nextAt:meta.scheduleVersion===3&&!meta.attempt?.logRequests?Math.max(Date.now()+60000,Number(meta.rateUntil)||0):meta.nextAt,lastError:reason,attempt:{...(meta.attempt||{}),at:meta.attempt?.at||Math.max(0,(Number(meta.nextAt)||Date.now())-LOG_INTERVAL),previousPhase:meta.attempt?.phase==='Interrupted'?meta.attempt?.previousPhase:meta.attempt?.phase,phase:'Interrupted',error:reason}};
@@ -3497,7 +3536,7 @@
   meta=recoverLogSchedule(account,meta,scanTime);
 
   renderLogAudit(meta);
-  if(!force&&meta.finalYear===year&&meta.logDecoder===3){logSyncSummary('Event synced');logStatus('Final current-year log sync completed.');return;}
+  if(!force&&meta.finalYear===year&&meta.logDecoder===4){logSyncSummary('Event synced');logStatus('Final current-year log sync completed.');return;}
   if(Number(meta.rateUntil)>scanTime){logSyncSummary('Torn API rate cooldown');logStatus('Torn API rate cooldown until '+new Date(Number(meta.rateUntil)).toLocaleString()+'. Last verified inventory retained.');return;}
   if(Number(meta.nextAt)>scanTime){
    const due=new Date(Number(meta.nextAt)).toLocaleString();
@@ -3524,7 +3563,7 @@
    requestGuard();checkpoint('Requesting key verification');logStatus('Verifying API key ownership and permissions…');
    const info=acceptedInfo||(await apiLogRequest('key/info',{},key,2,requestGuard)).info;guard();verifyLogKeyInfo(info,account);
    checkpoint('Key verified');guard();
-   const found=new Map(),unknown=new Set(),cursors=new Set(),seenLogs=new Map(),byType=new Map();let cursor='',complete=false;
+   const found=new Map(),unknown=new Set(),cursors=new Set(),seenLogs=new Map(),byType=new Map(),rewardDetails=[];let rewardDetailsTruncated=false;let cursor='',complete=false;
    for(let page=0;page<60;page++){
     requestGuard();if(!firstLogAt)firstLogAt=Date.now();logRequests++;checkpoint('Requesting page '+(page+1));logStatus('Scanning Dec 19 09:00–Dec 31 17:00 TCT logs · page '+(page+1)+'…');
     const params={cat:210,limit:100,from:bounds.from,timestamp:Math.floor(Date.now()/1000)};if(cursor)params.nanostamp=cursor;else params.to=bounds.to;
@@ -3541,6 +3580,7 @@
       t.logs++;t.qty+=result.rows.reduce((n,r)=>n+r.qty,0);if(result.unsupported)t.unknown++;
       if(result.unsupported||!result.rows.length){const keys=Object.keys(log.data||{}).filter(k=>/^[a-zA-Z_][a-zA-Z0-9_]{0,40}$/.test(k)).slice(0,20).join(', ');if(keys)t.fields=keys;}
       byType.set(title,t);
+      if(result.rows.length||result.unsupported){if(rewardDetails.length<500)rewardDetails.push(logRewardDiagnostic(log,result));else rewardDetailsTruncated=true;}
      }
      seenLogs.set(String(log.id),fingerprint);for(const r of result.rows)found.set(r.id,r);
     }
@@ -3552,7 +3592,7 @@
     if(!/^\d{1,30}$/.test(next)||cursors.has(next))throw Error('Pagination cursor missing or repeated. No inventory changes made.');
     cursors.add(next);cursor=next;await new Promise(resolve=>setTimeout(resolve,LOG_PAGE_DELAY));
    }
-   outcome.audit={complete:complete&&!unknown.size,from:bounds.from,to:bounds.to,logs:seenLogs.size,items:[...found.values()].reduce((n,r)=>n+r.qty,0),types:[...byType.values()].slice(0,100)};
+   outcome.audit={complete:complete&&!unknown.size,from:bounds.from,to:bounds.to,logs:seenLogs.size,items:[...found.values()].reduce((n,r)=>n+r.qty,0),types:[...byType.values()].slice(0,100),rewardDetails,rewardDetailsTruncated};
    checkpoint('Validating complete scan'); // persist incomplete scan too
    if(!complete)throw Error('Scan limit reached; inventory unchanged.');if(unknown.size)throw Error('Unrecognised reward logs: '+[...unknown].slice(0,5).join('; ')+'. Inventory unchanged.');
    guard();if(!reloadInventory())throw Error('Cannot read inventory.');
@@ -3560,7 +3600,7 @@
    if(!result)throw Error('The rebuild exceeds storage limits. Inventory unchanged.');
    const previous=ledger;ledger=result.entries;if(!saveLedger()){ledger=previous;throw Error('Could not save rebuilt inventory.');}
    for(const [k,v] of pendingRewards)if(v.at<=bounds.to*1000+999)pendingRewards.delete(k);
-   outcome={...outcome,lastError:'',logDecoder:3,lastSuccess:Date.now(),through:bounds.to,finalYear:bounds.to===end&&scanTime>=end*1000+60000?year:0};
+   outcome={...outcome,lastError:'',logDecoder:4,lastSuccess:Date.now(),through:bounds.to,finalYear:bounds.to===end&&scanTime>=end*1000+60000?year:0};
    checkpoint('Completed');renderLedger();void maybeRefreshCatalog();logSyncSummary('Synced');logStatus('Updated from '+seenLogs.size+' Christmas Town logs: '+result.confirmed+' confirmed items.');
 
 
@@ -3581,6 +3621,7 @@
  syncDropdownPreference();syncSavedLogKey(true);
  $('log-save-key').addEventListener('click',()=>{void saveLogKey();});
  $('log-forget-key').addEventListener('click',forgetLogKey);
+ $('log-copy-details').addEventListener('click',async()=>{const el=$('log-details'),btn=$('log-copy-details');if(!el)return;try{await navigator.clipboard.writeText(el.value);btn.textContent='Copied item log diagnostics';}catch(_){try{el.focus();el.select();}catch(_){}btn.textContent='Select and copy the diagnostic text';}});
  window.addEventListener('storage',e=>{if(e.key===LOG_KEY_ROOT+accountId){logSyncEpoch++;syncSavedLogKey(true);priceModeChanged();void maybeRefreshCatalog();void maybeSyncLogs();}});
  const logSyncTimer=setInterval(()=>safeTask('Log sync timer',maybeSyncLogs),15000);
  window.addEventListener('focus',()=>void maybeSyncLogs());
