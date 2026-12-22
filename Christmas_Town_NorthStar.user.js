@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.7.61
+// @version      1.7.62
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -13,7 +13,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.7.61',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='1.7.62',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -1835,7 +1835,8 @@
  #${ID}-chest-inline .ct-check-row{display:flex;align-items:center;gap:5px;padding-top:4px}
  #${ID}-chest-inline .ct-check-row span{min-width:60px}
  #${ID}-chest-inline .ct-check-row .ct-native-number-copy{flex:none;display:inline-flex;align-items:center;justify-content:center;pointer-events:none}
- #${ID}-chest-inline .ct-check-row .ct-number-unavailable{width:25px;height:24px;background:transparent;border:1px solid var(--ct-theme-border,#647481);border-radius:4px;color:inherit}
+ #${ID}-chest-inline .ct-check-row .ct-number-unavailable{width:30px;height:28px;position:static!important;transform:none!important;opacity:1!important;visibility:visible!important;font-weight:700;background:transparent;border:1px solid var(--ct-theme-border,#647481);border-radius:4px;color:inherit}
+ #${ID}-chest-inline .ct-check-review{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0}
  #${ID}-chest-inline .ct-check-row small,#${ID}-chest-inline .ct-chest-note{font-size:11px;color:var(--ct-theme-muted,#bed0dc)}
  /* Only native map decoration; keep the item-finder compass and hit areas. */
  /* Restore the specific native compass artwork selector used in v1.7.40. */
@@ -2585,7 +2586,32 @@
  const fastItemSelector='.items-layer .ct-item,[data-bftd-ct-type]';
  const fastNpcSelector='.ct-user.npc,[data-bftd-npc-type]';
  const fastRingSelector=fastItemSelector+','+fastNpcSelector;
- let fastRingRoot=null,fastRingObserver=null,fastRingFrame=false,fastCompassDirty=false;
+ let fastRingRoot=null,fastRingObserver=null,fastRingFrame=false,fastCompassDirty=false,fastGeometryDirty=false;
+ let fastGeometryObserver=null,fastGeometryNodes=new Set();
+ function nativeGeometryStyle(raw){return String(raw||'').split(';').map(v=>v.trim()).filter(v=>v&&!/^--bftd-/i.test(v)).join(';');}
+ function watchFastGeometry(root){
+  const nodes=new Set();
+  if(root){
+   for(const layer of root.querySelectorAll('.items-layer')){
+    for(let el=layer;el&&el!==root;el=el.parentElement)nodes.add(el);
+   }
+   for(const el of root.querySelectorAll('.items-layer .ct-item,.ct-user:not(.npc)')){
+    nodes.add(el);
+    if(el.matches('.ct-user:not(.npc)'))for(let parent=el.parentElement;parent&&parent!==root;parent=parent.parentElement)nodes.add(parent);
+   }
+  }
+  if(nodes.size===fastGeometryNodes.size&&[...nodes].every(n=>fastGeometryNodes.has(n)))return;
+  fastGeometryObserver?.disconnect();fastGeometryObserver=null;fastGeometryNodes=nodes;
+  if(!nodes.size)return;
+  fastGeometryObserver=new MutationObserver(records=>{
+   if(!active()||!fastRingRoot)return;
+   if(records.some(m=>m.attributeName!=='style'||nativeGeometryStyle(m.oldValue)!==nativeGeometryStyle(m.target.getAttribute('style')))){
+    fastCompassDirty=true;scheduleFastRings();
+   }
+  });
+  for(const el of nodes)fastGeometryObserver.observe(el,{attributes:true,attributeOldValue:true,attributeFilter:['style','class','hidden']});
+ }
+
  const fastItems=new Set(),fastNpcs=new Set();
  function queueFastRingMarker(el){
   if(!el||el.nodeType!==1)return;
@@ -2614,7 +2640,7 @@
   // Bound each frame; a large map replacement cannot introduce one long task.
   let n=0;
   for(const el of fastItems){
-   fastItems.delete(el);if(fastRingRoot.contains(el)){paintFastItemRing(el);fastCompassDirty=true;}
+   fastItems.delete(el);if(fastRingRoot.contains(el)){paintFastItemRing(el);fastCompassDirty=true;fastGeometryDirty=true;}
    if(++n>=32)break;
   }
   const npcs=[];
@@ -2623,6 +2649,7 @@
    if(npcs.length>=8)break;
   }
   if(fastCompassDirty){fastCompassDirty=false;updateCompassFromRings(fastRingRoot);}
+  if(fastGeometryDirty){fastGeometryDirty=false;watchFastGeometry(fastRingRoot);}
   if(npcs.length)markNPCs(npcs);
   scheduleFastRings();
  }
@@ -2646,7 +2673,9 @@
     if(added.length&&added.every(n=>n.nodeType===1&&n.matches?.('[data-bftd-npc-ring]'))&&!removed.length)continue;
     // A collected/removed marked item must also update the pointer even when
     // no replacement marker is inserted. Ignore unrelated native removals.
-    if(removed.some(n=>n.nodeType===1&&(n.matches?.('[data-bftd-ct-type]')||n.querySelector?.('[data-bftd-ct-type]'))))fastCompassDirty=true;
+    if(removed.some(n=>n.nodeType===1&&(n.matches?.('[data-bftd-ct-type]')||n.querySelector?.('[data-bftd-ct-type]')))){fastCompassDirty=true;fastGeometryDirty=true;}
+    const geometrySelector='.items-layer,.ct-user:not(.npc)';
+    if([...added,...removed].some(n=>n.nodeType===1&&(n.matches?.(geometrySelector)||n.querySelector?.(geometrySelector)))){fastGeometryDirty=true;fastCompassDirty=true;}
     collectFastRingNodes(m.target);
     for(const node of added)if(node.nodeType===1)collectFastRingNodes(node,true);
    }
@@ -2657,9 +2686,9 @@
  function watchFastRingRoot(seed=false){
   const root=onRoute()?gameRoot():null;
   if(root!==fastRingRoot){
-   fastRingObserver?.disconnect();fastRingObserver=null;
+   fastRingObserver?.disconnect();fastRingObserver=null;watchFastGeometry(null);
    fastRingRoot?.removeEventListener?.('load',fastRingImageLoaded,true);
-   fastItems.clear();fastNpcs.clear();fastCompassDirty=!!root;fastRingRoot=root;seed=true;
+   fastItems.clear();fastNpcs.clear();fastCompassDirty=!!root;fastGeometryDirty=!!root;fastRingRoot=root;seed=true;
    if(root){
     try{
      fastRingObserver=new MutationObserver(fastRingMutations);
@@ -2669,7 +2698,7 @@
    }
   }
   if(root&&seed&&active()){
-   fastCompassDirty=true;
+   fastCompassDirty=true;fastGeometryDirty=true;
    for(const el of root.querySelectorAll(fastRingSelector))queueFastRingMarker(el);
    scheduleFastRings();
   }
@@ -2686,18 +2715,26 @@
  const allChestCodes=()=>{const out=[];for(let a=1;a<=9;a++)for(let b=1;b<=9;b++)for(let c=1;c<=9;c++)if(a!==b&&a!==c&&b!==c)out.push([a,b,c]);return out;};
  function codeFeedback(answer,guess){return guess.map((digit,i)=>answer[i]===digit?'green':answer.includes(digit)?'orange':'red');}
  let chestCodes=allChestCodes(),guessHistory=[],autoChestNode=null,autoChestSeen=false;
- // Start with three disjoint checks to discover every digit and its position.
+ // Start with disjoint discovery checks; switch to positioning as soon as all digits are known.
  // A pending check is not complete; an unconfirmed completed check never
  // contributes colour constraints or causes an unnecessary repeat.
  const chestOpeningChecks=[[1,2,3],[4,5,6],[7,8,9]];
+ function knownChestDigits(){
+  const found=new Set();
+  for(const rec of guessHistory)if(validChestCode(rec.guess))rec.feedback.forEach((f,i)=>{if(f==='green'||f==='orange')found.add(rec.guess[i]);});
+  return found;
+ }
+ function chestNeedsReview(){return guessHistory.some(g=>!g.pending&&!g.unlocked&&(!validChestCode(g.guess)||!g.feedback.every(Boolean)));}
+
  function nextOpeningCheck(){
   const tried=new Set(guessHistory.filter(g=>!g.pending&&validChestCode(g.guess)).map(g=>g.guess.join('')));
   return chestOpeningChecks.find(code=>!tried.has(code.join('')))||null;
  }
  function chooseChestGuess(){
   if(guessHistory.some(g=>g.unlocked||g.feedback.every(f=>f==='green')))return null;
-  if(!chestCodes.length)return null;
-  const opening=nextOpeningCheck();if(opening)return [...opening];
+  if(!chestCodes.length||guessHistory.some(g=>g.pending)||chestNeedsReview())return null;
+  if(chestCodes.length===1)return [...chestCodes[0]];
+  const opening=nextOpeningCheck();if(opening&&knownChestDigits().size<3)return [...opening];
   const used=new Set(guessHistory.filter(g=>validChestCode(g.guess)).map(g=>g.guess.join('')));
   const possible=chestCodes.filter(code=>!used.has(code.join('')));
   if(!possible.length)return null;
@@ -2720,22 +2757,38 @@
   if(chestHintCacheKey!==hintKey){chestHintCacheKey=hintKey;chestHintCache=chooseChestGuess();}
   const proposed=chestHintCache,suggestion=validChestCode(proposed)?proposed:null,n=chestCodes.length;const opened=guessHistory.some(g=>g.unlocked||g.feedback.every(f=>f==='green'));
   const pending=guessHistory.some(g=>g.pending);
-  const opening=nextOpeningCheck();
-  chestInline.querySelector('.ct-next-code').textContent=opened?'Chest unlocked':pending?'Waiting for result...':suggestion?(opening?'Try: ':n===1?'Code: ':'Try possible code: ')+suggestion.join(' · '):n?'No untried consistent code':'No consistent code';
+  const opening=nextOpeningCheck()&&knownChestDigits().size<3&&n>1;
+  chestInline.querySelector('.ct-next-code').textContent=opened?'Chest unlocked':pending?'Waiting for result...':chestNeedsReview()?'Confirm checked digits / colours':suggestion?(opening?'Try: ':n===1?'Code: ':'Try possible code: ')+suggestion.join(' · '):n?'No untried consistent code':'No consistent code';
   chestInline.querySelector('.ct-chest-count').textContent=n+' possible';
   const log=chestInline.querySelector('.ct-chest-checks');clearChildren(log);
   for(const [i,rec] of guessHistory.entries()){
    const row=document.createElement('div');row.className='ct-check-row';
    const label=document.createElement('span');label.textContent='Check '+(i+1)+':';row.append(label);
    for(let j=0;j<3;j++){
-    const b=document.createElement('div'),visual=rec.visuals?.[j];
-    b.className=(visual?.className||'number___UcBnj')+' ct-native-number-copy'+(visual?'':' ct-number-unavailable');
+    // Never clone Torn's wheel classes: its positioning, opacity and clipping
+    // can hide our history tiles. Independent, readable chips always render.
+    const b=document.createElement('div');
+    b.className='ct-native-number-copy ct-number-unavailable';
     b.textContent=rec.guess[j]??'–';
-    if(visual)for(const [key,value] of Object.entries(visual.styles||{}))b.style.setProperty(key,value,'important');
+    if(rec.feedback[j]){b.style.setProperty('background-color',decColors[rec.feedback[j]]);b.style.setProperty('color','#fff');}
     b.title=rec.feedback[j]||'Native result not yet confirmed';b.setAttribute('aria-label',String(rec.guess[j]??'Unknown')+', '+(rec.feedback[j]||'unconfirmed'));
     row.append(b);
    }
    const status=document.createElement('small');status.textContent=rec.unlocked?'Unlocked':rec.pending?'Waiting for result…':rec.feedback.every(Boolean)?'':'Result unconfirmed';row.append(status);log.append(row);
+   if(!rec.pending&&!rec.unlocked&&(!validChestCode(rec.guess)||!rec.feedback.every(Boolean))){
+    const review=document.createElement('div');review.className='ct-check-review';
+    const ds=[],cs=[];
+    for(let j=0;j<3;j++){
+     const d=document.createElement('select');d.setAttribute('aria-label','Checked digit '+(j+1));
+     const c=document.createElement('select');c.setAttribute('aria-label','Visible colour '+(j+1));
+     for(const v of ['',1,2,3,4,5,6,7,8,9]){const o=document.createElement('option');o.value=String(v);o.textContent=v||'Digit';d.append(o);}
+     for(const v of ['', 'red','orange','green']){const o=document.createElement('option');o.value=v;o.textContent=v||'Colour';c.append(o);}
+     d.value=String(rec.guess[j]??'');c.value=rec.feedback[j]||'';ds.push(d);cs.push(c);review.append(d,c);
+    }
+    const save=document.createElement('button');save.type='button';save.textContent='Confirm visible result';
+    save.addEventListener('click',()=>{if(!active()||!guessHistory.includes(rec))return;const digits=ds.map(d=>Number(d.value)),colors=cs.map(c=>c.value);if(!validChestCode(digits)||!colors.every(c=>['red','orange','green'].includes(c))){setChestNote('Select the three checked digits and their visible colours.');return;}rec.guess=digits;rec.feedback=colors;rec.pending=false;rec.manual=true;if(nativePending?.record===rec)nativePending=null;recomputeChestCodes();updateChest();});
+    review.append(save);log.append(review);
+   }
   }
  }
  function resetChest(){chestCodes=allChestCodes();guessHistory=[];nativePending=null;setChestNote('');updateChest();}
@@ -2795,7 +2848,7 @@
  // Native code and colour feedback are read only. The helper never sets the
  // game's digit wheels or clicks its Unlock button.
  let nativePending=null,chestMissingAt=0;
- const NATIVE_DIGIT_SELECTOR='div.number___UcBnj,div[class^="number___"],div[class*=" number___"]';
+ const NATIVE_DIGIT_SELECTOR='[class^="number___"],[class*=" number___"],[class^="digit___"],[class*=" digit___"]';
  function nodeDigit(el){
   const visibleText=(el.innerText||el.textContent||'').trim();
   const value=el.matches('input,select')?el.value:/^[0-9]$/.test(visibleText)?visibleText:el.getAttribute('aria-valuenow')??visibleText;
@@ -2853,12 +2906,12 @@
  function nativeDigitNodes(node){
   if(!node)return [];
   const native=[...node.querySelectorAll(NATIVE_DIGIT_SELECTOR)].filter(el=>!el.closest('#'+ID+'-hints-panel,#'+ID+'-panel,.ct-native-number-copy,.items-layer')&&isDrawn(el)&&nodeDigit(el)!==null);
-  if(native.length)return selectedNativeNumbers(native,node);
+  if(native.length){const picked=selectedNativeNumbers(native,node);if(picked.length===3)return picked;}
   const query='input,select,[role="spinbutton"],[aria-valuenow],button,span,div,b,strong';
   const btn=unlockControl(node),br=btn?.getBoundingClientRect();
   const eligible=[...node.querySelectorAll(query)].filter(el=>{
    if(el.closest('#'+ID+'-decoder,#'+ID+'-hints-panel,#'+ID+'-panel,.items-layer')||!isDrawn(el)||nodeDigit(el)===null)return false;
-   const r=el.getBoundingClientRect();return r.width>=9&&r.width<=130&&r.height>=9&&r.height<=130&&(!br||r.bottom<=br.top+12);
+   const r=el.getBoundingClientRect();return !!nativeNumberGeometry(el,node)&&r.width>=9&&r.width<=130&&r.height>=9&&r.height<=130&&(!br||r.bottom<=br.top+12);
   });
   // Prefer actual visible value controls, not a wrapper and its duplicate child.
   const items=eligible.filter(e=>!eligible.some(o=>o!==e&&e.contains(o)&&nodeDigit(o)===nodeDigit(e)));
@@ -2879,15 +2932,17 @@
  function classifyNativeColor(value){
   const src=String(value||'').trim().toLowerCase();
   if(/^(?:red|green|orange|yellow)$/.test(src))return src==='yellow'?'orange':src;
+  const image=src.match(/url\([^)]*?[/_-](red|green|orange|yellow)(?=[_.\-/]|\))[^)]*\)/);
+  if(image)return image[1]==='yellow'?'orange':image[1];
   const hits=[];
   for(const m of src.matchAll(/rgba?\(\s*([\d.]+)[, ]+([\d.]+)[, ]+([\d.]+)(?:\s*[,/]\s*([\d.]+))?/g)){
    if(m[4]!==undefined&&Number(m[4])<.15)continue;
    const [r,g,b]=m.slice(1,4).map(Number),hi=Math.max(r,g,b),lo=Math.min(r,g,b);
    if(hi<30||hi-lo<20)continue;
-   if(g>r*1.12&&g>b*1.12)hits.push('green');
-   else if(r>g*1.07&&r>b*1.3&&g>b*1.15&&g>=r*.34)hits.push('orange');
-   else if(r>g*1.15&&r>b*1.12)hits.push('red');
-   else if(r>=g*.9&&g>=r*.7&&b<Math.min(r,g)*.73)hits.push('orange');
+   const hue=((hi===r?60*(g-b)/(hi-lo):hi===g?60*(2+(b-r)/(hi-lo)):60*(4+(r-g)/(hi-lo)))+360)%360;
+   if(hue>=75&&hue<=165&&g>r*1.05&&g>b*1.08)hits.push('green');
+   else if(hue>=18&&hue<=65&&r>=g*.9&&b<Math.min(r,g)*.88)hits.push('orange');
+   else if((hue<18||hue>345)&&r>g*1.1&&r>b*1.1)hits.push('red');
   }
   for(const m of src.matchAll(/#([0-9a-f]{6}|[0-9a-f]{3})(?![0-9a-f])/g)){
    const h=m[1].length===3?m[1].split('').map(x=>x+x).join(''):m[1];
@@ -2914,9 +2969,10 @@
    const raw=[e.getAttribute('data-state'),e.getAttribute('data-feedback'),e.getAttribute('aria-label'),e.title,String(e.className)].filter(Boolean).join(' ').toLowerCase();
    const state=/misplaced|wrong[ _-]?position|incorrect[ _-]?position|part(?:ial|ly)[ _-]?correct|orange|yellow/.test(raw)?'orange':/incorrect|not[ _-]?in[ _-]?code|wrong[ _-]?number|absent|(?:^|\s)(?:red|wrong)(?:___|\b)/.test(raw)?'red':/\bcorrect\b|correct___|correct[ _-]?position|green|right[ _-]?position/.test(raw)?'green':null;
    const sources=[bg,gradient,style.boxShadow];
-   const value=sources.find(v=>classifyNativeColor(v)&&(i===0||v===bg||v===gradient||v===style.boxShadow));
+   for(const pseudo of ['::before','::after'])try{const ps=getComputedStyle(e,pseudo);if(ps.content&&ps.content!=='none'&&ps.content!=='normal'&&ps.display!=='none'&&Number(ps.opacity)!==0)sources.push(ps.backgroundColor,ps.backgroundImage,ps.boxShadow);}catch(_){}
+   const value=[...sources.slice(3),...sources.slice(0,3)].find(v=>classifyNativeColor(v));
    const actual=classifyNativeColor(value);
-   if(state||actual)return {state:state||actual,color:actual===state||!state?value:decColors[state],paint:actual===state||!state?(value===gradient?'background-image':value===bg?'background-color':null):null};
+   if(state||actual)return {state:state||actual,semantic:!!state,color:actual===state||!state?value:decColors[state],paint:actual===state||!state?(value===gradient?'background-image':value===bg?'background-color':null):null};
   }
   return {state:null,color:''};
  }
@@ -2926,8 +2982,7 @@
   if(els.length===3){digits=els.map(nodeDigit);colors=els.map(e=>digitFeedback(e,node));visuals=els.map(captureNumberVisual);}
   else {
    const full=[...node.querySelectorAll('input')].find(e=>isDrawn(e)&&/^\d{3}$/.test(e.value||''));
-   if(!full)return null;
-   digits=String(full.value).split('').map(Number);colors=digits.map(()=>({state:null,color:''}));
+   digits=full?String(full.value).split('').map(Number):[null,null,null];colors=digits.map(()=>({state:null,color:''}));
   }
   const txt=(node.innerText||'').replace(/\s+/g,' ');
   const rootTxt=(gameRoot()?.innerText||'').replace(/\s+/g,' ').slice(0,1800);
@@ -3006,33 +3061,37 @@
    p.record.visuals=snap.visuals;
    if(snap.colors.every(c=>c.state)&&snap.key!==p.before?.key)commitChestResult(p,snap.colors,snap.visuals);
   }
-  p.record.pending=false;p.record.unlocked=true;updateChest();
+  if(validChestCode(p.record.guess)){p.record.feedback=['green','green','green'];recomputeChestCodes();}p.record.pending=false;p.record.unlocked=true;updateChest();
  }
  function syncNativeChest(node){
   const p=nativePending;if(!p)return;
   const now=performance.now(),snap=chestSnapshot(node);
   if(snap){
    if(snap.disabled)p.sawDisabled=true;
+   const consumed=snap.count!==null&&p.before?.count!==null&&p.before?.count!==undefined&&snap.count<p.before.count;
+   if(!validChestCode(p.record.guess)&&validChestCode(snap.digits)&&consumed&&snap.disabled){p.record.guess=[...snap.digits];p.record.visuals=snap.visuals;updateChest();}
    const same=snap.digits.every((d,i)=>d===p.record.guess[i]);
    const changed=!!p.before&&(snap.key!==p.before.key||(snap.count!==null&&p.before.count!==null&&snap.count<p.before.count)||(p.sawDisabled&&!snap.disabled));
    // A decrement by itself is not colour evidence. The rendered feedback must
    // change, unless this exact combination already had confirmed colours.
    const known=guessHistory.some(r=>r!==p.record&&r.guess.every((d,i)=>d===p.record.guess[i])&&r.feedback.every((f,i)=>f&&f===snap.colors[i]?.state));
-   const feedbackChanged=!p.before||snap.key!==p.before.key||known;
+   const feedbackChanged=known||snap.colors.every((c,i)=>{
+    const old=p.before?.colors?.[i];return !!c.state&&(!old?.state||old.state!==c.state||old.color!==c.color||(!old.semantic&&c.semantic));
+   });
    if(same&&(changed||p.resultObserved)){
     if(snap.visuals?.length===3&&p.lastVisualKey!==snap.key&&snap.colors.every(c=>c.state)){
      p.lastVisualKey=snap.key;
      if(p.resultObserved&&snap.colors.every((c,i)=>c.state===p.record.feedback[i]))commitChestResult(p,snap.colors,snap.visuals);
     }
-    if(feedbackChanged&&snap.colors.every(c=>c.state)&&!snap.disabled&&(!p.resultObserved||snap.colors.some((c,i)=>c.state!==p.record.feedback[i]))){
+    if(feedbackChanged&&snap.colors.every(c=>c.state)&&(consumed||(p.sawDisabled&&!snap.disabled)||(!snap.disabled&&p.before?.count==null))&&!p.resultObserved){
      commitChestResult(p,snap.colors,snap.visuals);return;
     }
    }else if(!same&&p.resultObserved){nativePending=null;return;}
   }
-  if(now-p.time>12000){
-   if(p.record.pending){p.record.pending=false;setChestNote('Result not confirmed by Torn\u2019s visible feedback.');updateChest();}
-   nativePending=null;
+  if(p.record.pending&&(now-p.time>12000||(snap&&snap.count!==null&&p.before?.count!=null&&snap.count<p.before.count&&now-p.time>1000))){
+   p.record.pending=false;setChestNote('Confirm the visible digits and colours if Torn feedback could not be read.');updateChest();
   }
+  if(now-p.time>12000)nativePending=null;
  }
  function updateAutoChest(){
   if(!visualPageActive())return;
@@ -3049,7 +3108,11 @@
  // Process native mutation batches immediately. No fixed result delay or polling
  // is needed for ordinary React updates; the timer is only a recovery fallback.
  let chestScanPending=false;
- function scheduleChestScan(){if(!active()||chestScanPending)return;chestScanPending=true;defer(()=>{chestScanPending=false;idleVisual('Chest',updateAutoChest);});}
+ function scheduleChestScan(){if(!active()||chestScanPending)return;chestScanPending=true;
+  const run=()=>{chestScanPending=false;if(active())safeTask('Chest',updateAutoChest);};
+  if(autoChestSeen||nativePending){if(typeof window.requestAnimationFrame==='function')window.requestAnimationFrame(run);else setTimeout(run,16);}
+  else defer(()=>{chestScanPending=false;idleVisual('Chest',updateAutoChest);});
+ }
  let chestObsRoot=null,chestObserver=null;
  function watchChestRoot(){const root=document.body;if(root===chestObsRoot)return;
   if(chestObserver)chestObserver.disconnect();chestObserver=null;chestObsRoot=root;
