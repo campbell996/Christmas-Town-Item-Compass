@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.7.60
+// @version      1.7.61
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -13,7 +13,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.7.60',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='1.7.61',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -420,7 +420,7 @@
  #${ID}-panel .cti-export-zone{border-top:1px solid var(--ct-theme-border,#445b69);padding-top:12px;margin-top:12px;display:flex;align-items:center;gap:9px}
  #${ID}-panel .bftd-note{color:var(--ct-theme-muted,#afc4cf);margin:9px 0 0;line-height:1.4}
  #${ID}-compass{position:fixed;left:5px;top:4px;z-index:10002;pointer-events:none;width:43px;height:43px;display:none;align-items:center;justify-content:center;border:2px solid var(--bftd-compass-color,#ffffff);border-radius:50%;background:var(--ct-theme-panel,#101b27e8);box-shadow:0 2px 8px #0009;color:var(--bftd-compass-color,#ffffff)}
- #${ID}-compass .bftd-needle{display:block;width:28px;height:28px;transform:rotate(0deg);transition:transform .09s linear}
+ #${ID}-compass .bftd-needle{display:block;width:28px;height:28px;transform:rotate(0deg);transition:none}
  #${ID}-compass svg{display:block;width:100%;height:100%}
  .items-layer .ct-item[data-bftd-ct-type]{--bftd-item-color:#ff63c3;--bftd-ring-offset:5px;}
  .items-layer .ct-item[data-bftd-ct-type]::after,#christmastownroot .ct-user[data-bftd-npc-type] [data-bftd-npc-ring]{display:block!important;position:absolute!important;box-sizing:border-box!important;border:3px solid var(--bftd-item-color)!important;border-radius:50%!important;box-shadow:0 0 8px 1px var(--bftd-item-color),inset 0 0 4px var(--bftd-item-color)!important;opacity:1!important;pointer-events:none!important;animation:none!important;transition:none!important;z-index:3!important}
@@ -570,7 +570,7 @@
   else playAlert(true,presetId);
  }
  function ding(type){playAlert(false,settings.itemSounds[type]||defaultItemSounds[type]||'classic');}
- function applyColors(){if(!active())return;const root=gameRoot();if(root)root.style.setProperty('--bftd-ring-offset',settings.ringSize+'px');compass.style.setProperty('--bftd-compass-color','#ffffff');document.querySelectorAll('.items-layer .ct-item[data-bftd-ct-type]').forEach(el=>{const k=el.dataset.bftdCtType;if(settings.colors[k])el.style.setProperty('--bftd-item-color',settings.colors[k]);el.style.setProperty('--bftd-ring-offset',settings.ringSize+'px');});}
+ function applyColors(){if(!active())return;const root=gameRoot();if(root)root.style.setProperty('--bftd-ring-offset',settings.ringSize+'px');compass.style.setProperty('--bftd-compass-color',(settings.enabled&&priorTarget&&settings.colors[priorTarget.dataset.bftdCtType])||'#ffffff');document.querySelectorAll('.items-layer .ct-item[data-bftd-ct-type]').forEach(el=>{const k=el.dataset.bftdCtType;if(settings.colors[k])el.style.setProperty('--bftd-item-color',settings.colors[k]);el.style.setProperty('--bftd-ring-offset',settings.ringSize+'px');});}
  function mountPanel(){
   if(!onRoute()||!document.body){panel.hidden=true;return false;}
   if(!css.isConnected)(document.head||document.documentElement).appendChild(css);
@@ -661,16 +661,7 @@
    if(isDrawn(el)){const p=center(el);candidates.push({el,type,...p});}
   }
   if(!settings.enabled){for(const r of ringUpdates)clearRing(r.el);compass.style.display='none';priorTarget=null;return;}
-  let nearest=null,best=Infinity,position=null;
-  const origins=new Map();
-  for(const item of candidates){
-   const ownLayer=item.el.closest('.items-layer')||layer;
-   if(!origins.has(ownLayer))origins.set(ownLayer,playerPosition(ownLayer));
-   const origin=origins.get(ownLayer);if(!origin)continue;
-   const d=Math.hypot(item.x-origin.x,item.y-origin.y);
-   if(d<best){best=d;nearest=item;position=origin;}
-  }
-  if(!position)position=playerPosition(layer);
+  const {nearest,position}=chooseCompassTarget(candidates,layer);
   // All geometry reads above; only change ring attributes/properties when necessary.
   for(const {el,type} of ringUpdates){
    if(!type){clearRing(el);continue;}
@@ -681,9 +672,51 @@
    if(nearest?.el===el){if(el.dataset.bftdCtNearest!=='true')el.dataset.bftdCtNearest='true';}
    else if(el.hasAttribute('data-bftd-ct-nearest'))el.removeAttribute('data-bftd-ct-nearest');
   }
-  const placed=placeCompass(nearest?.el.closest('.items-layer')||layer);compass.style.display=placed?'flex':'none';
-  if(nearest){if(nearest.el!==priorTarget&&active())ding(nearest.type);priorTarget=nearest.el;const deg=Math.atan2(nearest.y-position.y,nearest.x-position.x)*180/Math.PI;compass.querySelector('.bftd-needle').style.transform=`rotate(${deg}deg)`;compass.style.setProperty('--bftd-compass-color',settings.colors[nearest.type]||'#ffffff');compass.style.opacity='1';compass.title='';}
-  else{priorTarget=null;compass.querySelector('.bftd-needle').style.transform='rotate(0deg)';compass.style.setProperty('--bftd-compass-color','#ffffff');compass.style.opacity='.85';}
+  renderCompassTarget(nearest,position,layer);
+ }
+ function chooseCompassTarget(candidates,layer){
+  let nearest=null,best=Infinity,position=null;
+  const origins=new Map();
+  for(const item of candidates){
+   const ownLayer=item.el.closest('.items-layer')||layer;
+   if(!origins.has(ownLayer))origins.set(ownLayer,playerPosition(ownLayer));
+   const origin=origins.get(ownLayer);if(!origin)continue;
+   const d=Math.hypot(item.x-origin.x,item.y-origin.y);
+   if(d<best){best=d;nearest=item;position=origin;}
+  }
+  return {nearest,position};
+ }
+ function renderCompassTarget(nearest,position,layer){
+  const placed=placeCompass(nearest?.el.closest('.items-layer')||layer),display=placed?'flex':'none';
+  const needle=compass.querySelector('.bftd-needle');
+  const previous=priorTarget;
+  const deg=nearest?Math.atan2(nearest.y-position.y,nearest.x-position.x)*180/Math.PI:0;
+  const transform=`rotate(${deg}deg)`,color=nearest?(settings.colors[nearest.type]||'#ffffff'):'#ffffff',opacity=nearest?'1':'.85';
+  if(compass.style.display!==display)compass.style.display=display;
+  if(needle.style.transform!==transform)needle.style.transform=transform;
+  if(compass.style.getPropertyValue('--bftd-compass-color')!==color)compass.style.setProperty('--bftd-compass-color',color);
+  if(compass.style.opacity!==opacity)compass.style.opacity=opacity;
+  priorTarget=nearest?.el||null;
+  if(nearest&&previous!==priorTarget&&active())ding(nearest.type);
+  if(nearest)compass.title='';
+ }
+ // Only already-painted, enabled item markers are candidates in the fast path.
+ // No item identification, NPC pass, map writes or gameplay requests here.
+ function updateCompassFromRings(root){
+  if(!active()||!root)return;
+  const layer=root.querySelector('.items-layer');
+  if(!layer||!settings.enabled){compass.style.display='none';priorTarget=null;return;}
+  const candidates=[],marked=root.querySelectorAll('.items-layer .ct-item[data-bftd-ct-type]');
+  for(const el of marked){
+   const type=el.dataset.bftdCtType;
+   if(type&&settings.filters[type]!==false&&isDrawn(el))candidates.push({el,type,...center(el)});
+  }
+  const {nearest,position}=chooseCompassTarget(candidates,layer);
+  for(const el of marked){
+   if(nearest?.el===el){if(el.dataset.bftdCtNearest!=='true')el.dataset.bftdCtNearest='true';}
+   else if(el.hasAttribute('data-bftd-ct-nearest'))el.removeAttribute('data-bftd-ct-nearest');
+  }
+  renderCompassTarget(nearest,position,layer);
  }
  // Ledger v1.2.4: page-verified identity, passive explicit reward confirmations and local backup.
  // No gameplay actions or network requests.
@@ -2547,11 +2580,12 @@
   }
  }
  // Render new highlights in the next visual frame, independent of idle
- // compass/minigame scans. This only uses markers Torn has inserted into its DOM.
+ // scans. The compass refreshes in the same frame as newly painted item rings.
+ // This only uses markers Torn has inserted into its DOM.
  const fastItemSelector='.items-layer .ct-item,[data-bftd-ct-type]';
  const fastNpcSelector='.ct-user.npc,[data-bftd-npc-type]';
  const fastRingSelector=fastItemSelector+','+fastNpcSelector;
- let fastRingRoot=null,fastRingObserver=null,fastRingFrame=false;
+ let fastRingRoot=null,fastRingObserver=null,fastRingFrame=false,fastCompassDirty=false;
  const fastItems=new Set(),fastNpcs=new Set();
  function queueFastRingMarker(el){
   if(!el||el.nodeType!==1)return;
@@ -2573,15 +2607,14 @@
   const color=settings.colors[type],offset=settings.ringSize+'px';
   if(el.style.getPropertyValue('--bftd-item-color')!==color)el.style.setProperty('--bftd-item-color',color);
   if(el.style.getPropertyValue('--bftd-ring-offset')!==offset)el.style.setProperty('--bftd-ring-offset',offset);
-  // Nearest-item emphasis and audio remain managed by the idle compass scan.
  }
  function flushFastRings(){
   fastRingFrame=false;
-  if(!active()||!fastRingRoot||gameRoot()!==fastRingRoot){fastItems.clear();fastNpcs.clear();return;}
+  if(!active()||!fastRingRoot||gameRoot()!==fastRingRoot){fastItems.clear();fastNpcs.clear();fastCompassDirty=false;return;}
   // Bound each frame; a large map replacement cannot introduce one long task.
   let n=0;
   for(const el of fastItems){
-   fastItems.delete(el);if(fastRingRoot.contains(el))paintFastItemRing(el);
+   fastItems.delete(el);if(fastRingRoot.contains(el)){paintFastItemRing(el);fastCompassDirty=true;}
    if(++n>=32)break;
   }
   const npcs=[];
@@ -2589,11 +2622,12 @@
    fastNpcs.delete(el);if(fastRingRoot.contains(el))npcs.push(el);
    if(npcs.length>=8)break;
   }
+  if(fastCompassDirty){fastCompassDirty=false;updateCompassFromRings(fastRingRoot);}
   if(npcs.length)markNPCs(npcs);
   scheduleFastRings();
  }
  function scheduleFastRings(){
-  if(fastRingFrame||(!fastItems.size&&!fastNpcs.size)||!active())return;
+  if(fastRingFrame||(!fastItems.size&&!fastNpcs.size&&!fastCompassDirty)||!active())return;
   fastRingFrame=true;
   if(typeof window.requestAnimationFrame==='function')window.requestAnimationFrame(()=>safeTask('Fast map rings',flushFastRings));
   else setTimeout(()=>safeTask('Fast map rings',flushFastRings),16);
@@ -2610,6 +2644,9 @@
     const added=Array.from(m.addedNodes||[]),removed=Array.from(m.removedNodes||[]);
     // Ignore our own attached ring. A native removal is eligible for repair.
     if(added.length&&added.every(n=>n.nodeType===1&&n.matches?.('[data-bftd-npc-ring]'))&&!removed.length)continue;
+    // A collected/removed marked item must also update the pointer even when
+    // no replacement marker is inserted. Ignore unrelated native removals.
+    if(removed.some(n=>n.nodeType===1&&(n.matches?.('[data-bftd-ct-type]')||n.querySelector?.('[data-bftd-ct-type]'))))fastCompassDirty=true;
     collectFastRingNodes(m.target);
     for(const node of added)if(node.nodeType===1)collectFastRingNodes(node,true);
    }
@@ -2622,7 +2659,7 @@
   if(root!==fastRingRoot){
    fastRingObserver?.disconnect();fastRingObserver=null;
    fastRingRoot?.removeEventListener?.('load',fastRingImageLoaded,true);
-   fastItems.clear();fastNpcs.clear();fastRingRoot=root;seed=true;
+   fastItems.clear();fastNpcs.clear();fastCompassDirty=!!root;fastRingRoot=root;seed=true;
    if(root){
     try{
      fastRingObserver=new MutationObserver(fastRingMutations);
@@ -2632,6 +2669,7 @@
    }
   }
   if(root&&seed&&active()){
+   fastCompassDirty=true;
    for(const el of root.querySelectorAll(fastRingSelector))queueFastRingMarker(el);
    scheduleFastRings();
   }
