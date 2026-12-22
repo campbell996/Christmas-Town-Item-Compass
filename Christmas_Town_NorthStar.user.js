@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.7.65
+// @version      1.7.66
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -13,7 +13,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.7.65',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='1.7.66',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -3217,22 +3217,83 @@
   const t=[visibleGameText(node?.querySelector('[class*="title" i],h1,h2,h3,h4')),String(node?.className||'')].join(' ');
   return miniTitleType(t)||(node&&!responseGameFinished?responseGameType:'');
  }
- function legacyPuzzleWidget(){
-  const root=gameRoot();if(!root||!visualPageActive())return null;
-  const nodes=[...root.querySelectorAll('[class*="ctMiniGameWrapper"],[class*="miniGameWrapper"],[class*="miniGame"],[class*="gameWrapper"],[class^="game"] [class^="board"]')];
-  return nodes.find(n=>{const r=n.getBoundingClientRect();return r.width>80&&r.height>45&&getComputedStyle(n).visibility!=='hidden'&&getComputedStyle(n).display!=='none';})||null;
+ // The player-visible native controls observed in Torn:
+ // Word Fixer: li[aria-roledescription="sortable"]; Hangman: li.cell___...
+ function puzzleScopes(node){
+  return [...new Set([node,gameLeftPanel(),gameRoot()].filter(n=>n&&visibleMiniNode(n)))];
+ }
+ function visiblePuzzleCell(el){
+  if(!visibleMiniNode(el))return false;
+  const r=el.getBoundingClientRect(),v=window.visualViewport;
+  const left=v?.offsetLeft||0,top=v?.offsetTop||0,right=left+(v?.width||window.innerWidth),bottom=top+(v?.height||window.innerHeight);
+  if(r.left<left-1||r.right>right+1||r.top<top-1||r.bottom>bottom+1)return false;
+  for(let p=el.parentElement;p;p=p.parentElement){
+   const st=getComputedStyle(p);if(st.display==='none'||st.visibility==='hidden'||Number(st.opacity)===0)return false;
+   const clip=p.getBoundingClientRect();
+   if(/hidden|clip|scroll|auto/.test(st.overflowX||st.overflow||'')&&(r.left<clip.left-1||r.right>clip.right+1))return false;
+   if(/hidden|clip|scroll|auto/.test(st.overflowY||st.overflow||'')&&(r.top<clip.top-1||r.bottom>clip.bottom+1))return false;
+  }
+  return true;
+ }
+ function nativePuzzleLists(node,selector){
+  const groups=new Map();
+  for(const scope of puzzleScopes(node))for(const cell of scope.querySelectorAll(selector)){
+   if(!visiblePuzzleCell(cell)||!cell.parentElement||cell.closest?.('[class*="keyboard" i],[class*="alphabet" i],.map-overview,#world,.items-layer'))continue;
+   const parent=cell.parentElement; if(groups.has(parent))continue;
+   // Count only complete, visible sibling lists; never infer off-screen clues.
+   const siblings=[...parent.children].filter(n=>n.matches?.(selector));
+   if(siblings.length<1||siblings.length>35||siblings.some(n=>!visiblePuzzleCell(n)))continue;
+   const ordered=siblings.map(n=>({n,r:n.getBoundingClientRect()})).sort((a,b)=>a.r.left-b.r.left);
+   const r=ordered[0].r;
+   if(ordered.some((x,i)=>Math.abs(x.r.top-r.top)>Math.max(4,r.height*.30)||i&&x.r.left<ordered[i-1].r.right-3))continue;
+   groups.set(parent,{parent,cells:ordered.map(x=>x.n),left:r.left,top:r.top,height:r.height,width:r.width,right:ordered[ordered.length-1].r.right});
+  }
+  return [...groups.values()];
+ }
+ function nativeWordFixerClue(node){
+  const selector='li[aria-roledescription="sortable"],[role="button"][aria-roledescription="sortable"]';
+  const rows=nativePuzzleLists(node,selector).map(row=>({...row,text:row.cells.map(n=>visibleGameText(n)).join('')}));
+  const valid=rows.filter(r=>r.cells.length>=3&&r.cells.every(n=>/^[a-z]$/i.test(visibleGameText(n))));
+  valid.sort((a,b)=>b.cells.length-a.cells.length||b.width*b.height-a.width*a.height);
+  return valid[0]?.text||'';
+ }
+ function nativeHangmanPattern(node){
+  const selector='li[class^="cell"],li[class*=" cell"]';
+  const groups=nativePuzzleLists(node,selector).map(row=>{
+   const glyphs=row.cells.map(n=>{const t=visibleGameText(n);return /^[a-z]$/i.test(t)?t:/^[_? -]*$/.test(t)?'_':null;});
+   return {...row,glyphs,pattern:glyphs.join(''),blanks:glyphs.filter(g=>g==='_').length};
+  }).filter(r=>r.glyphs.every(Boolean));
+  // Alphabet controls are normally buttons; additionally reject ordered
+  // alphabet rows and prefer a row containing unrevealed answer slots.
+  const valid=groups.filter(r=>r.glyphs.length>=1&&(!/^[a-z]+$/i.test(r.pattern)||!('ABCDEFGHIJKLMNOPQRSTUVWXYZ'.includes(r.pattern.toUpperCase())&&r.pattern.length>=3)));
+  const ranked=valid.filter(r=>r.blanks>0||r.glyphs.length>=3&&/word|answer|pattern/i.test(String(r.parent.className||''))).sort((a,b)=>b.blanks-a.blanks||b.glyphs.length-a.glyphs.length||a.top-b.top);
+  const best=ranked[0];if(!best)return '';
+  const aligned=valid.filter(r=>Math.abs(r.top-best.top)<Math.max(4,best.height*.3)&&Math.abs(r.width-best.width)<Math.max(5,best.width*.35)&&Math.abs(r.height-best.height)<Math.max(5,best.height*.35)).sort((a,b)=>a.left-b.left);
+  const nonoverlap=[];for(const r of aligned)if(!nonoverlap.some(p=>r.left<p.right-2&&r.right>p.left+2))nonoverlap.push(r);
+  return nonoverlap.map(r=>r.pattern).join(' ');
  }
  function observeWordGame(node){
-  const values=[...node.querySelectorAll('[class*="word" i],[class*="scrambl" i],[class*="jumbl" i]')]
-   .filter(n=>!n.querySelector('input,button')&&n.children.length===0)
-   .map(n=>visibleGameText(n)).filter(s=>/^[a-z -]{3,35}$/i.test(s));
-  const candidate=values.sort((a,b)=>b.length-a.length)[0];
-  if(candidate){const field=town.querySelector('#'+ID+'-jumble');if(field.value!==candidate){field.value=candidate;updateWordHint();}}
+  // Keep original matching/answer cards, read the real DnD letter order first.
+  let candidate=nativeWordFixerClue(node);
+  if(!candidate)for(const scope of puzzleScopes(node)){
+   const values=[...scope.querySelectorAll('[class*="scrambl" i],[class*="jumbl" i],[class*="word" i]')].filter(n=>visiblePuzzleCell(n)&&!n.querySelector('input,button')&&!n.children.length).map(visibleGameText).filter(v=>/^[a-z -]{3,35}$/i.test(v)&&!/^(?:word fixer|scrambled word|enter word|you |drag |level |time )/i.test(v));
+   if(values.length){candidate=values.sort((a,b)=>b.length-a.length)[0];break;}
+  }
+  const field=town.querySelector('#'+ID+'-jumble');
+  if(field.value!==candidate){field.value=candidate;updateWordHint();}
+  runtime.minigameClue=candidate||'No visible sortable letter cards';
  }
  function observeHangman(node){
-  const nodes=[...node.querySelectorAll('[class*="letter" i],[class*="word" i],[class*="position" i]')];
-  const one=nodes.filter(n=>n.children.length===0).map(n=>visibleGameText(n)).filter(x=>/^[a-z_?]$/i.test(x));
-  if(one.length>=3&&one.length<=35){const pattern=one.join('').replace(/\?/g,'_');const field=town.querySelector('#'+ID+'-hang-pattern');if(field.value!==pattern){field.value=pattern;updateHangHint();}}
+  let pattern=nativeHangmanPattern(node);
+  // Legacy named slots remain supported, but never count alphabet controls.
+  if(!pattern)for(const scope of puzzleScopes(node)){
+   const slots=[...scope.querySelectorAll('[class*="letter" i],[class*="position" i]')].filter(n=>visiblePuzzleCell(n)&&!n.children.length&&!n.closest?.('button,[role="button"],[class*="keyboard" i],[class*="alphabet" i]'));
+   const chars=slots.map(n=>{const t=visibleGameText(n);return /^[a-z]$/i.test(t)?t:/^[?_]*$/.test(t)?'_':null;});
+   if(chars.length>=3&&chars.length<=35&&chars.every(Boolean)&&chars.includes('_')){pattern=chars.join('');break;}
+  }
+  const field=town.querySelector('#'+ID+'-hang-pattern');
+  if(field.value!==pattern){field.value=pattern;updateHangHint();}
+  runtime.minigameClue=pattern||'No visible Hangman answer cells';
  }
  function typoGameScope(node){
   return node?.closest?.('[class*="ctMiniGameWrapper"],[class*="miniGameWrapper"]')||node;
@@ -3398,7 +3459,6 @@
   let node=gameWidget(),type=getActiveTitle(node);
   if(!node&&(type==='typo'||responseGameType==='typo'&&!responseGameFinished)){node=nativeTypoBoard(null);if(node)type='typo';}
   if(!node&&type)node=gameLeftPanel()||gameRoot();
-  if(['word','hang','garland'].includes(type))node=legacyPuzzleWidget()||node;
   const status=town.querySelector('#'+ID+'-game-status');
   runtime.minigameClue='';runtime.minigame=(type||'not detected')+'; native region '+(node?'found':'not found')+'; enabled '+(type?!!townPrefs[{word:'wordHints',hang:'hangmanHints',typo:'typoHints',garland:'garlandHints',claw:'clawHints'}[type]]:false);
   status.textContent=type?('Detected: '+({word:'Word Fixer',hang:'Hangman',typo:'Typocalypse',garland:'Garland Assemble',claw:'Santa Clawz'}[type])):'No supported minigame visible.';
@@ -3414,10 +3474,9 @@
   if(type!=='garland'){clearGarlandGuide();if(lastGameSignature==='garland')resetGarlandGuide();}lastGameSignature=type;
   if(type==='word'&&townPrefs.wordHints)observeWordGame(node);
   if(type==='hang'&&townPrefs.hangmanHints&&!hangResponsePattern)observeHangman(node);
-  if(type==='word'||type==='hang')runtime.minigameClue=town.querySelector('#'+ID+'-'+(type==='word'?'jumble':'hang-pattern')).value||'No recognised visible clue (v1.7.57 reader)';
   if(type==='typo')observeTypocalypse(node);
   if(type==='claw'){observeClaw(node);liveHints.hidden=true;syncHelperSlot();return;}
-  if(type==='garland'){const grid=renderedGarlandGrid(node);if(grid){const topology=JSON.stringify([grid.ends,grid.tails.map(row=>row.map(t=>t?.imageName||null))]);if(topology!==lastGarlandTopology){lastGarlandTopology=topology;void solveGarlandData(grid);}else if(lastGarlandSolution){guideRotations.clear();refreshGarlandGuide(node);}}else {clearGarlandGuide();}runtime.garlandStatus=garlandView().textContent;liveHints.hidden=true;syncHelperSlot();return;}
+  if(type==='garland'){const grid=renderedGarlandGrid(node);if(grid){const topology=JSON.stringify([grid.ends,grid.tails.map(row=>row.map(t=>t?.imageName||null))]);if(topology!==lastGarlandTopology){lastGarlandTopology=topology;void solveGarlandData(grid);}else if(lastGarlandSolution){seedGarlandRotations(grid);refreshGarlandGuide(node);}}else {clearGarlandGuide();}runtime.garlandStatus=garlandView().textContent;liveHints.hidden=true;syncHelperSlot();return;}
   const field={word:'word-answer',hang:'hang-answer',typo:'typo',garland:'garland',claw:'claw'}[type];
   const answer=town.querySelector('#'+ID+'-'+field)?.textContent||'Waiting for visible game clues…';
   const label={word:'Word Fixer',hang:'Hangman',typo:'Typocalypse',garland:'Garland Assemble',claw:'Santa Clawz'}[type];
@@ -4108,7 +4167,7 @@
  let lastGarlandTopology='';
  function renderedGarlandGrid(node){
   if(!active())return null;
-  const m=mapGarlandBoard(node);if(!m)return null;
+  const m=mapGarlandBoard(node);if(!m){garlandView().textContent='Native 5×5 board not located';return null;}
   const visible=el=>isDrawn(el)&&!el.closest('[hidden],[aria-hidden="true"],[inert]');
   const label=el=>[el.className?.baseVal||el.className,el.getAttribute('src'),el.getAttribute('alt'),el.getAttribute('title'),getComputedStyle(el).backgroundImage].join(' ').toLowerCase();
   const shape=tile=>{
@@ -4120,14 +4179,31 @@
   const tails=[];
   for(const row of m.cells){const cells=[];for(const tile of row){
    if(!visible(tile))return null;const k=shape(tile);
-   if(!k){if(/(?:empty|blank|blocked)/i.test(label(tile))||(!tile.querySelector('img,svg')&&getComputedStyle(tile).backgroundImage==='none'&&!tile.textContent.trim()&&!tile.children.length)){cells.push(null);continue;}return null;}
-   const a=k==='cross'?0:readGarlandRotation(tile);if(a===null)return null;
+   if(!k){if(/(?:empty|blank|blocked)/i.test([tile,...tile.querySelectorAll('img,svg,[style]')].filter(visible).map(label).join(' '))||(!tile.querySelector('img,svg')&&getComputedStyle(tile).backgroundImage==='none'&&!tile.textContent.trim()&&!tile.children.length)){cells.push(null);continue;}garlandView().textContent='Unrecognised visible tile at row '+(tails.length+1)+', column '+(cells.length+1);return null;}
+   const a=k==='cross'?0:readGarlandRotation(tile);if(a===null){garlandView().textContent='Waiting for visible tile rotation';return null;}
    cells.push({imageName:k,rotation:a,connections:connections(k,a)});
   }tails.push(cells);}
   const board=m.board.getBoundingClientRect(),ends=[];
+  // Torn renders entrance.png INSIDE a regular rotating tile, in addition
+  // to its angle/straight image. Keep that tile in tails and attach the
+  // visible entrance to its actual boundary, exactly as the legacy solver
+  // expects. The entrance image is not a separate blank or piece.
+  for(let row=0;row<5;row++)for(let col=0;col<5;col++){
+   const tile=m.cells[row][col];
+   const markers=[...tile.querySelectorAll('img')].filter(el=>visible(el)&&/(?:^|\/)entrance(?:[_-][a-z0-9]+)?\.(?:png|gif|webp|svg)(?:[?#]|$)/i.test(el.getAttribute('src')||''));
+   if(!markers.length)continue;
+   if(markers.length!==1||!tails[row][col]){garlandView().textContent='Ambiguous entrance tile '+(row+1)+','+(col+1);return null;}
+   const sides=[...(row===0?['t']:[]),...(row===4?['b']:[]),...(col===0?['l']:[]),...(col===4?['r']:[])];
+   let side=sides.length===1?sides[0]:null;
+   // Confirm corners only when the visible entrance rotation identifies an
+   // outward edge. Base entrance points left (270° is the observed bottom).
+   if(!side&&sides.length===2){const im=markers[0],st=getComputedStyle(im),angle=rotationDegrees(st.transform)??rotationDegrees(im.style?.transform);if(angle!==null&&Math.abs(angle-Math.round(angle/90)*90)<2){const d=['l','t','r','b'][((Math.round(angle/90)%4)+4)%4];if(sides.includes(d))side=d;}}
+   if(!side){garlandView().textContent='Entrance is not on a confirmed board edge';return null;}
+   ends.push({position:[row,col],side});
+  }
   const endpointNodes=[...m.board.parentElement.querySelectorAll('img,svg,[class]')].filter(el=>visible(el)&&!m.cells.some(row=>row.some(tile=>tile.contains(el)))&&/(?:^|[^a-z])(?:end(?:point)?|start(?:point)?|plug|socket)(?:[^a-z]|$)/i.test(label(el)));
-  const seen=new Set();
-  for(const el of endpointNodes){
+  const seen=new Set(ends.map(e=>e.position.join(',')+e.side));
+  for(const el of ends.length===2?[]:endpointNodes){
    const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
    const sides=[['l',Math.abs(x-board.left)],['r',Math.abs(x-board.right)],['t',Math.abs(y-board.top)],['b',Math.abs(y-board.bottom)]].sort((a,b)=>a[1]-b[1]),side=sides[0][0];
    const col=Math.max(0,Math.min(4,Math.floor((x-board.left)/board.width*5))),row=Math.max(0,Math.min(4,Math.floor((y-board.top)/board.height*5)));
@@ -4135,6 +4211,7 @@
    const position=side==='l'?[row,0]:side==='r'?[row,4]:side==='t'?[0,col]:[4,col],key=position.join(',')+side;
    if(!seen.has(key)){seen.add(key);ends.push({position,side});}
   }
+  if(ends.length!==2)garlandView().textContent='Visible board: expected two entrances, found '+ends.length;
   return ends.length===2?{tails,ends}:null;
  }
  function isGarlandGrid(g){return !!(g&&Array.isArray(g.tails)&&g.tails.length===5&&g.tails.every(r=>Array.isArray(r)&&r.length===5)&&Array.isArray(g.ends)&&g.ends.length===2);}
@@ -4145,18 +4222,22 @@
  }
  function resetGarlandGuide(){lastGarlandTopology='';clearGarlandGuide();garlandGeneration++;lastGarlandData=null;lastGarlandSolution=null;lastGarlandKey='';garlandBusy=false;guideBoard=null;guideSamples.clear();guideRotations.clear();}
  function mapGarlandBoard(node){
-  // Only the current visible native 5x5 fixed-size board, not arbitrary game tiles.
-  const board=node.querySelector('[class^="fixedSizeBoard"],[class*=" fixedSizeBoard"]');
-  if(!board||!isDrawn(board))return null;
-  const rows=[...board.querySelectorAll('[class^="tileRow"],[class*=" tileRow"]')].filter(isDrawn);
-  if(rows.length!==5)return null;
-  const cells=rows.map(row=>[...row.querySelectorAll('div[class^="tile"],div[class*=" tile"]')].filter(el=>{
-   if(el===row||el.closest('[class^="tileRow"],[class*=" tileRow"]')!==row)return false;
-   const parent=el.parentElement?.closest('div[class^="tile"],div[class*=" tile"]');
-   return !parent||parent===row||!row.contains(parent);
-  }));
-  if(cells.some(row=>row.length!==5))return null;
-  return {board,rows,cells};
+  if(!node)return null;
+  const boardSelector='[class^="fixedSizeBoard"],[class*=" fixedSizeBoard"]',rowSelector='[class^="tileRow"],[class*=" tileRow"]',tileSelector='div[class^="tile"],div[class*=" tile"]';
+  const scopes=[...new Set([node,typeof gameLeftPanel==='function'?gameLeftPanel():null,typeof gameRoot==='function'?gameRoot():null].filter(Boolean))];
+  const boards=[];
+  for(const scope of scopes){if(scope.matches?.(boardSelector))boards.push(scope);boards.push(...scope.querySelectorAll(boardSelector));}
+  for(const board of [...new Set(boards)]){
+   if(!isDrawn(board)||board.closest?.('[hidden],[aria-hidden="true"],#world,.items-layer'))continue;
+   const rows=[...board.querySelectorAll(rowSelector)].filter(isDrawn);
+   if(rows.length!==5)continue;
+   const cells=rows.map(row=>[...row.querySelectorAll(tileSelector)].filter(el=>{
+    if(el===row||el.closest(rowSelector)!==row)return false;
+    const parent=el.parentElement?.closest(tileSelector);return !parent||parent===row||!row.contains(parent);
+   }));
+   if(cells.every(row=>row.length===5))return {board,rows,cells};
+  }
+  return null;
  }
  function rotationDegrees(value){
   const text=String(value??'').trim();if(!text||text==='none')return null;
@@ -4171,7 +4252,7 @@
   if(!tile||!isDrawn(tile))return null;
   // Prefer actual rotation on the garland image/inner element; a tile wrapper
   // may itself have an unrelated translate() or identity transform.
-  const nodes=[...tile.querySelectorAll('img,[style]'),tile];
+  const nodes=[...tile.querySelectorAll('img,[style]'),tile].filter(n=>!/(?:^|\/)entrance(?:[_-][a-z0-9]+)?\.(?:png|gif|webp|svg)(?:[?#]|$)/i.test(n.getAttribute('src')||''));
   let hasImage=false,unreadable=false;
   const angles=[];
   for(const el of nodes){
