@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.9.3
+// @version      1.9.5
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -13,7 +13,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.9.3',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='1.9.5',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -3376,6 +3376,7 @@
  }
  function wordFixerCellVisible(el){return isPDA?renderedHangmanCell(el):visiblePuzzleCell(el);}
  function nativeWordFixerClue(node){
+  wordReadNodes=[];
   const selector='li[aria-roledescription="sortable"],[role="button"][aria-roledescription="sortable"]';
   for(const scope of wordFixerScopes(node)){
    const cells=[...new Set(scope.querySelectorAll(selector))].filter(n=>!n.closest?.(miniNativeExclude+', [class*="keyboard" i],[class*="alphabet" i],.map-overview'));
@@ -3392,7 +3393,7 @@
    if(glyphs.some(g=>g===null)||glyphs.filter(g=>/^[a-z]$/i.test(g)).length<3)return '';
    // The solver compares exact letter multiplicities, so DOM order does not
    // matter; include every rendered letter across all rows and sibling lists.
-   return glyphs.join('');
+   wordReadNodes=drawn;return glyphs.join('');
   }
   return null; // no sortable board; allow the legacy visible text fallback
  }
@@ -3413,11 +3414,39 @@
   return nonoverlap.map(r=>r.pattern).join(' ');
  }
  let wordDragActive=false,wordDragUntil=0,wordDragAwaitBoard=false,wordDragRound='',wordDragKind='',wordNativeDragging=false;
+ let wordRoundLoading=false,wordLastLevel='',wordLevelLocked=false,wordTitleSeenAt=0,wordReadNodes=[],wordLockedNodes=[],wordPendingOldBoard=false;
+ function wordRoundTransitionVisible(node){
+  // Torn removes the puzzle during the visible inter-level countdown.
+  // Do not interpret its absence (or the countdown text) as an unknown word.
+  return wordFixerScopes(node).some(scope=>/\b(?:ready for the next level|next level starts in)\b/i.test(visibleGameText(scope)));
+ }
+ function showWordRoundLoading(field){
+  wordRoundLoading=true;wordLevelLocked=false;wordPendingOldBoard=false;wordLockedNodes=[];field.value='';
+  updateMatchResult('word',[],'Loading next word…');
+  runtime.minigameClue='Waiting for the next visible Word Fixer puzzle';
+ }
  function visibleWordLevel(){
   const root=gameRoot();if(!root)return '';
-  const text=visibleGameText(root);
-  const m=text.match(/\blevel\s*:?\s*(\d{1,2})\s*\/\s*(\d{1,2})\b/i);
-  return m&&Number(m[1])>0&&Number(m[1])<=Number(m[2])?m[1]+'/'+m[2]:'';
+  // Read the native level counter independently of the letter tiles. The
+  // counter may be beside the title, not inside the puzzle's DOM subtree.
+  const labels=[...root.querySelectorAll('.status-title,[class*="statusTitle" i],[class*="status-title" i],[class*="level" i]')].filter(el=>!el.closest?.(miniNativeExclude)&&isDrawn(el));
+  for(const node of [...labels,...labels.map(el=>el.parentElement).filter(Boolean),root]){
+   const m=visibleGameText(node).match(/\blevel\s*:?\s*(\d{1,2})\s*\/\s*(\d{1,2})\b/i);
+   if(m&&Number(m[1])>0&&Number(m[1])<=Number(m[2]))return m[1]+'/'+m[2];
+  }
+  return '';
+ }
+ function wordLevelAdvanced(){
+  const level=visibleWordLevel();return !!(wordLastLevel&&level&&level!==wordLastLevel);
+ }
+ function wordStatusStillMounted(){
+  if(mountedWordFixerTitle()){wordTitleSeenAt=Date.now();return true;}
+  const root=gameRoot();if(!root)return false;
+  const labels=[...root.querySelectorAll('.status-title,[class*="statusTitle" i],[class*="status-title" i]')].filter(el=>!el.closest?.(miniNativeExclude)&&isDrawn(el));
+  // An explicit replacement header means the player has left Word Fixer.
+  // A briefly absent header, however, is just another React remount.
+  if(labels.some(el=>visibleGameText(el)&&miniTitleType(visibleGameText(el))!=='word'))return false;
+  return wordLevelLocked&&Date.now()-wordTitleSeenAt<1500;
  }
  function wordDragRoundAdvanced(){
   const level=visibleWordLevel();return !!(wordDragRound&&level&&level!==wordDragRound);
@@ -3427,6 +3456,7 @@
   const tile=e.target?.closest?.('li[aria-roledescription="sortable"],[role="button"][aria-roledescription="sortable"]');
   if(!wordDragActive&&!(tile&&gameRoot()?.contains(tile)))return;
   if(!wordDragActive){wordDragRound=visibleWordLevel();wordDragKind=e.pointerType||'';}
+  if(wordPendingOldBoard&&matchResults.word.words.length){wordPendingOldBoard=false;wordLevelLocked=true;}
   if(e.type==='touchstart')wordDragKind='touch';
   if(e.type==='dragstart')wordNativeDragging=true;
   wordDragActive=true;wordDragAwaitBoard=true;wordDragUntil=0;
@@ -3442,22 +3472,44 @@
   wordDragActive=false;wordDragUntil=0;wordDragAwaitBoard=false;wordDragRound='';wordDragKind='';wordNativeDragging=false;
  }
  function holdWordCards(){
-  if(lastGameSignature!=='word'||!townPrefs.wordHints||!townPrefs.autoGameHints||responseGameFinished||!wordDragActive&&!wordDragAwaitBoard||wordDragRoundAdvanced())return false;
-  const title=nativeMiniTitle();
-  return (!title||title==='word')&&(wordDragActive||Date.now()<wordDragUntil||mountedWordFixerTitle());
+  if(lastGameSignature!=='word'||!townPrefs.wordHints||!townPrefs.autoGameHints||responseGameFinished||wordLevelAdvanced()||wordDragRoundAdvanced())return false;
+  if(!wordLevelLocked&&!wordDragActive&&!wordDragAwaitBoard)return false;
+  if(/\b(?:you (?:successfully completed|have completed|won|lost)|congratulations[! ]|game over|you ran out of time)\b/i.test(visibleGameText(gameLeftPanel())))return false;
+  const title=nativeMiniTitle();if(title&&title!=='word')return false;
+  return wordStatusStillMounted()||!wordLevelLocked&&(wordDragActive||Date.now()<wordDragUntil);
  }
  function observeWordGame(node){
   const field=town.querySelector('#'+ID+'-jumble');
-  if(wordDragActive&&!wordDragRoundAdvanced())return;
+  const level=visibleWordLevel(),levelAdvanced=!!(wordLastLevel&&level&&level!==wordLastLevel);
+  if(level)wordLastLevel=level;
+  if(mountedWordFixerTitle())wordTitleSeenAt=Date.now();
+  if(wordRoundTransitionVisible(node)){resetWordDrag();showWordRoundLoading(field);return;}
+  if(levelAdvanced){wordPendingOldBoard=wordLevelLocked;wordLevelLocked=false;resetWordDrag();}
+  // Once a known answer is rendered, the entire level owns it, regardless
+  // of pointer events, React tile removal, reorder, clone or delayed release.
+  if(wordLevelLocked&&!responseGameFinished){runtime.minigameClue=field.value;return;}
+  if(responseGameFinished){wordLevelLocked=false;wordPendingOldBoard=false;}
+  if(wordDragActive&&!wordDragRoundAdvanced()&&!wordRoundLoading)return;
   if(wordDragRoundAdvanced()){wordDragActive=false;wordNativeDragging=false;wordDragKind='';wordDragUntil=0;wordDragRound='';}
   let candidate=nativeWordFixerClue(node);
   if(candidate===null)for(const scope of wordFixerScopes(node)){
-   const values=[...scope.querySelectorAll('[class*="scrambl" i],[class*="jumbl" i],[class*="word" i]')].filter(n=>wordFixerCellVisible(n)&&!n.querySelector('input,button')&&!n.children.length).map(visibleGameText).filter(v=>/^[a-z_ -]{3,35}$/i.test(v)&&!/^(?:word fixer|scrambled word|enter word|you |drag |level |time )/i.test(v));
-   if(values.length){candidate=values.sort((a,b)=>b.length-a.length)[0];break;}
+   const values=[...scope.querySelectorAll('[class*="scrambl" i],[class*="jumbl" i],[class*="word" i]')].filter(n=>wordFixerCellVisible(n)&&!n.querySelector('input,button')&&!n.children.length).map(n=>({node:n,text:visibleGameText(n)})).filter(v=>/^[a-z_ -]{3,35}$/i.test(v.text)&&!/^(?:word fixer|scrambled word|enter word|you |drag |level |time )/i.test(v.text));
+   if(values.length){const best=values.sort((a,b)=>b.text.length-a.text.length)[0];candidate=best.text;wordReadNodes=[best.node];break;}
   }
   // During drag settlement, ignore transiently missing or partial rows.
   // Outside that short grace window, an unreadable/new unknown puzzle must
   // replace the previous answer rather than indefinitely retaining its cards.
+  if(wordPendingOldBoard&&candidate&&sortedLetters(candidate)===sortedLetters(field.value)&&wordReadNodes.length===wordLockedNodes.length&&wordReadNodes.every(n=>wordLockedNodes.includes(n))){
+   runtime.minigameClue=field.value;return;
+  }
+  if(!candidate&&(wordRoundLoading||wordPendingOldBoard||levelAdvanced&&!wordDragAwaitBoard)){
+   showWordRoundLoading(field);return;
+  }
+  if(candidate&&wordRoundLoading){
+   // A complete freshly rendered clue immediately replaces loading, even
+   // if its text is identical to the previous level's puzzle.
+   wordRoundLoading=false;wordPendingOldBoard=false;resetWordDrag();field.value=candidate;updateWordHint();wordLevelLocked=matchResults.word.words.length>0;wordLockedNodes=wordLevelLocked?wordReadNodes.slice():[];runtime.minigameClue=candidate;return;
+  }
   if(Date.now()<wordDragUntil&&(!candidate||sortedLetters(candidate)!==sortedLetters(field.value))){runtime.minigameClue=field.value||'No visible sortable letter cards';return;}
   if(!candidate&&wordDragAwaitBoard){runtime.minigameClue=field.value||'No visible sortable letter cards';return;}
   if(!candidate){field.value='';updateMatchResult('word',[],'Unknown word');runtime.minigameClue='No visible sortable letter cards';return;}
@@ -3467,6 +3519,7 @@
   if(wordDragAwaitBoard&&wordDragRound&&visibleWordLevel()===wordDragRound){runtime.minigameClue=field.value;return;}
   wordDragAwaitBoard=false;
   if(field.value!==candidate){field.value=candidate;updateWordHint();}
+  wordLevelLocked=matchResults.word.words.length>0;wordPendingOldBoard=false;wordLockedNodes=wordLevelLocked?wordReadNodes.slice():[];
   runtime.minigameClue=candidate;
  }
  // Torn marks a failed guess on its visible keyboard using
@@ -3714,14 +3767,18 @@
   if(typeof window.requestAnimationFrame==='function')window.requestAnimationFrame(run);else setTimeout(run,16);
  }
  function resetMiniHintText(){
-  resetWordDrag();
+  resetWordDrag();wordRoundLoading=false;wordLastLevel='';wordLevelLocked=false;wordTitleSeenAt=0;wordReadNodes=[];wordLockedNodes=[];wordPendingOldBoard=false;
   town.querySelector('#'+ID+'-jumble').value='';town.querySelector('#'+ID+'-hang-pattern').value='';town.querySelector('#'+ID+'-hang-wrong').value='';
   updateWordHint();updateHangHint();updateMatchResult('typo',[],'Waiting for visible Typocalypse words.');
  }
  function refreshMiniGame(){
   if(!onRoute()){clearClawGuide(true);clearGarlandGuide();liveHints.hidden=true;syncHelperSlot();return;}
   if(!visualPageActive())return; // Retain highlights and panel state during suspension.
-  if(wordDragActive&&holdWordCards()){liveHints.hidden=false;syncHelperSlot();return;}
+  if((wordLevelLocked||wordDragActive)&&holdWordCards()&&!wordRoundTransitionVisible(gameLeftPanel())){
+   // Adopt an initially delayed visible level counter without rematching.
+   const level=visibleWordLevel();if(level&&!wordLastLevel)wordLastLevel=level;
+   chestInline.hidden=true;liveHints.hidden=false;syncHelperSlot();return;
+  }
   if(!chestInline.hidden){
    // A stale chest panel must never block the active native minigame.
    if(!nativeMiniTitle()&&findVisibleComboChest()&&!holdWordCards()){clearClawGuide(true);clearGarlandGuide();liveHints.hidden=true;syncHelperSlot();return;}
@@ -3732,7 +3789,7 @@
   // If scrolling hides only the Hangman title, keep the current game and
   // confirmed clues rather than clearing them before processing visible keys.
   if(!type&&mountedHangmanTitle()){type='hang';node=gameLeftPanel()||gameRoot();}
-  if(!type&&isPDA&&mountedWordFixerTitle()){type='word';node=gameLeftPanel()||gameRoot();}
+  if(!type&&(isPDA||wordLevelLocked)&&mountedWordFixerTitle()){type='word';node=gameLeftPanel()||gameRoot();}
   if(!node&&(type==='typo'||responseGameType==='typo'&&!responseGameFinished)){node=nativeTypoBoard(null);if(node)type='typo';}
   if(!node&&type)node=gameLeftPanel()||gameRoot();
   const status=town.querySelector('#'+ID+'-game-status');
