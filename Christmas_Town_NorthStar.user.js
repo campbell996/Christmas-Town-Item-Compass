@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.9.6
+// @version      1.9.8
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -13,7 +13,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.9.6',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='1.9.8',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -1751,7 +1751,7 @@
  const toolCss=document.createElement('style');toolCss.id=ID+'-town-css';toolCss.textContent=`
  #${ID}-panel .ct-town{display:none;border-top:1px solid var(--ct-theme-border,#455d6c);padding:10px;background:var(--ct-theme-panel,#202f3c);color:var(--ct-theme-text,#e9f3fa)}
  #${ID}-panel.ct-town-open .ct-town{display:block}
- #${ID}-panel .ct-town-dropdowns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:5px;min-width:0}
+ #${ID}-panel .ct-town-dropdowns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;gap:5px;min-width:0}
  #${ID}-panel .ct-town-dropdown{min-width:0;border:1px solid var(--ct-theme-border,#526c7b);border-radius:6px;background:var(--ct-theme-surface,#283e4e)}
  #${ID}-panel .ct-town-dropdown>summary{display:flex;align-items:center;justify-content:center;gap:4px;min-height:34px;height:100%;padding:6px 4px;cursor:pointer;font-weight:600;color:var(--ct-theme-text,#e4f3fa);user-select:none;list-style:none;text-align:center;overflow-wrap:anywhere}
  #${ID}-panel .ct-town-dropdown>summary::-webkit-details-marker{display:none}
@@ -1768,6 +1768,17 @@
  #${ID}-panel textarea{background:var(--ct-theme-field,#192b38);color:var(--ct-theme-text,#fff);border-color:var(--ct-theme-border,#607c8d)}
  #${ID}-panel input[type=checkbox],#${ID}-panel input[type=range]{accent-color:var(--ct-theme-accent,auto)}
  #${ID}-panel .ct-town-card[hidden]{display:none!important}
+ #${ID}-panel .ct-help-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:8px;align-items:start}
+ #${ID}-panel .ct-help-topic{border:1px solid var(--ct-theme-border,#526c7b);border-radius:6px;background:var(--ct-theme-panel,#202f3c);padding:10px;min-width:0;overflow-wrap:anywhere;line-height:1.5;font-size:12px}
+ #${ID}-panel .ct-help-topic h4{font-size:14px;margin:0 0 6px}
+ #${ID}-panel .ct-help-topic p{margin:0 0 8px}
+ #${ID}-panel .ct-help-topic p:last-child{margin-bottom:0}
+ #${ID}-panel .ct-help-topic dl{margin:0}
+ #${ID}-panel .ct-help-topic dt{font-weight:700;margin:8px 0 2px}
+ #${ID}-panel .ct-help-topic dd{margin:0 0 6px}
+ #${ID}-panel .ct-help-colours{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr));gap:5px;list-style:none;margin:0 0 8px;padding:0}
+ #${ID}-panel .ct-help-colours li{display:flex;align-items:center;gap:6px;min-width:0}
+ #${ID}-panel .ct-help-swatch{display:inline-block;width:14px;height:14px;flex:none;border-radius:50%;border:1px solid var(--ct-theme-border,#526c7b)}
  #${ID}-panel .ct-theme-box{padding-bottom:11px;margin-bottom:12px;border-bottom:1px solid var(--ct-theme-border,#526c7b)}
  #${ID}-panel .ct-theme-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:8px;margin-bottom:8px}
  #${ID}-panel .ct-theme-editor{padding:8px;border:1px solid var(--ct-theme-border,#526c7b);border-radius:6px;background:var(--ct-theme-surface,#223340);min-width:0}
@@ -1900,7 +1911,7 @@
  #${ID}-chest-inline .ct-check-row span{min-width:60px}
  #${ID}-chest-inline .ct-check-row .ct-native-number-copy{flex:none;display:inline-flex;align-items:center;justify-content:center;pointer-events:none}
  #${ID}-chest-inline .ct-check-row .ct-number-unavailable{width:30px;height:28px;position:static!important;transform:none!important;opacity:1!important;visibility:visible!important;font-weight:700;background:transparent;border:1px solid var(--ct-theme-border,#647481);border-radius:4px;color:inherit}
- #${ID}-chest-inline .ct-check-review{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0}
+ #${ID}-chest-inline .ct-native-number-copy{max-width:64px;max-height:64px;overflow:hidden;box-sizing:border-box}
  #${ID}-chest-inline .ct-check-row small,#${ID}-chest-inline .ct-chest-note{font-size:11px;color:var(--ct-theme-muted,#bed0dc)}
  /* Only native map decoration; keep the item-finder compass and hit areas. */
  /* Restore the specific native compass artwork selector used in v1.7.40. */
@@ -1920,10 +1931,53 @@
  const town=document.createElement('section');town.className='ct-town';town.id=ID+'-town';
  town.innerHTML=`<div class="ct-town-dropdowns">
  <details class="ct-town-dropdown" data-dropdown="display" name="${ID}-town-group"><summary aria-controls="${ID}-town-display" aria-expanded="false">Map & controls</summary></details>
+ <details class="ct-town-dropdown" data-dropdown="help" name="${ID}-town-group"><summary aria-controls="${ID}-town-help" aria-expanded="false">Help</summary></details>
  <details class="ct-town-dropdown" data-dropdown="colours" name="${ID}-town-group"><summary aria-controls="${ID}-town-colours" aria-expanded="false">Colours</summary></details>
  </div><div class="ct-town-panels">
  <div class="ct-town-card" data-section="display" id="${ID}-town-display" hidden><h4>🗺️ Display & manual controls</h4><label><input type="checkbox" data-pref="wideMap"> Expand map layout</label><label><input type="checkbox" data-pref="clearMapShading"> Clear native map compass, shading and direction letters</label><label><input type="checkbox" data-pref="showStatus"> Show ornament bonuses if visible</label><label><input type="checkbox" data-pref="dailyChecklist"> Show daily checklist (saved API key required)</label><div id="${ID}-bonuses" class="ct-town-note"></div><section class="ct-dpad-settings" aria-labelledby="${ID}-dpad-settings-title"><h4 id="${ID}-dpad-settings-title">D-Pad Settings</h4><label><input type="checkbox" data-pref="joystick"> Show touch D-pad</label><label><input type="checkbox" data-pref="dpadLocked"> Lock D-pad position</label><label>D-pad panel style <select data-pref="dpadStyle"><option value="rounded">Rounded square</option><option value="round">Classic circle</option><option value="octagon">Octagon</option><option value="bevel">Bevelled hex</option><option value="shield">Shield</option><option value="arcade">Arcade square</option><option value="wide">Wide controller</option><option value="tall">Tall controller</option><option value="compact">Compact square</option><option value="large">Large controller</option></select></label><label class="ct-dpad-size-setting">D-pad panel size <input type="range" min="60" max="100" step="1" data-pref="dpadSize" aria-label="D-pad panel size"><output id="${ID}-dpad-size-value">100%</output></label><label class="ct-dpad-size-setting">D-pad panel opacity <input type="range" min="10" max="100" step="1" data-pref="dpadOpacity" aria-label="D-pad panel opacity"><output id="${ID}-dpad-opacity-value">100%</output></label><p class="ct-town-note">Hold a direction to move; on touch screens, slide to another arrow without lifting. The centre stops movement. Diagonals hold two native arrow keys. No unattended movement.</p></section><h4>Mini-game helpers</h4><label><input type="checkbox" data-pref="wordHints"> Word Fixer</label><label><input type="checkbox" data-pref="hangmanHints"> Hangman</label><label><input type="checkbox" data-pref="typoHints"> Typocalypse</label><label><input type="checkbox" data-pref="garlandHints"> Garland Assemble</label><label><input type="checkbox" data-pref="clawHints"> Santa Claws</label><label><input type="checkbox" data-pref="cleanWreath"> Make wreath decoration transparent</label><label><input type="checkbox" data-pref="cleanSnowball"> Make Snowball Shooter visuals transparent</label></div>
  <div class="ct-town-card" data-section="colours" id="${ID}-town-colours" hidden></div>
+ <div class="ct-town-card" data-section="help" id="${ID}-town-help" hidden>
+ <div class="ct-help-grid">
+ <section class="ct-help-topic">
+ <h4>Compass &amp; colours</h4>
+ <p>The NorthStar logo at the top-left of the map means no eligible item is detected. When a gift, chest or key is found in Torn's loaded map, the arrow points towards the nearest enabled item and takes on its highlight colour. Follow it manually; the compass cannot reveal unloaded objects.</p>
+ <p>Rings surround loaded items and NPCs. Santa, Grinch and other NPCs have rings only, not compass directions. The arrow and searching logo stay attached to the map in both map sizes.</p>
+ <p><strong>Default highlight colours</strong> (your saved colours may differ):</p>
+ <ul class="ct-help-colours">${[...keys.map(k=>defs[k]),['Santa',toolsDefault.santaColor],['Grinch',toolsDefault.grinchColor],['Other NPCs',toolsDefault.npcColor]].map(([label,colour])=>'<li><span class="ct-help-swatch" style="background:'+colour+'" aria-hidden="true"></span><span>'+esc(label)+'</span></li>').join('')}</ul>
+ <p>Open <strong>Colours</strong> to customise the rings, select item alert sounds and reset the default colours. Under <strong>Map &amp; controls</strong>, choose which item and NPC types to show, adjust ring spacing or switch off the item compass and rings. Alerts notify you when a new eligible target is detected.</p>
+ </section>
+ <section class="ct-help-topic">
+ <h4>Minigame &amp; chest helpers</h4>
+ <p>Start the game normally. Hints appear below Your NorthStar or directly on the game board. Each minigame helper can be switched off in Map &amp; controls.</p>
+ <dl>
+ <dt>Combination chest</dt><dd>Enter the suggested digits manually and press Unlock. Choose any three different numbers from the unchecked 1–9 list, then use the remaining list after each attempt. When all three correct digits are known, the helper suggests a consistent code using the confirmed colour positions. Red = absent, orange = correct digit in the wrong spot, green = correct position. The helper reads the displayed digits and colours automatically, and mirrors their native paint in the check history. If it cannot read a result, it waits rather than guessing. A remaining candidate is not a guaranteed answer.</dd>
+ <dt>Word Fixer</dt><dd>Read the suggested answer cards beside the heading and drag Torn's letters into order yourself. Cards stay visible during the entire level, including drags. The next answer appears when the next visible puzzle is recognised; unrecognised puzzles show Unknown word.</dd>
+ <dt>Hangman</dt><dd>Possible words match the revealed letters in their exact positions and counts, excluding confirmed wrong guesses. Suggested letter percentages estimate the chance of a match among the remaining candidates. Choose and guess letters yourself.</dd>
+ <dt>Typocalypse</dt><dd>Tap or click a word card to enter that one currently visible word into Torn's own textbox. Hidden or clipped words are not offered. No automatic queue or submit action.</dd>
+ <dt>Garland Assemble</dt><dd>Follow the green highlight on the board and rotate the indicated tile yourself. The guide moves to the next required rotation when the board changes; unrecognised tile layouts may not produce guidance.</dd>
+ <dt>Santa Claws</dt><dd>Manually click the blue-outlined cat and dog targets. A clicked target turns green. New images are checked as they appear; unfamiliar artwork may not be recognised.</dd>
+ <dt>Christmas Wreath &amp; Snowball Shooter</dt><dd>Optional appearance settings make supported decoration images transparent while keeping native game controls. They do not solve or play the games.</dd>
+ </dl>
+ <p>All hints are advisory. NorthStar does not automatically move, unlock chests or complete minigames.</p>
+ </section>
+ <section class="ct-help-topic">
+ <h4>Daily checklist</h4>
+ <p>Requires a saved API key for the active Torn account. The checklist appears above the map while daily tasks remain incomplete:</p>
+ <ul><li>Complete five distinct eligible minigames (repeats do not advance the count).</li><li>Pick a Present.</li><li>Spin the Wheel.</li><li>Collect Santa's daily gifts.</li></ul>
+ <p>Confirmed reward feedback and recognised current-day activity logs update progress automatically. Completed tasks disappear; when all are done, the checklist hides until the next TCT (UTC) day. Viewing a previous inventory year does not change today's checklist.</p>
+ <p>Use Map &amp; controls → Show daily checklist to hide or restore it without deleting progress. If a task is missing, open Inventory to check logs with your saved key. Daily checklist log diagnostics is inside Optional API | Recommended.</p>
+ </section>
+ <section class="ct-help-topic">
+ <h4>Inventory &amp; market values</h4>
+ <p>Inventory tracks confirmed Christmas Town rewards earned, not the items currently in your Torn inventory. Opening a gift or chest, collecting keys, minigame and Santa rewards, coupon exchanges and Bucks purchases can be recorded. Simply seeing an item is not a pickup. Selling or using an item later does not reduce earned totals.</p>
+ <dl>
+ <dt>Event year &amp; totals</dt><dd>Select the year to view that event's reward items, chests, keys, Bucks spent and market estimates. Live Bucks, exchange coupons and ornament bonuses reflect the current game when known, not that historical year.</dd>
+ <dt>Items found &amp; Ornaments</dt><dd>Expand the dropdowns to view quantities, artwork, item IDs and prices or owned ornaments and their bonuses. Sort items and use known item IDs to open Torn's Item Market. Inventory opening reloads saved data; missing artwork can load on opening.</dd>
+ <dt>Optional API | Recommended</dt><dd>Live reward tracking works without a key. Create a custom key with Christmas Town log and Torn items access, then Save Key. NorthStar reconciles verified logs for the selected event year on page load, Inventory opening or year changes; there is no scheduled log scan. Incomplete scans retain existing history. An accepted key also enables official item price updates. Without a key only cached official prices are shown; other items are Unpriced. Market values are estimates, and Average Item Value uses priced quantities only.</dd>
+ <dt>Privacy &amp; export</dt><dd>Reward records and your saved key are local to this browser and separated by account. The key is stored unencrypted and sent only to Torn's API. Forget Key stops log sync; manual helpers and live tracking stay available. Export Inventory HTML saves a read-only report without the API section or key. It is not an importable backup.</dd>
+ </dl>
+ </section>
+ </div></div>
  </div><div hidden aria-hidden="true" style="display:none!important"><input type="hidden" id="${ID}-jumble"><input type="hidden" id="${ID}-hang-pattern"><input type="hidden" id="${ID}-hang-wrong"><div id="${ID}-word-answer"></div><div id="${ID}-hang-answer"></div><div id="${ID}-typo"></div><div id="${ID}-game-status"></div></div>`;
  const settingsBody=panel.querySelector('.bftd-body');
  const liveHints=document.createElement('div');liveHints.className='ct-live-hints';liveHints.hidden=true;liveHints.setAttribute('role','status');liveHints.innerHTML='<strong></strong><div class="ct-live-content" tabindex="0"></div>';
@@ -2783,10 +2837,9 @@
  const allChestCodes=()=>{const out=[];for(let a=1;a<=9;a++)for(let b=1;b<=9;b++)for(let c=1;c<=9;c++)if(a!==b&&a!==c&&b!==c)out.push([a,b,c]);return out;};
  function codeFeedback(answer,guess){return guess.map((digit,i)=>answer[i]===digit?'green':answer.includes(digit)?'orange':'red');}
  let chestCodes=allChestCodes(),guessHistory=[],autoChestNode=null,autoChestSeen=false;
- // Start with disjoint discovery checks; switch to positioning as soon as all digits are known.
+ // Let the player choose any distinct unchecked digits; switch to positioning as soon as all digits are known.
  // A pending check is not complete; an unconfirmed completed check never
  // contributes colour constraints or causes an unnecessary repeat.
- const chestOpeningChecks=[[1,2,3],[4,5,6],[7,8,9]];
  function knownChestDigits(){
   const found=new Set();
   for(const rec of guessHistory)if(validChestCode(rec.guess))rec.feedback.forEach((f,i)=>{if(f==='green'||f==='orange')found.add(rec.guess[i]);});
@@ -2794,15 +2847,16 @@
  }
  function chestNeedsReview(){return guessHistory.some(g=>!g.pending&&!g.unlocked&&(!validChestCode(g.guess)||!g.feedback.every(Boolean)));}
 
- function nextOpeningCheck(){
-  const tried=new Set(guessHistory.filter(g=>!g.pending&&validChestCode(g.guess)).map(g=>g.guess.join('')));
-  return chestOpeningChecks.find(code=>!tried.has(code.join('')))||null;
+ function uncheckedChestDigits(){
+  const checked=new Set(guessHistory.filter(g=>!g.pending&&validChestCode(g.guess)&&g.feedback.every(Boolean)).flatMap(g=>g.guess));
+  return [1,2,3,4,5,6,7,8,9].filter(d=>!checked.has(d));
  }
+ function chestDiscoveryDigits(){return knownChestDigits().size<3&&chestCodes.length>1?uncheckedChestDigits():[];}
  function chooseChestGuess(){
   if(guessHistory.some(g=>g.unlocked||g.feedback.every(f=>f==='green')))return null;
   if(!chestCodes.length||guessHistory.some(g=>g.pending)||chestNeedsReview())return null;
   if(chestCodes.length===1)return [...chestCodes[0]];
-  const opening=nextOpeningCheck();if(opening&&knownChestDigits().size<3)return [...opening];
+  if(chestDiscoveryDigits().length)return null; // Discovery is a manual choice, not a suggested code.
   const used=new Set(guessHistory.filter(g=>validChestCode(g.guess)).map(g=>g.guess.join('')));
   const possible=chestCodes.filter(code=>!used.has(code.join('')));
   if(!possible.length)return null;
@@ -2825,38 +2879,29 @@
   if(chestHintCacheKey!==hintKey){chestHintCacheKey=hintKey;chestHintCache=chooseChestGuess();}
   const proposed=chestHintCache,suggestion=validChestCode(proposed)?proposed:null,n=chestCodes.length;const opened=guessHistory.some(g=>g.unlocked||g.feedback.every(f=>f==='green'));
   const pending=guessHistory.some(g=>g.pending);
-  const opening=nextOpeningCheck()&&knownChestDigits().size<3&&n>1;
-  chestInline.querySelector('.ct-next-code').textContent=opened?'Chest unlocked':pending?'Waiting for result...':chestNeedsReview()?'Confirm checked digits / colours':suggestion?(opening?'Try: ':n===1?'Code: ':'Try possible code: ')+suggestion.join(' · '):n?'No untried consistent code':'No consistent code';
+  const unchecked=chestDiscoveryDigits();
+  const discovery=unchecked.length>=3?'Choose any 3 different numbers: '+unchecked.join(' · '):
+   unchecked.length?'Choose remaining '+unchecked.join(' · ')+' and '+(3-unchecked.length)+' other distinct '+(unchecked.length===2?'number':'numbers')+' (prefer known digits)':'';
+  chestInline.querySelector('.ct-next-code').textContent=opened?'Chest unlocked':pending?'Waiting for result...':chestNeedsReview()?'Waiting for readable native result':discovery?discovery:suggestion?(n===1?'Code: ':'Try possible code: ')+suggestion.join(' · '):n?'No untried consistent code':'No consistent code';
   chestInline.querySelector('.ct-chest-count').textContent=n+' possible';
   const log=chestInline.querySelector('.ct-chest-checks');clearChildren(log);
   for(const [i,rec] of guessHistory.entries()){
    const row=document.createElement('div');row.className='ct-check-row';
    const label=document.createElement('span');label.textContent='Check '+(i+1)+':';row.append(label);
    for(let j=0;j<3;j++){
-    // Never clone Torn's wheel classes: its positioning, opacity and clipping
-    // can hide our history tiles. Independent, readable chips always render.
+    // Freeze a paint-only snapshot, not the live wheel's positioned/clipped DOM.
     const b=document.createElement('div');
     b.className='ct-native-number-copy ct-number-unavailable';
     b.textContent=rec.guess[j]??'–';
-    if(rec.feedback[j]){b.style.setProperty('background-color',decColors[rec.feedback[j]]);b.style.setProperty('color','#fff');}
+    const paint=rec.visuals?.[j]?.styles;
+    if(paint){for(const [key,value] of Object.entries(paint))if(value&&key!=='opacity')b.style.setProperty(key,value);}
+    if(rec.feedback[j]&&!paint){b.style.setProperty('background-color',decColors[rec.feedback[j]]);b.style.setProperty('color','#fff');}
+    if(rec.feedback[j]&&paint&&!rec.visuals[j].feedbackPaint){b.style.setProperty('background-color',decColors[rec.feedback[j]]);b.style.setProperty('background-image','none');b.style.setProperty('color','#fff');}
     b.title=rec.feedback[j]||'Native result not yet confirmed';b.setAttribute('aria-label',String(rec.guess[j]??'Unknown')+', '+(rec.feedback[j]||'unconfirmed'));
     row.append(b);
    }
    const status=document.createElement('small');status.textContent=rec.unlocked?'Unlocked':rec.pending?'Waiting for result…':rec.feedback.every(Boolean)?'':'Result unconfirmed';row.append(status);log.append(row);
-   if(!rec.pending&&!rec.unlocked&&(!validChestCode(rec.guess)||!rec.feedback.every(Boolean))){
-    const review=document.createElement('div');review.className='ct-check-review';
-    const ds=[],cs=[];
-    for(let j=0;j<3;j++){
-     const d=document.createElement('select');d.setAttribute('aria-label','Checked digit '+(j+1));
-     const c=document.createElement('select');c.setAttribute('aria-label','Visible colour '+(j+1));
-     for(const v of ['',1,2,3,4,5,6,7,8,9]){const o=document.createElement('option');o.value=String(v);o.textContent=v||'Digit';d.append(o);}
-     for(const v of ['', 'red','orange','green']){const o=document.createElement('option');o.value=v;o.textContent=v||'Colour';c.append(o);}
-     d.value=String(rec.guess[j]??'');c.value=rec.feedback[j]||'';ds.push(d);cs.push(c);review.append(d,c);
-    }
-    const save=document.createElement('button');save.type='button';save.textContent='Confirm visible result';
-    save.addEventListener('click',()=>{if(!active()||!guessHistory.includes(rec))return;const digits=ds.map(d=>Number(d.value)),colors=cs.map(c=>c.value);if(!validChestCode(digits)||!colors.every(c=>['red','orange','green'].includes(c))){setChestNote('Select the three checked digits and their visible colours.');return;}rec.guess=digits;rec.feedback=colors;rec.pending=false;rec.manual=true;if(nativePending?.record===rec)nativePending=null;recomputeChestCodes();updateChest();});
-    review.append(save);log.append(review);
-   }
+
   }
  }
  function resetChest(){chestCodes=allChestCodes();guessHistory=[];nativePending=null;setChestNote('');updateChest();}
@@ -2974,7 +3019,7 @@
  function nativeDigitNodes(node){
   if(!node)return [];
   const native=[...node.querySelectorAll(NATIVE_DIGIT_SELECTOR)].filter(el=>!el.closest('#'+ID+'-hints-panel,#'+ID+'-panel,.ct-native-number-copy,.items-layer')&&isDrawn(el)&&nodeDigit(el)!==null);
-  if(native.length){const picked=selectedNativeNumbers(native,node);if(picked.length===3)return picked;}
+  if(native.length)return selectedNativeNumbers(native,node);
   const query='input,select,[role="spinbutton"],[aria-valuenow],button,span,div,b,strong';
   const btn=unlockControl(node),br=btn?.getBoundingClientRect();
   const eligible=[...node.querySelectorAll(query)].filter(el=>{
@@ -3002,13 +3047,16 @@
   if(/^(?:red|green|orange|yellow)$/.test(src))return src==='yellow'?'orange':src;
   const image=src.match(/url\([^)]*?[/_-](red|green|orange|yellow)(?=[_.\-/]|\))[^)]*\)/);
   if(image)return image[1]==='yellow'?'orange':image[1];
+  // Recognise result-specific native image filenames when no CSS colour is used.
+  const resultImage=src.match(/url\([^)]*?[/_-](wrong[ _-]?position|incorrect[ _-]?position|misplaced|incorrect|wrong|correct)(?=[_.\-/]|\))[^)]*\)/);
+  if(resultImage)return /position|misplaced/.test(resultImage[1])?'orange':resultImage[1]==='correct'?'green':'red';
   const hits=[];
   for(const m of src.matchAll(/rgba?\(\s*([\d.]+)[, ]+([\d.]+)[, ]+([\d.]+)(?:\s*[,/]\s*([\d.]+))?/g)){
    if(m[4]!==undefined&&Number(m[4])<.15)continue;
    const [r,g,b]=m.slice(1,4).map(Number),hi=Math.max(r,g,b),lo=Math.min(r,g,b);
    if(hi<30||hi-lo<20)continue;
    const hue=((hi===r?60*(g-b)/(hi-lo):hi===g?60*(2+(b-r)/(hi-lo)):60*(4+(r-g)/(hi-lo)))+360)%360;
-   if(hue>=75&&hue<=165&&g>r*1.05&&g>b*1.08)hits.push('green');
+   if(hue>65&&hue<=165&&g>r&&g>b*1.08)hits.push('green');
    else if(hue>=18&&hue<=65&&r>=g*.9&&b<Math.min(r,g)*.88)hits.push('orange');
    else if((hue<18||hue>345)&&r>g*1.1&&r>b*1.1)hits.push('red');
   }
@@ -3020,29 +3068,60 @@
  }
  function captureNumberVisual(el){
   const style=getComputedStyle(el),rect=el.getBoundingClientRect();
-  const props=['background-color','background-image','background-position','background-size','background-repeat','background-origin','background-clip','color','font-family','font-size','font-weight','font-style','line-height','letter-spacing','text-align','text-shadow','border-top-color','border-right-color','border-bottom-color','border-left-color','border-top-style','border-right-style','border-bottom-style','border-left-style','border-top-width','border-right-width','border-bottom-width','border-left-width','border-radius','box-shadow','box-sizing','padding-top','padding-right','padding-bottom','padding-left','opacity'];
+  const props=['background-color','background-image','background-position','background-size','background-repeat','background-origin','background-clip','color','font-family','font-size','font-weight','font-style','line-height','letter-spacing','text-align','text-shadow','border-top-color','border-right-color','border-bottom-color','border-left-color','border-top-style','border-right-style','border-bottom-style','border-left-style','border-top-width','border-right-width','border-bottom-width','border-left-width','border-radius','box-shadow','box-sizing','padding-top','padding-right','padding-bottom','padding-left','opacity','filter','outline-color','outline-style','outline-width'];
   const styles={};for(const key of props){const value=style.getPropertyValue(key);if(value)styles[key]=value;}
   styles.width=rect.width+'px';styles.height=rect.height+'px';styles['box-sizing']='border-box';
   return {className:typeof el.className==='string'?el.className:'number___UcBnj',styles};
  }
+ function chestSemanticState(e){
+  const raw=[e.getAttribute('data-state'),e.getAttribute('data-feedback'),e.getAttribute('data-result'),e.getAttribute('aria-label'),e.title,String(e.className)].filter(Boolean).join(' ').replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase();
+  if(/misplaced|wrong[ _-]?position|incorrect[ _-]?position|part(?:ial|ly)[ _-]?correct|(?:^|[ _-])(?:orange|yellow)(?:___|[ _-]|$)/.test(raw))return 'orange';
+  if(/incorrect|not[ _-]?in[ _-]?code|wrong[ _-]?number|number[ _-]?wrong|absent|(?:^|[ _-])(?:red|wrong)(?:___|[ _-]|$)/.test(raw))return 'red';
+  if(/(?:^|[ _-])(?:correct|green)(?:___|[ _-]|$)|correct[ _-]?position|right[ _-]?position/.test(raw))return 'green';
+  return null;
+ }
  function digitFeedback(el,scope){
-  let e=el;
-  for(let i=0;e&&e!==scope&&i<5;i++,e=e.parentElement){
-   // Inspect just the digit and its own wheel, never a shared feedback wrapper.
+  const candidates=[];
+  const add=(e,style,rank,semantic=null)=>{
+   if(!style||style.display==='none'||style.visibility==='hidden'||Number(style.opacity)===0)return;
+   // The native result can be a wheel background, a gradient, an outline,
+   // or a pseudo-element rather than a colour on the number itself.
+   const entries=[['background-image',style.backgroundImage],['background-color',style.backgroundColor],['box-shadow',style.boxShadow],['outline-color',style.outlineColor],['border-top-color',style.borderTopColor]];
+   for(const [paint,color] of entries){
+    if(paint==='outline-color'&&(!style.outlineStyle||style.outlineStyle==='none'))continue;
+    if(paint==='border-top-color'&&(!style.borderTopStyle||style.borderTopStyle==='none'))continue;
+    const state=classifyNativeColor(color);
+    if(!state)continue;
+    const styles={};
+    for(const prop of ['background-color','background-image','background-position','background-size','background-repeat','background-origin','background-clip','box-shadow','filter']){
+     const value=style.getPropertyValue?.(prop)||style[prop.replace(/-([a-z])/g,(_,c)=>c.toUpperCase())];if(value)styles[prop]=value;
+    }
+    candidates.push({state,semantic:!!semantic&&semantic===state,color,paint,styles,rank:rank+(semantic===state?50:0)+(paint==='background-image'?3:paint==='background-color'?2:0)});
+   }
+   if(semantic)candidates.push({state:semantic,semantic:true,color:decColors[semantic],paint:null,styles:{},rank:rank+40});
+  };
+  for(let e=el,i=0;e&&e!==scope&&i<5;i++,e=e.parentElement){
    if(e!==el){
     const local=[...e.querySelectorAll(NATIVE_DIGIT_SELECTOR)].filter(n=>isDrawn(n)&&nodeDigit(n)!==null);
     if(local.length>1){const x=el.getBoundingClientRect();if(local.some(n=>{const r=n.getBoundingClientRect();return Math.abs(r.left+r.width/2-x.left-x.width/2)>Math.max(3,x.width*.55);}))break;}
    }
-   const style=getComputedStyle(e),bg=style.backgroundColor,gradient=style.backgroundImage||'';
-   const raw=[e.getAttribute('data-state'),e.getAttribute('data-feedback'),e.getAttribute('aria-label'),e.title,String(e.className)].filter(Boolean).join(' ').toLowerCase();
-   const state=/misplaced|wrong[ _-]?position|incorrect[ _-]?position|part(?:ial|ly)[ _-]?correct|orange|yellow/.test(raw)?'orange':/incorrect|not[ _-]?in[ _-]?code|wrong[ _-]?number|absent|(?:^|\s)(?:red|wrong)(?:___|\b)/.test(raw)?'red':/\bcorrect\b|correct___|correct[ _-]?position|green|right[ _-]?position/.test(raw)?'green':null;
-   const sources=[bg,gradient,style.boxShadow];
-   for(const pseudo of ['::before','::after'])try{const ps=getComputedStyle(e,pseudo);if(ps.content&&ps.content!=='none'&&ps.content!=='normal'&&ps.display!=='none'&&Number(ps.opacity)!==0)sources.push(ps.backgroundColor,ps.backgroundImage,ps.boxShadow);}catch(_){}
-   const value=[...sources.slice(3),...sources.slice(0,3)].find(v=>classifyNativeColor(v));
-   const actual=classifyNativeColor(value);
-   if(state||actual)return {state:state||actual,semantic:!!state,color:actual===state||!state?value:decColors[state],paint:actual===state||!state?(value===gradient?'background-image':value===bg?'background-color':null):null};
+   const semantic=chestSemanticState(e),style=getComputedStyle(e);
+   add(e,style,10+i,semantic);
+   for(const pseudo of ['::before','::after'])try{const ps=getComputedStyle(e,pseudo);if(ps.content&&ps.content!=='none'&&ps.content!=='normal')add(e,ps,30+i,semantic);}catch(_){}
+   // A separate, visible overlay within this wheel can carry its result.
+   for(const child of Array.from(e.children||[])){
+    if(child===el||child.contains?.(el)||child.matches?.(NATIVE_DIGIT_SELECTOR)||child.querySelectorAll?.(NATIVE_DIGIT_SELECTOR).length||!isDrawn(child))continue;
+    const cr=child.getBoundingClientRect(),r=el.getBoundingClientRect();
+    if(cr.right<=r.left||cr.left>=r.right||cr.bottom<=r.top||cr.top>=r.bottom)continue;
+    const state=chestSemanticState(child);
+    if(state||/feedback|result|overlay|highlight|status/i.test(String(child.className)))add(child,getComputedStyle(child),25+i,state);
+   }
   }
-  return {state:null,color:''};
+  candidates.sort((a,b)=>b.rank-a.rank);
+  const best=candidates[0];if(!best)return {state:null,color:''};
+  // Conflicting explicit result labels are not safe colour evidence.
+  if(candidates.some(c=>c.semantic&&best.semantic&&c.state!==best.state))return {state:null,color:''};
+  return best;
  }
  function chestSnapshot(node){
   const els=nativeDigitNodes(node);
@@ -3056,7 +3135,7 @@
   const rootTxt=(gameRoot()?.innerText||'').replace(/\s+/g,' ').slice(0,1800);
   const attempt=(txt+' '+rootTxt).match(/(\d+)\s*attempts?\s*(?:remaining|left)|attempts?\s*(?:remaining|left)\s*:?\s*(\d+)/i);
   const btn=unlockControl(node);
-  return {digits,colors,visuals,count:attempt?Number(attempt[1]??attempt[2]):null,disabled:!!(btn&&(btn.disabled||btn.getAttribute('aria-disabled')==='true')),key:colors.map((c,i)=>[c.state,c.color,visuals[i]?.styles['background-color'],visuals[i]?.styles['background-image'],visuals[i]?.className].join(':')).join('|')};
+  return {digits,colors,visuals,count:attempt?Number(attempt[1]??attempt[2]):null,disabled:!!(btn&&(btn.disabled||btn.getAttribute('aria-disabled')==='true')),key:colors.map((c,i)=>[c.state,c.color,visuals[i]?.styles['background-color'],visuals[i]?.styles['background-image'],visuals[i]?.className,JSON.stringify(c.styles||{})].join(':')).join('|')};
  }
  function beginChest(node){
   if(!autoChestSeen){autoChestSeen=true;resetChest();}
@@ -3076,7 +3155,7 @@
   }
   const record={guess:snap&&validChestCode(snap.digits)?[...snap.digits]:[null,null,null],feedback:[null,null,null],colors:[],visuals:snap?.visuals||[],pending:true};
   guessHistory.push(record);
-  nativePending={record,before:snap,time:performance.now(),sawDisabled:false,resultObserved:false,lastVisualKey:snap?.key||''};
+  nativePending={record,before:snap,time:performance.now(),sawDisabled:false,resultObserved:false,lastVisualKey:snap?.key||'',candidateKey:'',sawClear:false};
   setChestNote(validChestCode(record.guess)?'':'Could not identify all three selected digits. Waiting for native submission.');
   updateChest();
  }
@@ -3102,64 +3181,91 @@
  function confirmSubmittedChestDigits(p,digits){
   if(!p||p!==nativePending||!validChestCode(digits))return;
   if(!digits.every((d,i)=>d===p.record.guess[i])){
-   p.record.guess=[...digits];p.record.feedback=[null,null,null];p.record.colors=[];p.record.visuals=[];p.record.pending=true;p.resultObserved=false;recomputeChestCodes();updateChest();
+   p.record.guess=[...digits];p.record.feedback=[null,null,null];p.record.colors=[];p.record.visuals=[];p.record.pending=true;p.resultObserved=false;p.candidateKey='';p.sawClear=false;recomputeChestCodes();updateChest();
   }
  }
  function recomputeChestCodes(){
   chestCodes=allChestCodes().filter(code=>guessHistory.every(rec=>!validChestCode(rec.guess)||!rec.feedback.every(f=>f==='red'||f==='orange'||f==='green')||codeFeedback(code,rec.guess).every((f,i)=>f===rec.feedback[i])));
   setChestNote(chestCodes.length?'':'The observed clues conflict; no code can be recommended reliably.');
  }
+ function nativeFeedbackVisual(v,c){
+  const styles={...(v?.styles||{})};
+  // Apply the actual colour-bearing layer over the number's native paint.
+  // Use the detected native gradient/sprite or background when available;
+  // a semantic-only result receives the corresponding readable fallback.
+  if(c.paint==='background-image'||c.paint==='background-color'){
+   for(const [key,value] of Object.entries(c.styles||{}))if(value)styles[key]=value;
+   styles[c.paint]=c.color;
+   if(c.paint==='background-color'&&!(c.styles||{})['background-image'])styles['background-image']='none';
+  }else if(c.paint==='box-shadow'){styles['box-shadow']=c.color;styles['background-color']=decColors[c.state];}
+  else {styles['background-color']=decColors[c.state];styles['background-image']='none';styles.color='#fff';}
+  return {className:v?.className||'',styles,feedbackPaint:true};
+ }
  function commitChestResult(p,colors,visuals){
-  if(!p||nativePending!==p||!validChestCode(p.record.guess))return;
+  if(!p||nativePending!==p||!validChestCode(p.record.guess)||colors.length!==3||!colors.every(c=>c.state))return;
   p.record.feedback=colors.map(c=>c.state);p.record.colors=colors.map(c=>c.color||'');
-  if(visuals?.length===3)p.record.visuals=visuals.map((v,i)=>{
-   const c=colors[i],styles={...v.styles};
-   if(classifyNativeColor(styles['background-color'])!==c.state&&classifyNativeColor(styles['background-image'])!==c.state){
-    if(c.paint==='background-image')styles['background-image']=c.color;
-    else {styles['background-color']=c.paint==='background-color'?c.color:decColors[c.state];styles['background-image']='none';}
-   }
-   return {...v,styles};
-  });
+  p.record.visuals=colors.map((c,i)=>nativeFeedbackVisual(visuals?.[i]||p.record.visuals?.[i],c));
   p.record.pending=false;p.resultObserved=true;recomputeChestCodes();updateChest();
  }
  function markChestUnlocked(p){
   if(!p||nativePending!==p||p.record.unlocked)return;
   const current=findVisibleComboChest(),snap=current&&chestSnapshot(current);
-  if(snap&&snap.digits.every((d,i)=>d===p.record.guess[i])&&snap.visuals?.length===3){
-   p.record.visuals=snap.visuals;
-   if(snap.colors.every(c=>c.state)&&snap.key!==p.before?.key)commitChestResult(p,snap.colors,snap.visuals);
+  if(validChestCode(p.record.guess)){
+   const same=snap&&snap.digits.every((d,i)=>d===p.record.guess[i]);
+   const visibleGreen=same&&snap.colors.every(c=>c.state==='green');
+   commitChestResult(p,visibleGreen?snap.colors:[0,1,2].map(()=>({state:'green',color:decColors.green})),same?snap.visuals:p.record.visuals);
   }
-  if(validChestCode(p.record.guess)){p.record.feedback=['green','green','green'];recomputeChestCodes();}p.record.pending=false;p.record.unlocked=true;updateChest();
+  p.record.pending=false;p.record.unlocked=true;updateChest();
  }
  function syncNativeChest(node){
   const p=nativePending;if(!p)return;
   const now=performance.now(),snap=chestSnapshot(node);
   if(snap){
    if(snap.disabled)p.sawDisabled=true;
-   const consumed=snap.count!==null&&p.before?.count!==null&&p.before?.count!==undefined&&snap.count<p.before.count;
-   if(!validChestCode(p.record.guess)&&validChestCode(snap.digits)&&consumed&&snap.disabled){p.record.guess=[...snap.digits];p.record.visuals=snap.visuals;updateChest();}
-   const same=snap.digits.every((d,i)=>d===p.record.guess[i]);
-   const changed=!!p.before&&(snap.key!==p.before.key||(snap.count!==null&&p.before.count!==null&&snap.count<p.before.count)||(p.sawDisabled&&!snap.disabled));
-   // A decrement by itself is not colour evidence. The rendered feedback must
-   // change, unless this exact combination already had confirmed colours.
-   const known=guessHistory.some(r=>r!==p.record&&r.guess.every((d,i)=>d===p.record.guess[i])&&r.feedback.every((f,i)=>f&&f===snap.colors[i]?.state));
-   const feedbackChanged=known||snap.colors.every((c,i)=>{
-    const old=p.before?.colors?.[i];return !!c.state&&(!old?.state||old.state!==c.state||old.color!==c.color||(!old.semantic&&c.semantic));
-   });
-   if(same&&(changed||p.resultObserved)){
-    if(snap.visuals?.length===3&&p.lastVisualKey!==snap.key&&snap.colors.every(c=>c.state)){
-     p.lastVisualKey=snap.key;
-     if(p.resultObserved&&snap.colors.every((c,i)=>c.state===p.record.feedback[i]))commitChestResult(p,snap.colors,snap.visuals);
+   const consumed=snap.count!==null&&p.before?.count!=null&&snap.count<p.before.count;
+   const settled=consumed||(p.sawDisabled&&!snap.disabled);
+   if(!validChestCode(p.record.guess)&&validChestCode(snap.digits)&&settled&&snap.colors.every(c=>c.state)){
+    p.record.guess=[...snap.digits];p.record.visuals=snap.visuals;updateChest();
+   }
+   const same=validChestCode(p.record.guess)&&snap.digits.every((d,i)=>d===p.record.guess[i]);
+   const complete=snap.colors.every(c=>c.state);
+   if(same&&complete){
+    const known=guessHistory.some(r=>r!==p.record&&r.guess.every((d,i)=>d===p.record.guess[i])&&r.feedback.every((f,i)=>f&&f===snap.colors[i]?.state));
+    const changed=snap.colors.map((c,i)=>{
+     const old=p.before?.colors?.[i];
+     return !old?.state||old.state!==c.state||old.color!==c.color||(!old.semantic&&c.semantic)||JSON.stringify(old.styles||{})!==JSON.stringify(c.styles||{});
+    });
+    const fresh=changed.some(Boolean),allFresh=changed.every(Boolean);
+    const explicit=snap.colors.every(c=>c.semantic);
+    // A complete new result can share colours with the prior attempt.
+    // Require a native consumption/disabled cycle plus observed feedback,
+    // never treat the counter decrement alone as a result.
+    const cycleFinished=p.sawDisabled&&!snap.disabled;
+    const eligible=settled&&(fresh||known||p.sawClear||cycleFinished&&explicit);
+    if(!p.resultObserved&&eligible){
+     // Mixed changed/unchanged colours may briefly be an animation frame.
+     // Capture the exact final visual after one stable subsequent frame;
+     // wholly new feedback and known repeats can be committed immediately.
+     if(allFresh||known||explicit||p.candidateKey===snap.key){
+      commitChestResult(p,snap.colors,snap.visuals);p.lastVisualKey=snap.key;return;
+     }
+     p.candidateKey=snap.key;
+     if(typeof scheduleChestScan==='function')scheduleChestScan();
+    }else if(p.resultObserved&&p.lastVisualKey!==snap.key&&snap.colors.every((c,i)=>c.state===p.record.feedback[i])){
+     p.lastVisualKey=snap.key;commitChestResult(p,snap.colors,snap.visuals);
     }
-    if(feedbackChanged&&snap.colors.every(c=>c.state)&&(consumed||(p.sawDisabled&&!snap.disabled)||(!snap.disabled&&p.before?.count==null))&&!p.resultObserved){
-     commitChestResult(p,snap.colors,snap.visuals);return;
-    }
-   }else if(!same&&p.resultObserved){nativePending=null;return;}
+   }else{
+    if(same&&!complete)p.sawClear=true;
+    p.candidateKey='';
+    if(!same&&p.resultObserved){nativePending=null;return;}
+   }
   }
-  if(p.record.pending&&(now-p.time>12000||(snap&&snap.count!==null&&p.before?.count!=null&&snap.count<p.before.count&&now-p.time>1000))){
-   p.record.pending=false;setChestNote('Confirm the visible digits and colours if Torn feedback could not be read.');updateChest();
+  // Do not demand manual entry or abandon a slow native animation.
+  // Keep trying while this attempt is active, then retain an unconfirmed
+  // history row if Torn never exposes readable feedback.
+  if(p.record.pending&&now-p.time>12000){
+   p.record.pending=false;setChestNote('Native result not readable yet. Waiting for Torn feedback; no colours have been guessed.');updateChest();
   }
-  if(now-p.time>12000)nativePending=null;
  }
  function updateAutoChest(){
   if(!visualPageActive())return;
@@ -3201,11 +3307,11 @@
      return !!(e?.closest?.('.status-title,[class*="statusTitle" i],'+miniWrapperSelector)||[...(m.addedNodes||[])].some(n=>n.nodeType===1&&(n.matches?.(miniWrapperSelector)||n.querySelector?.(miniWrapperSelector))));
     })))scheduleMiniGameRefresh();
    }
-  });chestObserver.observe(root,{subtree:true,childList:true,attributes:true,characterData:true,attributeFilter:['class','style','aria-hidden','open','disabled','aria-disabled','aria-valuenow','value','data-state','data-feedback']});}
+  });chestObserver.observe(root,{subtree:true,childList:true,attributes:true,characterData:true,attributeFilter:['class','style','aria-hidden','open','disabled','aria-disabled','aria-valuenow','aria-selected','aria-label','value','data-selected','data-state','data-feedback','data-result']});}
  }
  setInterval(()=>safeTask('Chest observer',()=>{watchChestRoot();if(visualPageActive())scheduleChestScan();}),500);
  safeTask('Chest observer',watchChestRoot);scheduleChestScan();
- document.addEventListener('transitionend',e=>{if(e.target.closest?.(NATIVE_DIGIT_SELECTOR)&&!e.target.closest('#'+ID+'-hints-panel,#'+ID+'-panel'))scheduleChestScan();},true);
+ document.addEventListener('transitionend',e=>{if((autoChestNode?.contains(e.target)||e.target.closest?.(NATIVE_DIGIT_SELECTOR))&&!e.target.closest('#'+ID+'-hints-panel,#'+ID+'-panel'))scheduleChestScan();},true);
  window.addEventListener('scroll',scheduleChestScan,{passive:true,capture:true});
  window.addEventListener('resize',scheduleChestScan,{passive:true});
 
