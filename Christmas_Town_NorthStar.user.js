@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.8.0
+// @version      1.8.1
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -13,7 +13,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.8.0',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='1.8.1',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -3122,6 +3122,7 @@
   if(chestObserver)chestObserver.disconnect();chestObserver=null;chestObsRoot=root;
   if(root){chestObserver=new MutationObserver(changes=>{
    if(!active())return;
+   if(runtime.ready&&lastGameSignature==='hang'&&hangmanFeedbackChanged(changes))scheduleMiniGameRefresh();
    const relevant=changes.some(m=>{
     const el=m.target.nodeType===1?m.target:m.target.parentElement;
     if(!el||el.closest('#'+ID+'-hints-panel,#'+ID+'-panel,#'+ID+'-compass,#world,.items-layer,.ct-item,.ct-user'))return false;
@@ -3277,7 +3278,8 @@
   // Alphabet controls are normally buttons; additionally reject ordered
   // alphabet rows and prefer a row containing unrevealed answer slots.
   const valid=groups.filter(r=>r.glyphs.length>=1&&(!/^[a-z]+$/i.test(r.pattern)||!('ABCDEFGHIJKLMNOPQRSTUVWXYZ'.includes(r.pattern.toUpperCase())&&r.pattern.length>=3)));
-  const ranked=valid.filter(r=>r.blanks>0||r.glyphs.length>=3&&/word|answer|pattern/i.test(String(r.parent.className||''))).sort((a,b)=>b.blanks-a.blanks||b.glyphs.length-a.glyphs.length||a.top-b.top);
+  const prior=town.querySelector('#'+ID+'-hang-pattern').value;
+  const ranked=valid.filter(r=>r.blanks>0||r.glyphs.length>=3&&(/word|answer|pattern/i.test(String(r.parent.className||''))||prior&&extendsHangmanPattern(prior,r.pattern))).sort((a,b)=>b.blanks-a.blanks||b.glyphs.length-a.glyphs.length||a.top-b.top);
   const best=ranked[0];if(!best)return '';
   const aligned=valid.filter(r=>Math.abs(r.top-best.top)<Math.max(4,best.height*.3)&&Math.abs(r.width-best.width)<Math.max(5,best.width*.35)&&Math.abs(r.height-best.height)<Math.max(5,best.height*.35)).sort((a,b)=>a.left-b.left);
   const nonoverlap=[];for(const r of aligned)if(!nonoverlap.some(p=>r.left<p.right-2&&r.right>p.left+2))nonoverlap.push(r);
@@ -3311,15 +3313,36 @@
   }
   return letters;
  }
+ // Direct native feedback dispatch: only Hangman answer/keyboard mutations,
+ // including React replacing a whole row, and never our own card updates.
+ const hangFeedbackSelector='li[class^="cell"],li[class*=" cell"],li[class^="wrong-letter"],li[class*=" wrong-letter"],[class*="keyboard" i],[class*="alphabet" i],[class*="letterTile" i],[class*="position" i]';
+ function hangmanFeedbackChanged(records){
+  const root=gameRoot(),region=gameLeftPanel();
+  if(!root)return false;
+  return records.some(m=>{
+   const el=m.target.nodeType===1?m.target:m.target.parentElement;
+   if(!el||el.closest?.(miniNativeExclude)||!(region?.contains(el)||root.contains(el)))return false;
+   if(el.closest?.(hangFeedbackSelector))return true;
+   return [...(m.addedNodes||[]),...(m.removedNodes||[])].some(n=>n.nodeType===1&&(n.matches?.(hangFeedbackSelector)||n.querySelector?.(hangFeedbackSelector)));
+  });
+ }
+ // A confirmed Hangman answer can only gain letters during the same round.
+ // Reject a transient blank/shorter/replaced row rather than widening cards.
+ function extendsHangmanPattern(previous,next){
+  if(!previous)return !!next;
+  const a=previous.toLowerCase(),b=next.toLowerCase();
+  return a.length===b.length&&[...a].every((ch,i)=>ch==='_'||ch==='?'?/[a-z_?]/.test(b[i]):ch===b[i]);
+ }
  function observeHangman(node){
   let pattern=nativeHangmanPattern(node);
   // Legacy named slots remain supported, but never count alphabet controls.
   if(!pattern)for(const scope of puzzleScopes(node)){
-   const slots=[...scope.querySelectorAll('[class*="letter" i],[class*="position" i]')].filter(n=>visiblePuzzleCell(n)&&!n.children.length&&!n.closest?.('button,[role="button"],[class*="keyboard" i],[class*="alphabet" i]'));
+   const slots=[...scope.querySelectorAll('[class*="letter" i],[class*="position" i]')].filter(n=>visiblePuzzleCell(n)&&!n.children.length&&!n.closest?.('button,[role="button"],[class*="keyboard" i],[class*="alphabet" i],li[class*="wrong-letter"], [class*="cross-letter"]'));
    const chars=slots.map(n=>{const t=visibleGameText(n);return /^[a-z]$/i.test(t)?t:/^[?_]*$/.test(t)?'_':null;});
    if(chars.length>=3&&chars.length<=35&&chars.every(Boolean)&&chars.includes('_')){pattern=chars.join('');break;}
   }
   const field=town.querySelector('#'+ID+'-hang-pattern'),wrongField=town.querySelector('#'+ID+'-hang-wrong');
+  if(pattern&&!extendsHangmanPattern(field.value,pattern))pattern='';
   // Keep previously confirmed misses even when the keyboard scrolls away.
   // A visible revealed letter takes precedence over any inconsistent marker.
   const revealed=(pattern||field.value).toLowerCase();
@@ -3528,9 +3551,14 @@
   else {delete content.dataset.matchSignature;const line=answer.replace(/\s+/g,' ').trim();if(content.textContent!==line)content.textContent=line;content.title=line;}
   liveHints.hidden=false;syncHelperSlot();
  }
+ function refreshHangmanViewport(){if(lastGameSignature==='hang'&&townPrefs.hangmanHints)scheduleMiniGameRefresh();}
  for(const selector of ['jumble'])town.querySelector('#'+ID+'-'+selector).addEventListener('input',updateWordHint);
  for(const selector of ['hang-pattern','hang-wrong'])town.querySelector('#'+ID+'-'+selector).addEventListener('input',updateHangHint);
  updateWordHint();updateHangHint();
+ window.addEventListener('scroll',refreshHangmanViewport,{passive:true,capture:true});
+ window.addEventListener('resize',refreshHangmanViewport,{passive:true});
+ window.visualViewport?.addEventListener('scroll',refreshHangmanViewport,{passive:true});
+ window.visualViewport?.addEventListener('resize',refreshHangmanViewport,{passive:true});
 
  /*
   * Adapted Garland Assemble logic and Santa Claws image fingerprints: Hardy [2131687] and zstorm [2268511].
