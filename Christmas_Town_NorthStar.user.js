@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.7.67
+// @version      1.7.68
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -13,7 +13,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.7.67',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='1.7.68',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -3283,6 +3283,20 @@
   if(field.value!==candidate){field.value=candidate;updateWordHint();}
   runtime.minigameClue=candidate||'No visible sortable letter cards';
  }
+ // Torn marks a failed guess on its visible keyboard using
+ // li.wrong-letter___... (with an optional decorative cross-letter child).
+ // Do not infer failure from a disabled or clicked key: only the native
+ // wrong-letter marker is positive evidence.
+ function nativeHangmanWrongLetters(node){
+  const selector='li[class^="wrong-letter"],li[class*=" wrong-letter"]';
+  const letters=new Set();
+  for(const scope of puzzleScopes(node))for(const key of scope.querySelectorAll(selector)){
+   if(!visiblePuzzleCell(key)||key.closest?.('.map-overview,#world,.items-layer'))continue;
+   const letter=visibleGameText(key).toLowerCase();
+   if(/^[a-z]$/.test(letter))letters.add(letter);
+  }
+  return letters;
+ }
  function observeHangman(node){
   let pattern=nativeHangmanPattern(node);
   // Legacy named slots remain supported, but never count alphabet controls.
@@ -3291,17 +3305,19 @@
    const chars=slots.map(n=>{const t=visibleGameText(n);return /^[a-z]$/i.test(t)?t:/^[?_]*$/.test(t)?'_':null;});
    if(chars.length>=3&&chars.length<=35&&chars.every(Boolean)&&chars.includes('_')){pattern=chars.join('');break;}
   }
-  const field=town.querySelector('#'+ID+'-hang-pattern');
+  const field=town.querySelector('#'+ID+'-hang-pattern'),wrongField=town.querySelector('#'+ID+'-hang-wrong');
+  // Keep previously confirmed misses even when the keyboard scrolls away.
+  // A visible revealed letter takes precedence over any inconsistent marker.
+  const revealed=(pattern||field.value).toLowerCase();
+  const wrong=[...new Set([...wrongField.value.toLowerCase().replace(/[^a-z]/g,''),...nativeHangmanWrongLetters(node)])].filter(letter=>!revealed.includes(letter)).sort().join('');
+  let changed=false;
+  if(wrongField.value!==wrong){wrongField.value=wrong;changed=true;}
   // Expanding the inline match cards can push the native answer row below
-  // the PDA viewport. A missed visibility read is not a new puzzle or an
-  // empty pattern: retain the last confirmed clue until the row is visible
-  // again. resetMiniHintText already clears it on game/session transitions.
-  if(!pattern){
-   runtime.minigameClue=field.value?field.value+' (last visible; waiting for answer row)':'No visible Hangman answer cells';
-   return;
-  }
-  if(field.value!==pattern){field.value=pattern;updateHangHint();}
-  runtime.minigameClue=pattern;
+  // the PDA viewport. Keep the last confirmed clue; a visible wrong-letter
+  // marker can still update its candidates without reading an offscreen row.
+  if(pattern&&field.value!==pattern){field.value=pattern;changed=true;}
+  if(changed)updateHangHint();
+  runtime.minigameClue=pattern||(field.value?field.value+' (last visible; waiting for answer row)':'No visible Hangman answer cells');
  }
  function typoGameScope(node){
   return node?.closest?.('[class*="ctMiniGameWrapper"],[class*="miniGameWrapper"]')||node;
