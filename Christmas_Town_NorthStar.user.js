@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.9.0
+// @version      1.9.2
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -13,7 +13,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.9.0',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='1.9.2',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -633,37 +633,60 @@
   return centered&&isDrawn(centered)?center(centered):null;
  }
  function minimapAnchor(layer){
-  const host=itemViewport(layer);if(host&&!host.closest('[data-bftd-map-shade="overlay"]'))return host;
   const root=gameRoot();if(!root)return null;
-  const selector='.map-overview,.ct-user-wrap .user-map,[class*="miniMap" i],[class*="mini-map" i],[class*="radar" i]';
-  for(const el of root.querySelectorAll(selector)){if(el.id!==ID+'-compass'&&!el.closest('#'+ID+'-hints-panel,#'+ID+'-panel,[data-bftd-map-shade="overlay"]')&&isDrawn(el)&&el.getBoundingClientRect().width>140)return el;}
-  return null;
+  const viewportSelector='.map-overview,.ct-user-wrap .user-map,[class*="mapViewport" i],[class*="mapOverview" i]';
+  const usable=el=>el&&el.id!==ID+'-compass'&&!el.closest('#'+ID+'-hints-panel,#'+ID+'-panel,[data-bftd-map-shade="overlay"]')&&isDrawn(el);
+  // Anchor to the playable viewport, not an outer container with a header.
+  const nativeLayer=root.querySelector('.items-layer')||(layer&&root.contains(layer)?layer:null);
+  const direct=nativeLayer?.closest(viewportSelector);
+  if(usable(direct))return direct;
+  const viewports=[...root.querySelectorAll(viewportSelector)].filter(usable);
+  const related=viewports.find(el=>el.contains(nativeLayer))||viewports.find(el=>el.parentElement?.contains(nativeLayer));
+  if(related)return related;
+  if(viewports.length)return viewports[0];
+  const host=itemViewport(nativeLayer);if(usable(host))return host;
+  return [...root.querySelectorAll('[class*="miniMap" i],[class*="mini-map" i],[class*="radar" i]')].find(el=>usable(el)&&el.getBoundingClientRect().width>140)||null;
  }
- // Independent fixed overlay: never alter the native map containing block,
- // world positioning, or append a helper into the map's own React tree.
+ // Independent fixed overlay; never modify native map positioning or React DOM.
  let compassHost=null;
+ let compassLayer=null,compassResizeObserver=null;
+ function bindCompassHost(host){
+  if(host===compassHost)return;
+  compassResizeObserver?.disconnect();compassResizeObserver=null;
+  compassHost=host;
+  if(!host||typeof window.ResizeObserver!=='function')return;
+  // Bigger Map changes CSS dimensions without necessarily emitting a window
+  // resize. Observe just the map and its layout ancestors, not moving tiles.
+  try{
+   compassResizeObserver=new window.ResizeObserver(followCompassViewport);
+   for(let el=host;el;el=el.parentElement){
+    compassResizeObserver.observe(el);
+    if(el===gameRoot())break;
+   }
+  }catch(_){compassResizeObserver?.disconnect();compassResizeObserver=null;}
+ }
  function positionCompassOverlay(){
   if(!compassHost?.isConnected)return false;
   const r=compassHost.getBoundingClientRect(),v=window.visualViewport;
   const left=v?.offsetLeft||0,top=v?.offsetTop||0;
   const right=left+(v?.width||window.innerWidth),bottom=top+(v?.height||window.innerHeight);
-  // Keep the overlay at the visible map's upper-left corner. When scrolling
-  // clips that corner, pin it inside the remaining visible part of the map.
-  // The two visual states use the same fixed overlay and measurements.
-  const x=Math.max(r.left,left)+5,y=Math.max(r.top,top)+4;
+  // Pin to the actual map corner, never to the visible viewport edge.
+  const x=r.left+5,y=r.top+4;
   const width=compass.offsetWidth||47,height=compass.offsetHeight||47;
-  if(r.width<=0||r.height<=0||x+width>Math.min(r.right,right)||y+height>Math.min(r.bottom,bottom))return false;
+  if(r.width<=0||r.height<=0||x+width>r.right||y+height>r.bottom)return false;
   if(compass.style.left!==x+'px')compass.style.left=x+'px';
   if(compass.style.top!==y+'px')compass.style.top=y+'px';
-  return true;
+  return x+width>left&&x<right&&y+height>top&&y<bottom;
  }
  function placeCompass(layer){
-  compassHost=minimapAnchor(layer);
-  if(!compassHost)return false;
+  compassLayer=layer;
+  bindCompassHost(minimapAnchor(layer));
   return positionCompassOverlay();
  }
  function followCompassViewport(){
-  if(!active()||!compassHost||!settings.enabled)return;
+  if(!active()||!settings.enabled)return;
+  // Rebind if Torn replaces or hides the current map during a layout switch.
+  if(!compassHost?.isConnected||!isDrawn(compassHost))bindCompassHost(minimapAnchor(compassLayer));
   const display=positionCompassOverlay()?'flex':'none';
   if(compass.style.display!==display)compass.style.display=display;
  }
@@ -711,7 +734,7 @@
   return {nearest,position};
  }
  function renderCompassTarget(nearest,position,layer){
-  const placed=placeCompass(nearest?.el.closest('.items-layer')||layer),display=placed?'flex':'none';
+  const placed=placeCompass(layer),display=placed?'flex':'none';
   const needle=compass.querySelector('.bftd-needle');
   const previous=priorTarget;
   const deg=nearest?Math.atan2(nearest.y-position.y,nearest.x-position.x)*180/Math.PI:0;
@@ -2529,7 +2552,7 @@
   updateMapShading(root);
  }
  let lastDpadAppearance='';
- function updateTownAppearance(force=false){if(!active())return;const root=gameRoot();if(root){refreshMapShading(root,force);for(const [name,value] of [['bftd-map-wide',!!townPrefs.wideMap],['bftd-map-fogless',false],['bftd-clean-wreath',!!townPrefs.cleanWreath],['bftd-clean-snowball',!!townPrefs.cleanSnowball]])if(root.classList.contains?.(name)!==value)root.classList.toggle(name,value);}
+ function updateTownAppearance(force=false){if(!active())return;const root=gameRoot();if(root){refreshMapShading(root,force);for(const [name,value] of [['bftd-map-wide',!!townPrefs.wideMap],['bftd-map-fogless',false],['bftd-clean-wreath',!!townPrefs.cleanWreath],['bftd-clean-snowball',!!townPrefs.cleanSnowball]])if(root.classList.contains?.(name)!==value){root.classList.toggle(name,value);if(name==='bftd-map-wide'&&typeof followCompassViewport==='function')followCompassViewport();}}
   const show=!!(townPrefs.joystick&&onRoute()&&!document.hidden);
   if(!show){releaseDirection();finishDpadDrag();}
   const key=JSON.stringify([show,townPrefs.dpadStyle,townPrefs.dpadSize,townPrefs.dpadOpacity,townPrefs.dpadLocked,townPrefs.dpadPosition]);
@@ -3197,8 +3220,9 @@
  function updateWordHint(){
   if(!townPrefs.wordHints){updateMatchResult('word',[],'Word hints are disabled.');return;}
   const raw=town.querySelector('#'+ID+'-jumble').value.trim();if(!raw){updateMatchResult('word',[],'Type the letters from Word Fixer.');return;}
-  const sig=sortedLetters(raw),words=[...new Set(winterWords.filter(w=>sortedLetters(w)===sig))];
-  updateMatchResult('word',words,words.length?words.length+' possible answer'+(words.length===1?'':'s'):'No match in the built-in word list.');
+  // Additional Word Fixer answers reported in Torn's community word list.
+  const sig=sortedLetters(raw),words=[...new Set([...winterWords,'jesus','creche','eulogy','wassail','nativity','wise men','sugarplum'].filter(w=>sortedLetters(w)===sig))];
+  updateMatchResult('word',words,words.length?words.length+' possible answer'+(words.length===1?'':'s'):'Unknown word');
  }
  // Hangman vocabulary additions from the supplied MIT-licensed helper 3.1.9.
  const hangmanWords=[...winterWords,...["jesus", "creche", "nativity", "wise men", "wassail", "sugarplum"]];
@@ -3258,6 +3282,11 @@
   const root=gameRoot();if(!root)return false;
   return [...root.querySelectorAll('.status-title,[class*="statusTitle" i],[class*="status-title" i]')].some(status=>!status.closest?.(miniNativeExclude)&&isDrawn(status)&&miniTitleType(visibleGameText(status))==='hang');
  }
+ function mountedWordFixerTitle(){
+  if(!isPDA)return false;
+  const root=gameRoot();if(!root)return false;
+  return [...root.querySelectorAll('.status-title,[class*="statusTitle" i],[class*="status-title" i]')].some(status=>!status.closest?.(miniNativeExclude)&&isDrawn(status)&&miniTitleType(visibleGameText(status))==='word');
+ }
  function gameWidget(){
   const root=gameRoot();if(!root||!visualPageActive())return null;
   const title=nativeMiniTitle(root);
@@ -3293,7 +3322,8 @@
  // PDA lays out the same native Hangman board and keyboard in a scrollable
  // document. Their already rendered feedback is player-accessible by scrolling,
  // even when the helper or native footer moves it outside the viewport.
- // Do not use this exception for hidden elements, other games, or PC.
+ // Do not use this exception for hidden elements or PC. Word Fixer also
+ // uses the same rendered-cell safety checks for its own native board.
  function pdaHangmanClues(){return isPDA;}
  function renderedHangmanCell(el){
   if(!el||el.closest?.(miniNativeExclude)||!isDrawn(el))return false;
@@ -3331,12 +3361,32 @@
   }
   return [...groups.values()];
  }
+ function wordFixerScopes(node){
+  // Prefer the complete left-side game region so a phrase in separate
+  // sortable lists (or wrapped rows) is not mistaken for a single word.
+  return [...new Set([gameLeftPanel(),node,gameRoot()].filter(n=>n&&(isPDA?renderedHangmanCell(n):visibleMiniNode(n))))];
+ }
+ function wordFixerCellVisible(el){return isPDA?renderedHangmanCell(el):visiblePuzzleCell(el);}
  function nativeWordFixerClue(node){
   const selector='li[aria-roledescription="sortable"],[role="button"][aria-roledescription="sortable"]';
-  const rows=nativePuzzleLists(node,selector).map(row=>({...row,text:row.cells.map(n=>visibleGameText(n)).join('')}));
-  const valid=rows.filter(r=>r.cells.length>=3&&r.cells.every(n=>/^[a-z]$/i.test(visibleGameText(n))));
-  valid.sort((a,b)=>b.cells.length-a.cells.length||b.width*b.height-a.width*a.height);
-  return valid[0]?.text||'';
+  for(const scope of wordFixerScopes(node)){
+   const cells=[...new Set(scope.querySelectorAll(selector))].filter(n=>!n.closest?.(miniNativeExclude+', [class*="keyboard" i],[class*="alphabet" i],.map-overview'));
+   if(!cells.length)continue;
+   // Ignore invisible duplicates, but never solve a clipped/incomplete list.
+   const drawn=cells.filter(n=>isDrawn(n));
+   if(!drawn.length||drawn.length>35||drawn.some(n=>!wordFixerCellVisible(n)))return '';
+   const glyphs=drawn.map(n=>{
+    const t=visibleGameText(n);
+    if(/^[a-z]$/i.test(t))return t;
+    if(/^[ _-]$/.test(t)||/^\s*$/.test(n.textContent||''))return '_';
+    return null;
+   });
+   if(glyphs.some(g=>g===null)||glyphs.filter(g=>/^[a-z]$/i.test(g)).length<3)return '';
+   // The solver compares exact letter multiplicities, so DOM order does not
+   // matter; include every rendered letter across all rows and sibling lists.
+   return glyphs.join('');
+  }
+  return null; // no sortable board; allow the legacy visible text fallback
  }
  function nativeHangmanPattern(node){
   const selector='li[class^="cell"],li[class*=" cell"]';
@@ -3362,18 +3412,20 @@
  }
  function endWordDrag(){if(!wordDragActive)return;wordDragActive=false;wordDragUntil=Date.now()+120;scheduleMiniGameRefresh();}
  function observeWordGame(node){
-  if(wordDragActive&&town.querySelector('#'+ID+'-jumble').value)return;
-  // Keep original matching/answer cards, read the real DnD letter order first.
+  const field=town.querySelector('#'+ID+'-jumble');
+  if(wordDragActive)return;
   let candidate=nativeWordFixerClue(node);
-  if(!candidate)for(const scope of puzzleScopes(node)){
-   const values=[...scope.querySelectorAll('[class*="scrambl" i],[class*="jumbl" i],[class*="word" i]')].filter(n=>visiblePuzzleCell(n)&&!n.querySelector('input,button')&&!n.children.length).map(visibleGameText).filter(v=>/^[a-z -]{3,35}$/i.test(v)&&!/^(?:word fixer|scrambled word|enter word|you |drag |level |time )/i.test(v));
+  if(candidate===null)for(const scope of wordFixerScopes(node)){
+   const values=[...scope.querySelectorAll('[class*="scrambl" i],[class*="jumbl" i],[class*="word" i]')].filter(n=>wordFixerCellVisible(n)&&!n.querySelector('input,button')&&!n.children.length).map(visibleGameText).filter(v=>/^[a-z_ -]{3,35}$/i.test(v)&&!/^(?:word fixer|scrambled word|enter word|you |drag |level |time )/i.test(v));
    if(values.length){candidate=values.sort((a,b)=>b.length-a.length)[0];break;}
   }
-  const field=town.querySelector('#'+ID+'-jumble');
-  // The native drag overlay can transiently remove/reparent the sortable row.
-  // Never collapse a confirmed answer just because a read is incomplete.
-  if(candidate&&field.value!==candidate&&(Date.now()>=wordDragUntil||sortedLetters(candidate)===sortedLetters(field.value))){field.value=candidate;updateWordHint();}
-  runtime.minigameClue=candidate||field.value||'No visible sortable letter cards';
+  // During drag settlement, ignore transiently missing or partial rows.
+  // Outside that short grace window, an unreadable/new unknown puzzle must
+  // replace the previous answer rather than indefinitely retaining its cards.
+  if(Date.now()<wordDragUntil&&(!candidate||sortedLetters(candidate)!==sortedLetters(field.value))){runtime.minigameClue=field.value||'No visible sortable letter cards';return;}
+  if(!candidate){field.value='';updateMatchResult('word',[],'Unknown word');runtime.minigameClue='No visible sortable letter cards';return;}
+  if(field.value!==candidate){field.value=candidate;updateWordHint();}
+  runtime.minigameClue=candidate;
  }
  // Torn marks a failed guess on its visible keyboard using
  // li.wrong-letter___... (with an optional decorative cross-letter child).
@@ -3638,6 +3690,7 @@
   // If scrolling hides only the Hangman title, keep the current game and
   // confirmed clues rather than clearing them before processing visible keys.
   if(!type&&mountedHangmanTitle()){type='hang';node=gameLeftPanel()||gameRoot();}
+  if(!type&&mountedWordFixerTitle()){type='word';node=gameLeftPanel()||gameRoot();}
   if(!node&&(type==='typo'||responseGameType==='typo'&&!responseGameFinished)){node=nativeTypoBoard(null);if(node)type='typo';}
   if(!node&&type)node=gameLeftPanel()||gameRoot();
   const status=town.querySelector('#'+ID+'-game-status');
