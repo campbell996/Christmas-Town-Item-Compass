@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.9.5
+// @version      1.9.6
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -13,7 +13,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.9.5',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='1.9.6',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -1870,6 +1870,12 @@
  #${ID}-hints-panel .ct-live-hints .ct-live-content{min-width:0;flex:1 1 160px;overflow-wrap:anywhere}
  #${ID}-hints-panel .ct-live-hints[data-card-mode="true"] .ct-live-content{flex:1 1 100%}
  #${ID}-hints-panel .ct-live-hints strong{flex-shrink:0;font-size:14px}
+ /* Word Fixer only: title/count on the left, answer cards beside them. */
+ #${ID}-hints-panel .ct-live-hints[data-word-inline="true"]{display:grid;grid-template-columns:minmax(0,105px) minmax(0,1fr);grid-template-rows:auto auto;column-gap:8px;row-gap:2px;align-items:center}
+ #${ID}-hints-panel .ct-live-hints[data-word-inline="true"]>strong{grid-column:1;grid-row:1;align-self:end;overflow-wrap:anywhere}
+ #${ID}-hints-panel .ct-live-hints[data-word-inline="true"]>.ct-live-content{display:contents}
+ #${ID}-hints-panel .ct-live-hints[data-word-inline="true"] .ct-match-caption{grid-column:1;grid-row:2;align-self:start;margin:0;overflow-wrap:anywhere}
+ #${ID}-hints-panel .ct-live-hints[data-word-inline="true"] .ct-match-grid{grid-column:2;grid-row:1 / span 2;min-width:0;align-self:center;padding:0}
  #${ID}-panel .ct-match-caption,#${ID}-hints-panel .ct-match-caption{display:block;color:var(--ct-theme-muted,#acc4d4);font-size:12px;margin-bottom:6px}
  #${ID}-panel .ct-match-grid,#${ID}-hints-panel .ct-match-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:6px;max-height:174px;overflow:auto;padding:2px;box-sizing:border-box}
  #${ID}-panel .ct-match-card,#${ID}-hints-panel .ct-match-card{display:flex;align-items:center;justify-content:center;min-height:34px;padding:5px 8px;box-sizing:border-box;border:1px solid var(--ct-theme-accent,#7bda9e);border-radius:6px;background:var(--ct-theme-panel,#172630);color:var(--ct-theme-text,#e8f4fb);font-weight:800;font-size:15px;text-align:center;overflow-wrap:anywhere;white-space:normal}
@@ -3817,6 +3823,8 @@
   if(liveHints.firstElementChild.textContent!==label+':')liveHints.firstElementChild.textContent=label+':';
   const content=liveHints.lastElementChild,cardMode=type==='word'||type==='hang'||type==='typo';
   liveHints.dataset.cardMode=String(cardMode);
+  const wordInline=String(type==='word'&&matchResults.word.words.length>0);
+  if(liveHints.dataset.wordInline!==wordInline)liveHints.dataset.wordInline=wordInline;
   if(cardMode){content.removeAttribute('title');renderMatchCards(content,matchResults[type],type);}
   else {delete content.dataset.matchSignature;const line=answer.replace(/\s+/g,' ').trim();if(content.textContent!==line)content.textContent=line;content.title=line;}
   liveHints.hidden=false;syncHelperSlot();
