@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.7.68
+// @version      1.8.0
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -13,7 +13,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.7.68',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='1.8.0',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -3174,7 +3174,11 @@
   if(!townPrefs.hangmanHints){updateMatchResult('hang',[],'Hangman hints are disabled.');return;}
   const input=town.querySelector('#'+ID+'-hang-pattern').value.toLowerCase().replace(/[^a-z_? ]/g,'').trim();if(!input){updateMatchResult('hang',[],'Enter a pattern with underscores for unknown letters.');return;}
   const rx=new RegExp('^'+input.replace(/[?_]/g,'[a-z]').replace(/ +/g,'\\s+')+'$','i');const wrong=town.querySelector('#'+ID+'-hang-wrong').value.toLowerCase().replace(/[^a-z]/g,'');
-  const words=[...new Set(winterWords.filter(w=>rx.test(w)&&![...wrong].some(c=>w.includes(c))))];
+  // Hangman reveals every occurrence of a correctly guessed letter.
+  // The positional regex alone still permits extra copies in blank slots.
+  const revealedCounts=new Map();
+  for(const letter of input)if(/[a-z]/.test(letter))revealedCounts.set(letter,(revealedCounts.get(letter)||0)+1);
+  const words=[...new Set(winterWords.filter(w=>rx.test(w)&&![...wrong].some(c=>w.includes(c))&&[...revealedCounts].every(([letter,count])=>w.toLowerCase().split(letter).length-1===count)))];
   updateMatchResult('hang',words,words.length?words.length+' matching word'+(words.length===1?' or phrase':'s or phrases'):'No matches in the built-in word list.');
  }
  // Read-only mini-game intelligence. Scope all probes to the visible active CT root.
@@ -3202,6 +3206,13 @@
    if(visibleMiniNode(status)){const type=miniTitleType(visibleGameText(status));if(type)return type;}
   }
   return '';
+ }
+ // PDA scrolling can move the native heading above the viewport while its
+ // answer row or keyboard is still visible. Recognise the mounted Hangman
+ // title only for session identity; clue and guess reads remain viewport-gated.
+ function mountedHangmanTitle(){
+  const root=gameRoot();if(!root)return false;
+  return [...root.querySelectorAll('.status-title,[class*="statusTitle" i],[class*="status-title" i]')].some(status=>!status.closest?.(miniNativeExclude)&&isDrawn(status)&&miniTitleType(visibleGameText(status))==='hang');
  }
  function gameWidget(){
   const root=gameRoot();if(!root||!visualPageActive())return null;
@@ -3291,8 +3302,11 @@
   const selector='li[class^="wrong-letter"],li[class*=" wrong-letter"]';
   const letters=new Set();
   for(const scope of puzzleScopes(node))for(const key of scope.querySelectorAll(selector)){
-   if(!visiblePuzzleCell(key)||key.closest?.('.map-overview,#world,.items-layer'))continue;
-   const letter=visibleGameText(key).toLowerCase();
+   if(!visibleMiniNode(key)||key.closest?.('.map-overview,#world,.items-layer'))continue;
+   // On a narrow PDA viewport a key can be partly clipped although its
+   // letter is completely visible. Reuse the rendered-glyph check in that
+   // case; do not inspect fully offscreen letters.
+   const letter=(visiblePuzzleCell(key)?visibleGameText(key):typoWordText(key)).toLowerCase();
    if(/^[a-z]$/.test(letter))letters.add(letter);
   }
   return letters;
@@ -3481,6 +3495,9 @@
   }
   if(!townPrefs.autoGameHints){clearClawGuide(true);clearGarlandGuide();liveHints.hidden=true;syncHelperSlot();return;}
   let node=gameWidget(),type=getActiveTitle(node);
+  // If scrolling hides only the Hangman title, keep the current game and
+  // confirmed clues rather than clearing them before processing visible keys.
+  if(!type&&mountedHangmanTitle()){type='hang';node=gameLeftPanel()||gameRoot();}
   if(!node&&(type==='typo'||responseGameType==='typo'&&!responseGameFinished)){node=nativeTypoBoard(null);if(node)type='typo';}
   if(!node&&type)node=gameLeftPanel()||gameRoot();
   const status=town.querySelector('#'+ID+'-game-status');
