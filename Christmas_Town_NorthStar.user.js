@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.7.66
+// @version      1.7.67
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -13,7 +13,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.7.66',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='1.7.67',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -3292,8 +3292,16 @@
    if(chars.length>=3&&chars.length<=35&&chars.every(Boolean)&&chars.includes('_')){pattern=chars.join('');break;}
   }
   const field=town.querySelector('#'+ID+'-hang-pattern');
+  // Expanding the inline match cards can push the native answer row below
+  // the PDA viewport. A missed visibility read is not a new puzzle or an
+  // empty pattern: retain the last confirmed clue until the row is visible
+  // again. resetMiniHintText already clears it on game/session transitions.
+  if(!pattern){
+   runtime.minigameClue=field.value?field.value+' (last visible; waiting for answer row)':'No visible Hangman answer cells';
+   return;
+  }
   if(field.value!==pattern){field.value=pattern;updateHangHint();}
-  runtime.minigameClue=pattern||'No visible Hangman answer cells';
+  runtime.minigameClue=pattern;
  }
  function typoGameScope(node){
   return node?.closest?.('[class*="ctMiniGameWrapper"],[class*="miniGameWrapper"]')||node;
