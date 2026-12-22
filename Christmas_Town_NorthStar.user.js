@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.9.2
+// @version      1.9.3
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -13,7 +13,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.9.2',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='1.9.3',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -422,7 +422,7 @@
  #${ID}-panel .cti-heading{display:block;margin:12px 0 5px}
  #${ID}-panel .cti-export-zone{border-top:1px solid var(--ct-theme-border,#445b69);padding-top:12px;margin-top:12px;display:flex;align-items:center;gap:9px}
  #${ID}-panel .bftd-note{color:var(--ct-theme-muted,#afc4cf);margin:9px 0 0;line-height:1.4}
- #${ID}-compass{position:fixed;left:5px;top:4px;z-index:10002;pointer-events:none;width:43px;height:43px;display:none;align-items:center;justify-content:center;border:2px solid var(--bftd-compass-color,#ffffff);border-radius:50%;background:var(--ct-theme-panel,#101b27e8);box-shadow:0 2px 8px #0009;color:var(--bftd-compass-color,#ffffff)}
+ #${ID}-compass{position:absolute;left:5px;top:4px;z-index:10002;pointer-events:none;width:43px;height:43px;display:none;align-items:center;justify-content:center;border:2px solid var(--bftd-compass-color,#ffffff);border-radius:50%;background:var(--ct-theme-panel,#101b27e8);box-shadow:0 2px 8px #0009;color:var(--bftd-compass-color,#ffffff)}
  #${ID}-compass .bftd-needle{display:block;width:28px;height:28px;transform:rotate(0deg);transition:none}
  #${ID}-compass svg{display:block;width:100%;height:100%}
  /* Reuse the header artwork and its responsive dimensions while searching.
@@ -647,7 +647,9 @@
   const host=itemViewport(nativeLayer);if(usable(host))return host;
   return [...root.querySelectorAll('[class*="miniMap" i],[class*="mini-map" i],[class*="radar" i]')].find(el=>usable(el)&&el.getBoundingClientRect().width>140)||null;
  }
- // Independent fixed overlay; never modify native map positioning or React DOM.
+ // Mount only our pointer-transparent artwork inside the native playable
+ // viewport, outside the moving world. Let the browser scroll it with the
+ // map, rather than chasing viewport coordinates from delayed scroll events.
  let compassHost=null;
  let compassLayer=null,compassResizeObserver=null;
  function bindCompassHost(host){
@@ -655,8 +657,6 @@
   compassResizeObserver?.disconnect();compassResizeObserver=null;
   compassHost=host;
   if(!host||typeof window.ResizeObserver!=='function')return;
-  // Bigger Map changes CSS dimensions without necessarily emitting a window
-  // resize. Observe just the map and its layout ancestors, not moving tiles.
   try{
    compassResizeObserver=new window.ResizeObserver(followCompassViewport);
    for(let el=host;el;el=el.parentElement){
@@ -666,33 +666,39 @@
   }catch(_){compassResizeObserver?.disconnect();compassResizeObserver=null;}
  }
  function positionCompassOverlay(){
-  if(!compassHost?.isConnected)return false;
-  const r=compassHost.getBoundingClientRect(),v=window.visualViewport;
-  const left=v?.offsetLeft||0,top=v?.offsetTop||0;
-  const right=left+(v?.width||window.innerWidth),bottom=top+(v?.height||window.innerHeight);
-  // Pin to the actual map corner, never to the visible viewport edge.
-  const x=r.left+5,y=r.top+4;
-  const width=compass.offsetWidth||47,height=compass.offsetHeight||47;
-  if(r.width<=0||r.height<=0||x+width>r.right||y+height>r.bottom)return false;
-  if(compass.style.left!==x+'px')compass.style.left=x+'px';
-  if(compass.style.top!==y+'px')compass.style.top=y+'px';
-  return x+width>left&&x<right&&y+height>top&&y<bottom;
+  const host=compassHost;
+  if(!host?.isConnected||!isDrawn(host))return false;
+  const r=host.getBoundingClientRect();
+  if(r.width<52||r.height<51)return false;
+  // Never change native positioning, transforms, overflow or world elements.
+  if(compass.parentElement!==host)host.appendChild(compass);
+  if(compass.style.display!=='flex')compass.style.display='flex';
+  const parent=compass.offsetParent;
+  let x=5-(host.clientLeft||0),y=4-(host.clientTop||0);
+  // The usual Torn map viewport is already positioned. For a static map
+  // wrapper, translate into its existing absolute containing block instead
+  // of changing the native wrapper's position or using a fixed overlay.
+  if(parent!==host){
+   const initial=!parent||parent===document.documentElement||parent===document.body&&getComputedStyle(parent).position==='static';
+   if(initial){x=r.left+(window.scrollX||0)+5;y=r.top+(window.scrollY||0)+4;}
+   else{const p=parent.getBoundingClientRect();x=r.left-p.left-(parent.clientLeft||0)+(parent.scrollLeft||0)+5;y=r.top-p.top-(parent.clientTop||0)+(parent.scrollTop||0)+4;}
+  }
+  const left=(Math.round(x*100)/100)+'px',top=(Math.round(y*100)/100)+'px';
+  if(compass.style.left!==left)compass.style.left=left;
+  if(compass.style.top!==top)compass.style.top=top;
+  return true;
  }
  function placeCompass(layer){
-  compassLayer=layer;
-  bindCompassHost(minimapAnchor(layer));
-  return positionCompassOverlay();
+  compassLayer=layer;bindCompassHost(minimapAnchor(layer));return positionCompassOverlay();
  }
  function followCompassViewport(){
   if(!active()||!settings.enabled)return;
-  // Rebind if Torn replaces or hides the current map during a layout switch.
   if(!compassHost?.isConnected||!isDrawn(compassHost))bindCompassHost(minimapAnchor(compassLayer));
   const display=positionCompassOverlay()?'flex':'none';
   if(compass.style.display!==display)compass.style.display=display;
  }
- window.addEventListener('scroll',followCompassViewport,{passive:true,capture:true});
+ // Size/layout changes only. Scrolling requires no JS coordinate updates.
  window.addEventListener('resize',followCompassViewport,{passive:true});
- window.visualViewport?.addEventListener('scroll',followCompassViewport,{passive:true});
  window.visualViewport?.addEventListener('resize',followCompassViewport,{passive:true});
  function clearRing(el){el.removeAttribute('data-bftd-ct-type');el.removeAttribute('data-bftd-ct-nearest');el.style.removeProperty('--bftd-item-color');el.style.removeProperty('--bftd-ring-offset');}
  function scan(){if(!onRoute()){panel.hidden=true;compass.style.display='none';priorTarget=null;return;}if(!visualPageActive())return;if(!panel.isConnected)mountPanel();
@@ -2722,6 +2728,9 @@
     collectFastRingNodes(m.target);
    }else if(m.type==='childList'){
     const added=Array.from(m.addedNodes||[]),removed=Array.from(m.removedNodes||[]);
+    // React can replace the native viewport's children. Repair our owned
+    // absolute overlay in the existing next-frame compass path.
+    if(removed.includes(compass))fastCompassDirty=true;
     // Ignore our own attached ring. A native removal is eligible for repair.
     if(added.length&&added.every(n=>n.nodeType===1&&n.matches?.('[data-bftd-npc-ring]'))&&!removed.length)continue;
     // A collected/removed marked item must also update the pointer even when
@@ -2853,7 +2862,7 @@
   if(helperSlot.parentElement!==host||panel.nextElementSibling!==helperSlot)host.insertBefore(helperSlot,panel.nextElementSibling);
   if(visualPageActive()){safeTask('Daily checklist display',renderDailyChecklist);helperSlot.hidden=chestInline.hidden&&liveHints.hidden&&dailyPanel.hidden;}
  }
- function showInlineChest(show){chestInline.hidden=!show;if(show)liveHints.hidden=true;syncHelperSlot();}
+ function showInlineChest(show){if(show&&typeof holdWordCards==='function'&&holdWordCards()){chestInline.hidden=true;liveHints.hidden=false;syncHelperSlot();return;}chestInline.hidden=!show;if(show)liveHints.hidden=true;syncHelperSlot();}
  // Read existing visible game UI only. This never requests chest data, clicks the
  // chest, submits combinations or changes Torn's controls.
  function chestPopupCandidates(){
@@ -3252,7 +3261,7 @@
  // Read-only mini-game intelligence. Scope all probes to the visible active CT root.
  let lastGameSignature='',responseGameType='',responseGameFinished=false,hangResponsePattern=null,responseGameAt=0;
  const miniWrapperSelector='[class*="ctMiniGameWrapper" i],[class*="miniGameWrapper" i],[class*="miniGame" i],[class*="gameWrapper" i],[class^="game"] [class^="board"],[class*="fixedSizeBoard" i]';
- const miniNativeExclude='#'+ID+'-panel,#'+ID+'-hints-panel,#world,.items-layer,.ct-user,[hidden],[aria-hidden="true"],[inert]';
+ const miniNativeExclude='#'+ID+'-panel,#'+ID+'-hints-panel,#'+ID+'-compass,#world,.items-layer,.ct-user,[hidden],[aria-hidden="true"],[inert]';
  function visibleMiniNode(node){
   if(!node||node.closest?.(miniNativeExclude)||!isDrawn(node))return false;
   const r=node.getBoundingClientRect();
@@ -3283,7 +3292,6 @@
   return [...root.querySelectorAll('.status-title,[class*="statusTitle" i],[class*="status-title" i]')].some(status=>!status.closest?.(miniNativeExclude)&&isDrawn(status)&&miniTitleType(visibleGameText(status))==='hang');
  }
  function mountedWordFixerTitle(){
-  if(!isPDA)return false;
   const root=gameRoot();if(!root)return false;
   return [...root.querySelectorAll('.status-title,[class*="statusTitle" i],[class*="status-title" i]')].some(status=>!status.closest?.(miniNativeExclude)&&isDrawn(status)&&miniTitleType(visibleGameText(status))==='word');
  }
@@ -3404,16 +3412,44 @@
   const nonoverlap=[];for(const r of aligned)if(!nonoverlap.some(p=>r.left<p.right-2&&r.right>p.left+2))nonoverlap.push(r);
   return nonoverlap.map(r=>r.pattern).join(' ');
  }
- let wordDragActive=false,wordDragUntil=0;
+ let wordDragActive=false,wordDragUntil=0,wordDragAwaitBoard=false,wordDragRound='',wordDragKind='',wordNativeDragging=false;
+ function visibleWordLevel(){
+  const root=gameRoot();if(!root)return '';
+  const text=visibleGameText(root);
+  const m=text.match(/\blevel\s*:?\s*(\d{1,2})\s*\/\s*(\d{1,2})\b/i);
+  return m&&Number(m[1])>0&&Number(m[1])<=Number(m[2])?m[1]+'/'+m[2]:'';
+ }
+ function wordDragRoundAdvanced(){
+  const level=visibleWordLevel();return !!(wordDragRound&&level&&level!==wordDragRound);
+ }
  function beginWordDrag(e){
   if(lastGameSignature!=='word'||!townPrefs.wordHints||!e.isTrusted)return;
   const tile=e.target?.closest?.('li[aria-roledescription="sortable"],[role="button"][aria-roledescription="sortable"]');
-  if(tile&&gameRoot()?.contains(tile)){wordDragActive=true;wordDragUntil=0;}
+  if(!wordDragActive&&!(tile&&gameRoot()?.contains(tile)))return;
+  if(!wordDragActive){wordDragRound=visibleWordLevel();wordDragKind=e.pointerType||'';}
+  if(e.type==='touchstart')wordDragKind='touch';
+  if(e.type==='dragstart')wordNativeDragging=true;
+  wordDragActive=true;wordDragAwaitBoard=true;wordDragUntil=0;
  }
- function endWordDrag(){if(!wordDragActive)return;wordDragActive=false;wordDragUntil=Date.now()+120;scheduleMiniGameRefresh();}
+ function endWordDrag(e){
+  if(!wordDragActive)return;
+  // Native HTML drag starts with pointercancel; compatibility mouse events
+  // can also arrive during a touch drag. Neither is a physical release.
+  if(e&&(e.type==='pointercancel'||e.type==='blur'||wordNativeDragging&&e.type!=='dragend'||wordDragKind==='touch'&&e.type==='mouseup'))return;
+  wordDragActive=false;wordNativeDragging=false;wordDragKind='';wordDragUntil=Date.now()+120;scheduleMiniGameRefresh();
+ }
+ function resetWordDrag(){
+  wordDragActive=false;wordDragUntil=0;wordDragAwaitBoard=false;wordDragRound='';wordDragKind='';wordNativeDragging=false;
+ }
+ function holdWordCards(){
+  if(lastGameSignature!=='word'||!townPrefs.wordHints||!townPrefs.autoGameHints||responseGameFinished||!wordDragActive&&!wordDragAwaitBoard||wordDragRoundAdvanced())return false;
+  const title=nativeMiniTitle();
+  return (!title||title==='word')&&(wordDragActive||Date.now()<wordDragUntil||mountedWordFixerTitle());
+ }
  function observeWordGame(node){
   const field=town.querySelector('#'+ID+'-jumble');
-  if(wordDragActive)return;
+  if(wordDragActive&&!wordDragRoundAdvanced())return;
+  if(wordDragRoundAdvanced()){wordDragActive=false;wordNativeDragging=false;wordDragKind='';wordDragUntil=0;wordDragRound='';}
   let candidate=nativeWordFixerClue(node);
   if(candidate===null)for(const scope of wordFixerScopes(node)){
    const values=[...scope.querySelectorAll('[class*="scrambl" i],[class*="jumbl" i],[class*="word" i]')].filter(n=>wordFixerCellVisible(n)&&!n.querySelector('input,button')&&!n.children.length).map(visibleGameText).filter(v=>/^[a-z_ -]{3,35}$/i.test(v)&&!/^(?:word fixer|scrambled word|enter word|you |drag |level |time )/i.test(v));
@@ -3423,7 +3459,13 @@
   // Outside that short grace window, an unreadable/new unknown puzzle must
   // replace the previous answer rather than indefinitely retaining its cards.
   if(Date.now()<wordDragUntil&&(!candidate||sortedLetters(candidate)!==sortedLetters(field.value))){runtime.minigameClue=field.value||'No visible sortable letter cards';return;}
+  if(!candidate&&wordDragAwaitBoard){runtime.minigameClue=field.value||'No visible sortable letter cards';return;}
   if(!candidate){field.value='';updateMatchResult('word',[],'Unknown word');runtime.minigameClue='No visible sortable letter cards';return;}
+  // Reordering the same letters is not a new round. Keep the latch until
+  // the next distinct complete board or visible level change.
+  if(wordDragAwaitBoard&&sortedLetters(candidate)===sortedLetters(field.value)){runtime.minigameClue=candidate;return;}
+  if(wordDragAwaitBoard&&wordDragRound&&visibleWordLevel()===wordDragRound){runtime.minigameClue=field.value;return;}
+  wordDragAwaitBoard=false;
   if(field.value!==candidate){field.value=candidate;updateWordHint();}
   runtime.minigameClue=candidate;
  }
@@ -3672,25 +3714,25 @@
   if(typeof window.requestAnimationFrame==='function')window.requestAnimationFrame(run);else setTimeout(run,16);
  }
  function resetMiniHintText(){
-  wordDragActive=false;wordDragUntil=0;
+  resetWordDrag();
   town.querySelector('#'+ID+'-jumble').value='';town.querySelector('#'+ID+'-hang-pattern').value='';town.querySelector('#'+ID+'-hang-wrong').value='';
   updateWordHint();updateHangHint();updateMatchResult('typo',[],'Waiting for visible Typocalypse words.');
  }
  function refreshMiniGame(){
   if(!onRoute()){clearClawGuide(true);clearGarlandGuide();liveHints.hidden=true;syncHelperSlot();return;}
   if(!visualPageActive())return; // Retain highlights and panel state during suspension.
+  if(wordDragActive&&holdWordCards()){liveHints.hidden=false;syncHelperSlot();return;}
   if(!chestInline.hidden){
    // A stale chest panel must never block the active native minigame.
-   if(!nativeMiniTitle()&&findVisibleComboChest()){clearClawGuide(true);clearGarlandGuide();liveHints.hidden=true;syncHelperSlot();return;}
+   if(!nativeMiniTitle()&&findVisibleComboChest()&&!holdWordCards()){clearClawGuide(true);clearGarlandGuide();liveHints.hidden=true;syncHelperSlot();return;}
    showInlineChest(false);
   }
   if(!townPrefs.autoGameHints){clearClawGuide(true);clearGarlandGuide();liveHints.hidden=true;syncHelperSlot();return;}
-  if(wordDragActive&&lastGameSignature==='word'&&townPrefs.wordHints&&!responseGameFinished)return;
   let node=gameWidget(),type=getActiveTitle(node);
   // If scrolling hides only the Hangman title, keep the current game and
   // confirmed clues rather than clearing them before processing visible keys.
   if(!type&&mountedHangmanTitle()){type='hang';node=gameLeftPanel()||gameRoot();}
-  if(!type&&mountedWordFixerTitle()){type='word';node=gameLeftPanel()||gameRoot();}
+  if(!type&&isPDA&&mountedWordFixerTitle()){type='word';node=gameLeftPanel()||gameRoot();}
   if(!node&&(type==='typo'||responseGameType==='typo'&&!responseGameFinished)){node=nativeTypoBoard(null);if(node)type='typo';}
   if(!node&&type)node=gameLeftPanel()||gameRoot();
   const status=town.querySelector('#'+ID+'-game-status');
@@ -3698,6 +3740,7 @@
   status.textContent=type?('Detected: '+({word:'Word Fixer',hang:'Hangman',typo:'Typocalypse',garland:'Garland Assemble',claw:'Santa Clawz'}[type])):'No supported minigame visible.';
   const pref={word:'wordHints',hang:'hangmanHints',typo:'typoHints',garland:'garlandHints',claw:'clawHints'}[type];
   const terminal=node&&/\b(?:you (?:successfully completed|have completed|won|lost)|congratulations[! ]|game over|you ran out of time)\b/i.test(visibleGameText(node));
+  if((!node||!type)&&holdWordCards()){liveHints.hidden=false;syncHelperSlot();return;}
   if(!node||!type||!townPrefs[pref]||terminal||responseGameFinished&&responseGameType===type&&(miniFinishedRegion===node||!nativeMiniTitle())){
    if(!node||!type){if(lastGameSignature==='hang')hangResponsePattern=null;if(lastGameSignature||miniGameRegion)resetMiniHintText();lastGameSignature='';miniGameRegion=null;miniFinishedRegion=null;if(!responseGameAt||Date.now()-responseGameAt>2500||responseGameFinished){responseGameType='';responseGameFinished=false;responseGameAt=0;}}else if(terminal||!townPrefs[pref]||responseGameFinished){if(type==='hang')hangResponsePattern=null;wordDragActive=false;lastGameSignature='';}
    clearClawGuide(true);clearGarlandGuide();liveHints.hidden=true;syncHelperSlot();return;
@@ -3725,7 +3768,7 @@
  for(const selector of ['jumble'])town.querySelector('#'+ID+'-'+selector).addEventListener('input',updateWordHint);
  for(const selector of ['hang-pattern','hang-wrong'])town.querySelector('#'+ID+'-'+selector).addEventListener('input',updateHangHint);
  updateWordHint();updateHangHint();
- for(const event of ['pointerdown','mousedown','touchstart'])document.addEventListener(event,beginWordDrag,{capture:true,passive:true});
+ for(const event of ['pointerdown','mousedown','touchstart','dragstart'])document.addEventListener(event,beginWordDrag,{capture:true,passive:true});
  for(const event of ['pointerup','pointercancel','mouseup','touchend','touchcancel','dragend','blur'])window.addEventListener(event,endWordDrag,{capture:true,passive:true});
  window.addEventListener('scroll',refreshHangmanViewport,{passive:true,capture:true});
  window.addEventListener('resize',refreshHangmanViewport,{passive:true});
