@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.8.1
+// @version      1.8.2
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -13,7 +13,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.8.1',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='1.8.2',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -3210,7 +3210,7 @@
  }
  // PDA scrolling can move the native heading above the viewport while its
  // answer row or keyboard is still visible. Recognise the mounted Hangman
- // title only for session identity; clue and guess reads remain viewport-gated.
+ // title only for session identity; clue and guess reads use native rendered controls.
  function mountedHangmanTitle(){
   const root=gameRoot();if(!root)return false;
   return [...root.querySelectorAll('.status-title,[class*="statusTitle" i],[class*="status-title" i]')].some(status=>!status.closest?.(miniNativeExclude)&&isDrawn(status)&&miniTitleType(visibleGameText(status))==='hang');
@@ -3247,14 +3247,40 @@
   }
   return true;
  }
- function nativePuzzleLists(node,selector){
+ // PDA lays out the same native Hangman board and keyboard in a scrollable
+ // document. Their already rendered feedback is player-accessible by scrolling,
+ // even when the helper or native footer moves it outside the viewport.
+ // Do not use this exception for hidden elements, other games, or PC.
+ function pdaHangmanClues(){return isPDA;}
+ function renderedHangmanCell(el){
+  if(!el||el.closest?.(miniNativeExclude)||!isDrawn(el))return false;
+  const root=gameRoot();if(!root?.contains(el))return false;
+  const r=el.getBoundingClientRect();
+  for(let p=el.parentElement;p;p=p.parentElement){
+   const st=getComputedStyle(p);
+   if(st.display==='none'||st.visibility==='hidden'||st.visibility==='collapse'||Number(st.opacity)===0||st.contentVisibility==='hidden')return false;
+   // The document viewport is scrollable. Reject content concealed by native
+   // non-scrollable clipping containers; ordinary scrolling is not concealment.
+   if(p===document.body||p===document.documentElement)continue;
+   const clip=p.getBoundingClientRect();
+   if(/^(hidden|clip)$/.test(st.overflowX||st.overflow||'')&&(r.left<clip.left-1||r.right>clip.right+1))return false;
+   if(/^(hidden|clip)$/.test(st.overflowY||st.overflow||'')&&(r.top<clip.top-1||r.bottom>clip.bottom+1))return false;
+  }
+  return true;
+ }
+ function hangmanPuzzleScopes(node){
+  if(!pdaHangmanClues())return puzzleScopes(node);
+  return [...new Set([node,gameLeftPanel(),gameRoot()].filter(n=>n&&!n.closest?.(miniNativeExclude)&&isDrawn(n)))];
+ }
+ function nativePuzzleLists(node,selector,hangman=false){
+  const pda=hangman&&pdaHangmanClues(),cellVisible=pda?renderedHangmanCell:visiblePuzzleCell;
   const groups=new Map();
-  for(const scope of puzzleScopes(node))for(const cell of scope.querySelectorAll(selector)){
-   if(!visiblePuzzleCell(cell)||!cell.parentElement||cell.closest?.('[class*="keyboard" i],[class*="alphabet" i],.map-overview,#world,.items-layer'))continue;
+  for(const scope of (pda?hangmanPuzzleScopes(node):puzzleScopes(node)))for(const cell of scope.querySelectorAll(selector)){
+   if(!cellVisible(cell)||!cell.parentElement||cell.closest?.('[class*="keyboard" i],[class*="alphabet" i],.map-overview,#world,.items-layer'))continue;
    const parent=cell.parentElement; if(groups.has(parent))continue;
-   // Count only complete, visible sibling lists; never infer off-screen clues.
+   // Count only complete rendered sibling lists; desktop remains viewport-gated.
    const siblings=[...parent.children].filter(n=>n.matches?.(selector));
-   if(siblings.length<1||siblings.length>35||siblings.some(n=>!visiblePuzzleCell(n)))continue;
+   if(siblings.length<1||siblings.length>35||siblings.some(n=>!cellVisible(n)))continue;
    const ordered=siblings.map(n=>({n,r:n.getBoundingClientRect()})).sort((a,b)=>a.r.left-b.r.left);
    const r=ordered[0].r;
    if(ordered.some((x,i)=>Math.abs(x.r.top-r.top)>Math.max(4,r.height*.30)||i&&x.r.left<ordered[i-1].r.right-3))continue;
@@ -3271,7 +3297,7 @@
  }
  function nativeHangmanPattern(node){
   const selector='li[class^="cell"],li[class*=" cell"]';
-  const groups=nativePuzzleLists(node,selector).map(row=>{
+  const groups=nativePuzzleLists(node,selector,true).map(row=>{
    const glyphs=row.cells.map(n=>{const t=visibleGameText(n);return /^[a-z]$/i.test(t)?t:/^[_? -]*$/.test(t)?'_':null;});
    return {...row,glyphs,pattern:glyphs.join(''),blanks:glyphs.filter(g=>g==='_').length};
   }).filter(r=>r.glyphs.every(Boolean));
@@ -3303,12 +3329,13 @@
  function nativeHangmanWrongLetters(node){
   const selector='li[class^="wrong-letter"],li[class*=" wrong-letter"]';
   const letters=new Set();
-  for(const scope of puzzleScopes(node))for(const key of scope.querySelectorAll(selector)){
-   if(!visibleMiniNode(key)||key.closest?.('.map-overview,#world,.items-layer'))continue;
+  const pda=pdaHangmanClues();
+  for(const scope of hangmanPuzzleScopes(node))for(const key of scope.querySelectorAll(selector)){
+   if(!(pda?renderedHangmanCell(key):visibleMiniNode(key))||key.closest?.('.map-overview,#world,.items-layer'))continue;
    // On a narrow PDA viewport a key can be partly clipped although its
    // letter is completely visible. Reuse the rendered-glyph check in that
-   // case; do not inspect fully offscreen letters.
-   const letter=(visiblePuzzleCell(key)?visibleGameText(key):typoWordText(key)).toLowerCase();
+   // case on desktop; PDA accepts rendered scroll-accessible letters.
+   const letter=(pda||visiblePuzzleCell(key)?visibleGameText(key):typoWordText(key)).toLowerCase();
    if(/^[a-z]$/.test(letter))letters.add(letter);
   }
   return letters;
@@ -3336,8 +3363,8 @@
  function observeHangman(node){
   let pattern=nativeHangmanPattern(node);
   // Legacy named slots remain supported, but never count alphabet controls.
-  if(!pattern)for(const scope of puzzleScopes(node)){
-   const slots=[...scope.querySelectorAll('[class*="letter" i],[class*="position" i]')].filter(n=>visiblePuzzleCell(n)&&!n.children.length&&!n.closest?.('button,[role="button"],[class*="keyboard" i],[class*="alphabet" i],li[class*="wrong-letter"], [class*="cross-letter"]'));
+  if(!pattern)for(const scope of hangmanPuzzleScopes(node)){
+   const slots=[...scope.querySelectorAll('[class*="letter" i],[class*="position" i]')].filter(n=>(pdaHangmanClues()?renderedHangmanCell(n):visiblePuzzleCell(n))&&!n.children.length&&!n.closest?.('button,[role="button"],[class*="keyboard" i],[class*="alphabet" i],li[class*="wrong-letter"], [class*="cross-letter"]'));
    const chars=slots.map(n=>{const t=visibleGameText(n);return /^[a-z]$/i.test(t)?t:/^[?_]*$/.test(t)?'_':null;});
    if(chars.length>=3&&chars.length<=35&&chars.every(Boolean)&&chars.includes('_')){pattern=chars.join('');break;}
   }
@@ -3349,9 +3376,8 @@
   const wrong=[...new Set([...wrongField.value.toLowerCase().replace(/[^a-z]/g,''),...nativeHangmanWrongLetters(node)])].filter(letter=>!revealed.includes(letter)).sort().join('');
   let changed=false;
   if(wrongField.value!==wrong){wrongField.value=wrong;changed=true;}
-  // Expanding the inline match cards can push the native answer row below
-  // the PDA viewport. Keep the last confirmed clue; a visible wrong-letter
-  // marker can still update its candidates without reading an offscreen row.
+  // Retain the last confirmed clue if the native board is temporarily absent.
+  // PDA reads already rendered, scroll-accessible feedback even offscreen.
   if(pattern&&field.value!==pattern){field.value=pattern;changed=true;}
   if(changed)updateHangHint();
   runtime.minigameClue=pattern||(field.value?field.value+' (last visible; waiting for answer row)':'No visible Hangman answer cells');
