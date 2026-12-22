@@ -1,6 +1,6 @@
 # Christmas Town NorthStar
 
-**Version:** 1.7.67  
+**Version:** 1.8.0  
 **Author:** Evil_Panda_420  
 **Game:** [Torn](https://www.torn.com/) — Christmas Town  
 **Platforms:** Desktop userscript managers and Torn PDA
