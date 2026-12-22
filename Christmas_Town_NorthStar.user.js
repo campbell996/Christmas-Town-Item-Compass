@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.8.2
+// @version      1.8.3
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -13,7 +13,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.8.2',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='1.8.3',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -3171,6 +3171,8 @@
   const sig=sortedLetters(raw),words=[...new Set(winterWords.filter(w=>sortedLetters(w)===sig))];
   updateMatchResult('word',words,words.length?words.length+' possible answer'+(words.length===1?'':'s'):'No match in the built-in word list.');
  }
+ // Hangman vocabulary additions from the supplied MIT-licensed helper 3.1.9.
+ const hangmanWords=[...winterWords,...["jesus", "creche", "nativity", "wise men", "wassail", "sugarplum"]];
  function updateHangHint(){
   if(!townPrefs.hangmanHints){updateMatchResult('hang',[],'Hangman hints are disabled.');return;}
   const input=town.querySelector('#'+ID+'-hang-pattern').value.toLowerCase().replace(/[^a-z_? ]/g,'').trim();if(!input){updateMatchResult('hang',[],'Enter a pattern with underscores for unknown letters.');return;}
@@ -3179,7 +3181,7 @@
   // The positional regex alone still permits extra copies in blank slots.
   const revealedCounts=new Map();
   for(const letter of input)if(/[a-z]/.test(letter))revealedCounts.set(letter,(revealedCounts.get(letter)||0)+1);
-  const words=[...new Set(winterWords.filter(w=>rx.test(w)&&![...wrong].some(c=>w.includes(c))&&[...revealedCounts].every(([letter,count])=>w.toLowerCase().split(letter).length-1===count)))];
+  const words=[...new Set(hangmanWords.filter(w=>rx.test(w)&&![...wrong].some(c=>w.includes(c))&&[...revealedCounts].every(([letter,count])=>w.toLowerCase().split(letter).length-1===count)))];
   updateMatchResult('hang',words,words.length?words.length+' matching word'+(words.length===1?' or phrase':'s or phrases'):'No matches in the built-in word list.');
  }
  // Read-only mini-game intelligence. Scope all probes to the visible active CT root.
@@ -3311,7 +3313,15 @@
   const nonoverlap=[];for(const r of aligned)if(!nonoverlap.some(p=>r.left<p.right-2&&r.right>p.left+2))nonoverlap.push(r);
   return nonoverlap.map(r=>r.pattern).join(' ');
  }
+ let wordDragActive=false,wordDragUntil=0;
+ function beginWordDrag(e){
+  if(lastGameSignature!=='word'||!townPrefs.wordHints||!e.isTrusted)return;
+  const tile=e.target?.closest?.('li[aria-roledescription="sortable"],[role="button"][aria-roledescription="sortable"]');
+  if(tile&&gameRoot()?.contains(tile)){wordDragActive=true;wordDragUntil=0;}
+ }
+ function endWordDrag(){if(!wordDragActive)return;wordDragActive=false;wordDragUntil=Date.now()+120;scheduleMiniGameRefresh();}
  function observeWordGame(node){
+  if(wordDragActive&&town.querySelector('#'+ID+'-jumble').value)return;
   // Keep original matching/answer cards, read the real DnD letter order first.
   let candidate=nativeWordFixerClue(node);
   if(!candidate)for(const scope of puzzleScopes(node)){
@@ -3319,8 +3329,10 @@
    if(values.length){candidate=values.sort((a,b)=>b.length-a.length)[0];break;}
   }
   const field=town.querySelector('#'+ID+'-jumble');
-  if(field.value!==candidate){field.value=candidate;updateWordHint();}
-  runtime.minigameClue=candidate||'No visible sortable letter cards';
+  // The native drag overlay can transiently remove/reparent the sortable row.
+  // Never collapse a confirmed answer just because a read is incomplete.
+  if(candidate&&field.value!==candidate&&(Date.now()>=wordDragUntil||sortedLetters(candidate)===sortedLetters(field.value))){field.value=candidate;updateWordHint();}
+  runtime.minigameClue=candidate||field.value||'No visible sortable letter cards';
  }
  // Torn marks a failed guess on its visible keyboard using
  // li.wrong-letter___... (with an optional decorative cross-letter child).
@@ -3360,6 +3372,35 @@
   const a=previous.toLowerCase(),b=next.toLowerCase();
   return a.length===b.length&&[...a].every((ch,i)=>ch==='_'||ch==='?'?/[a-z_?]/.test(b[i]):ch===b[i]);
  }
+ // Apply only the same feedback the native Hangman board displays.
+ // The existing passive response observer never makes a game request.
+ function acceptHangmanFeedback(data,body){
+  if(body.action==='start'){
+   hangResponsePattern=null;
+   if(body.gameType!=='gameHangman')return;
+   const lengths=data.progress?.words;
+   if(!Array.isArray(lengths)||!lengths.length||lengths.length>8||!lengths.every(n=>Number.isInteger(n)&&n>0&&n<=35)||lengths.reduce((a,b)=>a+b,0)>60)return;
+   hangResponsePattern={pattern:lengths.map(n=>'_'.repeat(n)).join(' '),wrong:''};return;
+  }
+  if(responseGameType!=='hang'&&lastGameSignature!=='hang')return;
+  if(!mountedHangmanTitle()&&lastGameSignature!=='hang')return;
+  const letter=body.result?.character,positions=data.positions;
+  if(typeof letter!=='string'||!(/^[a-z]$/i.test(letter))||!Array.isArray(positions))return;
+  const ch=letter.toLowerCase(),field=town.querySelector('#'+ID+'-hang-pattern'),wrongField=town.querySelector('#'+ID+'-hang-wrong');
+  const current=hangResponsePattern||{pattern:field.value.toLowerCase(),wrong:wrongField.value.toLowerCase()};
+  if(!current.pattern||positions.some(i=>!Number.isInteger(i)||i<0||i>=current.pattern.length||current.pattern[i]===' ')||new Set(positions).size!==positions.length)return;
+  const p=current.pattern.toLowerCase().split('');
+  if(!positions.length){
+   if(p.includes(ch))return;
+   current.wrong=[...new Set(current.wrong+ch)].sort().join('');
+  }else{
+   const set=new Set(positions);
+   if(p.some((v,i)=>v===ch&&!set.has(i))||positions.some(i=>p[i]!=='_'&&p[i]!=='?'&&p[i]!==ch))return;
+   for(const i of positions)p[i]=ch;
+   current.pattern=p.join('');current.wrong=current.wrong.replaceAll(ch,'');
+  }
+  hangResponsePattern=current;
+ }
  function observeHangman(node){
   let pattern=nativeHangmanPattern(node);
   // Legacy named slots remain supported, but never count alphabet controls.
@@ -3369,11 +3410,18 @@
    if(chars.length>=3&&chars.length<=35&&chars.every(Boolean)&&chars.includes('_')){pattern=chars.join('');break;}
   }
   const field=town.querySelector('#'+ID+'-hang-pattern'),wrongField=town.querySelector('#'+ID+'-hang-wrong');
+  // DOM fallback may lag behind a response or be outside the desktop viewport.
+  // Only merge a native pattern that extends the confirmed response pattern.
+  if(hangResponsePattern){
+   const confirmed=hangResponsePattern.pattern;
+   if(!pattern||!extendsHangmanPattern(confirmed,pattern))pattern=confirmed;
+   else hangResponsePattern.pattern=pattern.toLowerCase();
+  }
   if(pattern&&!extendsHangmanPattern(field.value,pattern))pattern='';
   // Keep previously confirmed misses even when the keyboard scrolls away.
   // A visible revealed letter takes precedence over any inconsistent marker.
   const revealed=(pattern||field.value).toLowerCase();
-  const wrong=[...new Set([...wrongField.value.toLowerCase().replace(/[^a-z]/g,''),...nativeHangmanWrongLetters(node)])].filter(letter=>!revealed.includes(letter)).sort().join('');
+  const wrong=[...new Set([...wrongField.value.toLowerCase().replace(/[^a-z]/g,''),...nativeHangmanWrongLetters(node),...(hangResponsePattern?.wrong||'')])].filter(letter=>!revealed.includes(letter)).sort().join('');
   let changed=false;
   if(wrongField.value!==wrong){wrongField.value=wrong;changed=true;}
   // Retain the last confirmed clue if the native board is temporarily absent.
@@ -3531,6 +3579,7 @@
   if(typeof window.requestAnimationFrame==='function')window.requestAnimationFrame(run);else setTimeout(run,16);
  }
  function resetMiniHintText(){
+  wordDragActive=false;wordDragUntil=0;
   town.querySelector('#'+ID+'-jumble').value='';town.querySelector('#'+ID+'-hang-pattern').value='';town.querySelector('#'+ID+'-hang-wrong').value='';
   updateWordHint();updateHangHint();updateMatchResult('typo',[],'Waiting for visible Typocalypse words.');
  }
@@ -3543,6 +3592,7 @@
    showInlineChest(false);
   }
   if(!townPrefs.autoGameHints){clearClawGuide(true);clearGarlandGuide();liveHints.hidden=true;syncHelperSlot();return;}
+  if(wordDragActive&&lastGameSignature==='word'&&townPrefs.wordHints&&!responseGameFinished)return;
   let node=gameWidget(),type=getActiveTitle(node);
   // If scrolling hides only the Hangman title, keep the current game and
   // confirmed clues rather than clearing them before processing visible keys.
@@ -3555,15 +3605,15 @@
   const pref={word:'wordHints',hang:'hangmanHints',typo:'typoHints',garland:'garlandHints',claw:'clawHints'}[type];
   const terminal=node&&/\b(?:you (?:successfully completed|have completed|won|lost)|congratulations[! ]|game over|you ran out of time)\b/i.test(visibleGameText(node));
   if(!node||!type||!townPrefs[pref]||terminal||responseGameFinished&&responseGameType===type&&(miniFinishedRegion===node||!nativeMiniTitle())){
-   if(!node||!type){if(lastGameSignature||miniGameRegion)resetMiniHintText();lastGameSignature='';miniGameRegion=null;miniFinishedRegion=null;if(!responseGameAt||Date.now()-responseGameAt>2500||responseGameFinished){responseGameType='';responseGameFinished=false;responseGameAt=0;}}else if(terminal||!townPrefs[pref]||responseGameFinished){lastGameSignature='';}
+   if(!node||!type){if(lastGameSignature==='hang')hangResponsePattern=null;if(lastGameSignature||miniGameRegion)resetMiniHintText();lastGameSignature='';miniGameRegion=null;miniFinishedRegion=null;if(!responseGameAt||Date.now()-responseGameAt>2500||responseGameFinished){responseGameType='';responseGameFinished=false;responseGameAt=0;}}else if(terminal||!townPrefs[pref]||responseGameFinished){if(type==='hang')hangResponsePattern=null;wordDragActive=false;lastGameSignature='';}
    clearClawGuide(true);clearGarlandGuide();liveHints.hidden=true;syncHelperSlot();return;
   }
-  if(lastGameSignature!==type){resetMiniHintText();}miniGameRegion=node;
+  if(lastGameSignature!==type){if(lastGameSignature==='hang'&&type!=='hang')hangResponsePattern=null;wordDragActive=false;resetMiniHintText();}miniGameRegion=node;
 
   if(type!=='claw')clearClawGuide(true);
   if(type!=='garland'){clearGarlandGuide();if(lastGameSignature==='garland')resetGarlandGuide();}lastGameSignature=type;
   if(type==='word'&&townPrefs.wordHints)observeWordGame(node);
-  if(type==='hang'&&townPrefs.hangmanHints&&!hangResponsePattern)observeHangman(node);
+  if(type==='hang'&&townPrefs.hangmanHints)observeHangman(node);
   if(type==='typo')observeTypocalypse(node);
   if(type==='claw'){observeClaw(node);liveHints.hidden=true;syncHelperSlot();return;}
   if(type==='garland'){const grid=renderedGarlandGrid(node);if(grid){const topology=JSON.stringify([grid.ends,grid.tails.map(row=>row.map(t=>t?.imageName||null))]);if(topology!==lastGarlandTopology){lastGarlandTopology=topology;void solveGarlandData(grid);}else if(lastGarlandSolution){seedGarlandRotations(grid);refreshGarlandGuide(node);}}else {clearGarlandGuide();}runtime.garlandStatus=garlandView().textContent;liveHints.hidden=true;syncHelperSlot();return;}
@@ -3581,6 +3631,8 @@
  for(const selector of ['jumble'])town.querySelector('#'+ID+'-'+selector).addEventListener('input',updateWordHint);
  for(const selector of ['hang-pattern','hang-wrong'])town.querySelector('#'+ID+'-'+selector).addEventListener('input',updateHangHint);
  updateWordHint();updateHangHint();
+ for(const event of ['pointerdown','mousedown','touchstart'])document.addEventListener(event,beginWordDrag,{capture:true,passive:true});
+ for(const event of ['pointerup','pointercancel','mouseup','touchend','touchcancel','dragend','blur'])window.addEventListener(event,endWordDrag,{capture:true,passive:true});
  window.addEventListener('scroll',refreshHangmanViewport,{passive:true,capture:true});
  window.addEventListener('resize',refreshHangmanViewport,{passive:true});
  window.visualViewport?.addEventListener('scroll',refreshHangmanViewport,{passive:true});
@@ -4445,7 +4497,8 @@
     resetGarlandGuide();
    }
    if(data.finished===true||data.mistakes===6||/^Congratulations/i.test(String(data.message||''))){responseGameFinished=true;miniFinishedRegion=gameWidget();resetGarlandGuide();}
-   // Answers are derived solely from the rendered game board.
+   // Only native Hangman length/guess feedback, never a private answer.
+   if(data.success!==false&&!data.error&&!/^(?:error|fail|failed|failure|denied|invalid)$/i.test(String(data.status||''))&&!responseGameFinished)acceptHangmanFeedback(data,body);
    refreshMiniGame();
   }
  }
