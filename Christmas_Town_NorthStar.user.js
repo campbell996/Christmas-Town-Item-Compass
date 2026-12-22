@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.7.63
+// @version      1.7.64
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -13,7 +13,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.7.63',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='1.7.64',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -241,6 +241,8 @@
   if(!diagnosticsNode)return;
   const summary=['Version: '+VERSION,'Runtime: '+(isPDA?'Torn PDA':'Browser'),'Startup: '+runtime.phase,'Page visible: '+(!document.hidden&&!runtime.suspended),'Browser focus: '+(typeof document.hasFocus==='function'&&document.hasFocus()),'Map mounted: '+!!document.querySelector('#christmastownroot'),'Item layer: '+!!document.querySelector('.items-layer'),'Inventory identity: '+(document.querySelector('#torn-user')?'present':'not detected'),'Network transport: '+(typeof PDA_httpGet==='function'?'PDA HTTP':typeof GM_xmlhttpRequest==='function'?'GM HTTP':'browser fetch')];
   if(runtime.minigame)summary.push('Minigame: '+runtime.minigame);
+  if(runtime.minigame?.startsWith('garland')&&runtime.garlandStatus)summary.push('Garland board: '+runtime.garlandStatus);
+  if(runtime.minigameClue)summary.push('Detected clue: '+runtime.minigameClue);
   for(const [name,info] of Object.entries(runtime.issues))summary.push(name+': '+info);
   diagnosticsNode.value=summary.join('\n');
  }
@@ -1863,7 +1865,8 @@
  <div class="ct-town-card" data-section="colours" id="${ID}-town-colours" hidden></div>
  </div><div hidden aria-hidden="true" style="display:none!important"><input type="hidden" id="${ID}-jumble"><input type="hidden" id="${ID}-hang-pattern"><input type="hidden" id="${ID}-hang-wrong"><div id="${ID}-word-answer"></div><div id="${ID}-hang-answer"></div><div id="${ID}-typo"></div><div id="${ID}-game-status"></div></div>`;
  const settingsBody=panel.querySelector('.bftd-body');
- const liveHints=document.createElement('div');liveHints.className='ct-live-hints';liveHints.hidden=true;liveHints.setAttribute('role','status');liveHints.innerHTML='<strong></strong><div class="ct-live-content" tabindex="0"></div>';const helperSlot=document.createElement('section');helperSlot.id=ID+'-hints-panel';helperSlot.className='ct-helper-slot';helperSlot.hidden=true;helperSlot.setAttribute('aria-label','Christmas Town live hints');helperSlot.appendChild(liveHints);
+ const liveHints=document.createElement('div');liveHints.className='ct-live-hints';liveHints.hidden=true;liveHints.setAttribute('role','status');liveHints.innerHTML='<strong></strong><div class="ct-live-content" tabindex="0"></div>';const manualPuzzleBox=document.createElement('label');manualPuzzleBox.hidden=true;manualPuzzleBox.style.cssText='display:none;gap:6px;align-items:center;margin:5px 0;flex-wrap:wrap';manualPuzzleBox.innerHTML='<span></span><input type="text" autocomplete="off" style="max-width:180px" aria-label="Visible puzzle clue">';liveHints.insertBefore(manualPuzzleBox,liveHints.lastElementChild);
+ const helperSlot=document.createElement('section');helperSlot.id=ID+'-hints-panel';helperSlot.className='ct-helper-slot';helperSlot.hidden=true;helperSlot.setAttribute('aria-label','Christmas Town live hints');helperSlot.appendChild(liveHints);
 
  // Daily checklist: positive evidence only, isolated by Torn account and UTC/TCT day.
  const DAILY_KEY='ct-northstar-daily-v1:';
@@ -3435,6 +3438,7 @@ from the Ispell distribution they are under the Ispell copyright:
   updateMatchResult('hang',words,words.length?words.length+' matching word'+(words.length===1?' or phrase':'s or phrases'):'No matches in the built-in word list.');
  }
  // Read-only mini-game intelligence. Scope all probes to the visible active CT root.
+ let manualPuzzleType='',manualPuzzleValue='';
  let lastGameSignature='',responseGameType='',responseGameFinished=false,hangResponsePattern=null,responseGameAt=0;
  const miniWrapperSelector='[class*="ctMiniGameWrapper" i],[class*="miniGameWrapper" i],[class*="miniGame" i],[class*="gameWrapper" i],[class^="game"] [class^="board"],[class*="fixedSizeBoard" i]';
  const miniNativeExclude='#'+ID+'-panel,#'+ID+'-hints-panel,#world,.items-layer,.ct-user,[hidden],[aria-hidden="true"],[inert]';
@@ -3513,9 +3517,71 @@ from the Ispell distribution they are under the Ispell copyright:
   candidates.sort((a,b)=>b.score-a.score||sortedLetters(b.text).length-sortedLetters(a.text).length);
   return candidates[0]?.text||'';
  }
+ // Native letter cards and blank Hangman boxes can use arbitrary React/DnD
+ // wrappers. Inspect only rendered leaf labels and geometrically aligned rows.
+ function puzzleVisibleBox(el){
+  if(!visibleMiniNode(el))return false;
+  const r=el.getBoundingClientRect(),vp=window.visualViewport, left=vp?.offsetLeft||0,top=vp?.offsetTop||0,right=left+(vp?.width||window.innerWidth),bottom=top+(vp?.height||window.innerHeight);
+  if(r.width<8||r.height<8||r.left<left-2||r.top<top-2||r.right>right+2||r.bottom>bottom+2)return false;
+  for(let e=el;e&&e.nodeType===1;e=e.parentElement){
+   const st=getComputedStyle(e);if(st.display==='none'||/hidden|collapse/.test(st.visibility)||Number(st.opacity)===0)return false;
+   if(e!==el){const b=e.getBoundingClientRect();if(/hidden|clip|scroll|auto/.test(st.overflowX||st.overflow||'')&&(r.left<b.left-2||r.right>b.right+2))return false;if(/hidden|clip|scroll|auto/.test(st.overflowY||st.overflow||'')&&(r.top<b.top-2||r.bottom>b.bottom+2))return false;}
+  }return true;
+ }
+ function puzzleGlyph(el){
+  if(!puzzleVisibleBox(el))return null;
+  // A text node can have an oversized line box (the large Word Fixer cards).
+  // The card itself is visible; do not insist that its font rectangle fits.
+  let text=String(el.innerText??el.textContent??'').trim();
+  if(/^[a-z]$/i.test(text))return text.toUpperCase();
+  if(text&&!/^[_? -]+$/.test(text))return null;
+  const images=el.matches?.('img,svg')?[el]:[...el.querySelectorAll('img,svg')].filter(puzzleVisibleBox);
+  const labels=images.map(i=>String(i.getAttribute('alt')||i.getAttribute('aria-label')||i.querySelector?.('text')?.textContent||'').trim()).filter(t=>/^[a-z]$/i.test(t));
+  if(labels.length===1)return labels[0].toUpperCase();
+  const art=[...images.map(i=>i.getAttribute('src')||''),getComputedStyle(el).backgroundImage||''].filter(x=>!x.includes('data:'));
+  for(const ref of art){const m=ref.match(/(?:\/letters\/|\/letter[_-])([a-z])\.(?:png|gif|webp|svg)(?:[?#"')]|$)/i);if(m)return m[1].toUpperCase();}
+
+  for(const pseudo of ['::before','::after'])try{const c=getComputedStyle(el,pseudo).content;if(/^["'][a-z]["']$/i.test(c))return c[1].toUpperCase();}catch(_){}
+  return images.length?null:'_';
+ }
+ function puzzleNativeScopes(node){const left=typeof gameLeftPanel==='function'?gameLeftPanel():null;return [...new Set([node,left].filter(n=>n&&visibleMiniNode(n)))];}
+ function boxBorder(el){const st=getComputedStyle(el);return ['Top','Right','Bottom','Left'].filter(k=>parseFloat(st['border'+k+'Width'])>0&&st['border'+k+'Style']!=='none').length;}
+ function puzzleRows(node,kind){
+  const results=[];
+  for(const scope of puzzleNativeScopes(node)){
+   const parents=[scope,...scope.querySelectorAll('div,section,ul,ol,[role="group"],[role="row"]')].filter(n=>n.children.length>=3&&n.children.length<=40&&visibleMiniNode(n));
+   // Bound work to a native puzzle pane, not the entire map.
+   for(const parent of parents.slice(0,450)){
+    if(parent.closest?.('[class*="keyboard" i],[class*="alphabet" i]'))continue;
+    const kids=[...parent.children].filter(puzzleVisibleBox);
+    if(kids.length<3||kids.length>35)continue;
+    const tiles=kids.map(el=>({el,r:el.getBoundingClientRect(),g:puzzleGlyph(el),border:boxBorder(el),cls:String(el.className||'')}));
+    if(tiles.some(t=>t.g===null))continue;
+    if(kind==='word'&&tiles.some(t=>t.g==='_'))continue;
+    const sorted=tiles.sort((a,b)=>a.r.left-b.r.left);
+    const base=sorted[0].r,w=base.width,h=base.height;
+    if(w<12||h<12||sorted.some(t=>Math.abs(t.r.top-base.top)>Math.max(4,h*.25)||Math.abs(t.r.width-w)>Math.max(5,w*.35)||Math.abs(t.r.height-h)>Math.max(5,h*.35)))continue;
+    if(sorted.some((t,i)=>i&&t.r.left<sorted[i-1].r.right-3))continue;
+    const glyphs=sorted.map(t=>t.g).join('');
+    if(/^[A-Z]+$/.test(glyphs)&&'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.includes(glyphs)&&glyphs.length>=7)continue;
+    if(kind==='hang'&&!glyphs.includes('_')&&!/word|pattern|answer|slot/i.test(String(parent.className||'')))continue;
+    if(kind==='hang'&&sorted.filter(t=>t.border>=1||/letter|slot|cell|box|position/i.test(t.cls)||boxBorder(parent)>=2).length<sorted.length*.7)continue;
+    const semantic=/word|letter|scrambl|jumbl|phrase|pattern|slot|answer/i.test(String(parent.className||''))?30:0;
+    const score=kind==='word'?semantic+Math.min(100,w*h/100)+glyphs.length:semantic+sorted.filter(t=>t.g==='_').length*3+sorted.filter(t=>t.border>=2).length*4+Math.min(h,50)/2;
+    results.push({glyphs,score,left:base.left,top:base.top,right:sorted[sorted.length-1].r.right,height:h,width:w});
+   }
+  }
+  results.sort((a,b)=>b.score-a.score||b.glyphs.length-a.glyphs.length);
+  if(kind==='hang'&&results.length){
+   const best=results[0],similar=results.filter(x=>Math.abs(x.top-best.top)<best.height*.25&&Math.abs(x.width-best.width)<best.width*.35&&Math.abs(x.height-best.height)<best.height*.35).sort((a,b)=>a.left-b.left);
+   const distinct=[];for(const x of similar)if(!distinct.some(y=>x.left<y.right-2&&x.right>y.left+2))distinct.push(x);
+   if(distinct.length>1&&distinct.some(x=>x===best))return distinct.map(x=>x.glyphs).join(' ');
+  }
+  return results[0]?.glyphs||'';
+ }
  function observeWordGame(node){
-  const candidate=wordFixerClue(node),field=town.querySelector('#'+ID+'-jumble');
-  if(field.value!==candidate||!candidate){field.value=candidate;updateWordHint();}
+  const candidate=puzzleRows(node,'word')||wordFixerClue(node),field=town.querySelector('#'+ID+'-jumble');
+  runtime.minigameClue=candidate||'No visible letter row';const value=candidate||(manualPuzzleType==='word'?manualPuzzleValue:'');if(field.value!==value||!value){field.value=value;updateWordHint();}
  }
  function observeHangman(node){
   const groups=[...node.querySelectorAll('[class*="word" i],[class*="pattern" i],[class*="letters" i],[class*="phrase" i]')].filter(n=>visibleMiniNode(n)&&!n.closest?.('[class*="keyboard" i],[class*="alphabet" i]'));
@@ -3529,8 +3595,8 @@ from the Ispell distribution they are under the Ispell copyright:
     if(slots.every(Boolean))patterns.push(slots.join(''));
    }
   }
-  const field=town.querySelector('#'+ID+'-hang-pattern'),pattern=patterns.sort((a,b)=>b.length-a.length)[0]||'';
-  if(field.value!==pattern||!pattern){field.value=pattern;updateHangHint();}
+  const field=town.querySelector('#'+ID+'-hang-pattern'),pattern=puzzleRows(node,'hang')||patterns.sort((a,b)=>b.length-a.length)[0]||'';
+  runtime.minigameClue=pattern||'No visible answer slots';const value=pattern||(manualPuzzleType==='hang'?manualPuzzleValue:'');if(field.value!==value||!value){field.value=value;updateHangHint();}
  }
  function typoGameScope(node){
   return node?.closest?.('[class*="ctMiniGameWrapper"],[class*="miniGameWrapper"]')||node;
@@ -3680,7 +3746,17 @@ from the Ispell distribution they are under the Ispell copyright:
   const run=()=>{miniRefreshQueued=false;if(active())safeTask('Minigames',refreshMiniGame);};
   if(typeof window.requestAnimationFrame==='function')window.requestAnimationFrame(run);else setTimeout(run,16);
  }
+ function renderManualPuzzle(type){
+  if(typeof manualPuzzleBox==='undefined')return;
+  const needed=(type==='word'&&runtime.minigameClue==='No visible letter row')||(type==='hang'&&runtime.minigameClue==='No visible answer slots');
+  manualPuzzleBox.hidden=!needed;manualPuzzleBox.style.display=needed?'flex':'none';
+  if(!needed){manualPuzzleType='';manualPuzzleValue='';return;}
+  const field=manualPuzzleBox.lastElementChild;
+  if(manualPuzzleType!==type){manualPuzzleType=type;manualPuzzleValue='';field.value='';}
+  manualPuzzleBox.firstElementChild.textContent=type==='word'?'Visible scrambled letters:':'Visible pattern (use _ for blanks):';
+ }
  function resetMiniHintText(){
+  manualPuzzleType='';manualPuzzleValue='';
   town.querySelector('#'+ID+'-jumble').value='';town.querySelector('#'+ID+'-hang-pattern').value='';town.querySelector('#'+ID+'-hang-wrong').value='';
   updateWordHint();updateHangHint();updateMatchResult('typo',[],'Waiting for visible Typocalypse words.');
  }
@@ -3697,7 +3773,7 @@ from the Ispell distribution they are under the Ispell copyright:
   if(!node&&(type==='typo'||responseGameType==='typo'&&!responseGameFinished)){node=nativeTypoBoard(null);if(node)type='typo';}
   if(!node&&type)node=gameLeftPanel()||gameRoot();
   const status=town.querySelector('#'+ID+'-game-status');
-  runtime.minigame=(type||'not detected')+'; native region '+(node?'found':'not found')+'; enabled '+(type?!!townPrefs[{word:'wordHints',hang:'hangmanHints',typo:'typoHints',garland:'garlandHints',claw:'clawHints'}[type]]:false);
+  runtime.minigameClue='';runtime.minigame=(type||'not detected')+'; native region '+(node?'found':'not found')+'; enabled '+(type?!!townPrefs[{word:'wordHints',hang:'hangmanHints',typo:'typoHints',garland:'garlandHints',claw:'clawHints'}[type]]:false);
   status.textContent=type?('Detected: '+({word:'Word Fixer',hang:'Hangman',typo:'Typocalypse',garland:'Garland Assemble',claw:'Santa Clawz'}[type])):'No supported minigame visible.';
   const pref={word:'wordHints',hang:'hangmanHints',typo:'typoHints',garland:'garlandHints',claw:'clawHints'}[type];
   const terminal=node&&/\b(?:you (?:successfully completed|have completed|won|lost)|congratulations[! ]|game over|you ran out of time)\b/i.test(visibleGameText(node));
@@ -3712,8 +3788,9 @@ from the Ispell distribution they are under the Ispell copyright:
   if(type==='word'&&townPrefs.wordHints)observeWordGame(node);
   if(type==='hang'&&townPrefs.hangmanHints&&!hangResponsePattern)observeHangman(node);
   if(type==='typo')observeTypocalypse(node);
+  renderManualPuzzle(type);
   if(type==='claw'){observeClaw(node);liveHints.hidden=true;syncHelperSlot();return;}
-  if(type==='garland'){const grid=renderedGarlandGrid(node);if(grid){const topology=JSON.stringify([grid.ends,grid.tails.map(row=>row.map(t=>t?.imageName||null))]);if(topology!==lastGarlandTopology){lastGarlandTopology=topology;void solveGarlandData(grid);}else if(lastGarlandSolution){guideRotations.clear();refreshGarlandGuide(node);}}else {clearGarlandGuide();}liveHints.hidden=true;syncHelperSlot();return;}
+  if(type==='garland'){const grid=renderedGarlandGrid(node);if(grid){const topology=JSON.stringify([grid.ends,grid.tails.map(row=>row.map(t=>t?.imageName||null))]);if(topology!==lastGarlandTopology){lastGarlandTopology=topology;void solveGarlandData(grid);}else if(lastGarlandSolution){seedGarlandRotations(grid);refreshGarlandGuide(node);}}else {clearGarlandGuide();}runtime.garlandStatus=garlandView().textContent;liveHints.hidden=true;syncHelperSlot();return;}
   const field={word:'word-answer',hang:'hang-answer',typo:'typo',garland:'garland',claw:'claw'}[type];
   const answer=town.querySelector('#'+ID+'-'+field)?.textContent||'Waiting for visible game clues…';
   const label={word:'Word Fixer',hang:'Hangman',typo:'Typocalypse',garland:'Garland Assemble',claw:'Santa Clawz'}[type];
@@ -3724,6 +3801,13 @@ from the Ispell distribution they are under the Ispell copyright:
   else {delete content.dataset.matchSignature;const line=answer.replace(/\s+/g,' ').trim();if(content.textContent!==line)content.textContent=line;content.title=line;}
   liveHints.hidden=false;syncHelperSlot();
  }
+ manualPuzzleBox.lastElementChild.addEventListener('input',e=>{
+  if(!active()||!['word','hang'].includes(manualPuzzleType))return;
+  manualPuzzleValue=String(e.target.value||'').replace(manualPuzzleType==='word'?/[^a-z -]/gi:/[^a-z_? ]/gi,'').slice(0,45);
+  if(manualPuzzleType==='word'){town.querySelector('#'+ID+'-jumble').value=manualPuzzleValue;updateWordHint();}
+  else {town.querySelector('#'+ID+'-hang-pattern').value=manualPuzzleValue;updateHangHint();}
+  renderMatchCards(liveHints.lastElementChild,matchResults[manualPuzzleType],manualPuzzleType);
+ });
  for(const selector of ['jumble'])town.querySelector('#'+ID+'-'+selector).addEventListener('input',updateWordHint);
  for(const selector of ['hang-pattern','hang-wrong'])town.querySelector('#'+ID+'-'+selector).addEventListener('input',updateHangHint);
  updateWordHint();updateHangHint();
@@ -4402,36 +4486,138 @@ from the Ispell distribution they are under the Ispell copyright:
  const garlandInternalStatus={textContent:''};
  const garlandView=()=>garlandInternalStatus;
  let lastGarlandTopology='';
+ const garlandSides=['t','r','b','l'],garlandDelta=[[-1,0],[0,1],[1,0],[0,-1]];
+ function garlandArtLabel(el){
+  // Ignore base64 payload text (random strings are not semantic labels).
+  const attr=[el.className?.baseVal||el.className,el.getAttribute('alt'),el.getAttribute('title'),el.getAttribute('aria-label'),el.getAttribute('src'),getComputedStyle(el).backgroundImage].filter(x=>x&&!/data:image/i.test(x)).join(' ');
+  return attr.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[_-]+/g,' ').toLowerCase();
+ }
+ const garlandPixels=new Map();
+ function garlandEdgeMask(image){
+  const size=48,c=document.createElement('canvas');c.width=c.height=size;
+  const ctx=c.getContext('2d',{willReadFrequently:true});if(!ctx)return null;
+  try{
+   ctx.drawImage(image,0,0,size,size);const d=ctx.getImageData(0,0,size,size).data;
+   const green=(x,y)=>{const i=(y*size+x)*4,r=d[i],g=d[i+1],b=d[i+2];return d[i+3]>80&&(Math.max(r,g,b)-Math.min(r,g,b)>10)&&Math.max(g,b)>r*1.07&&(r+g+b)/3<185;};
+   let total=0;for(let y=0;y<size;y++)for(let x=0;x<size;x++)if(green(x,y))total++;
+   if(total<25)return [];
+   const count=(side)=>{let n=0,all=0;for(let p=3;p<11;p++)for(let j=12;j<36;j++){const [x,y]=side===0?[j,p]:side===1?[size-1-p,j]:side===2?[j,size-1-p]:[p,j];if(green(x,y))n++;all++;}return n/all;};
+   const strength=garlandSides.map((_,i)=>count(i));
+   if(strength.some(v=>v>.08&&v<.20))return null;
+   return garlandSides.filter((_,i)=>strength[i]>=.20);
+  }catch(_){return null;}
+ }
+ function garlandVisibleArt(tile){
+  const images=[...(tile.matches?.('img')?[tile]:[]),...tile.querySelectorAll('img')].filter(isDrawn);
+  if(images.length===1&&images[0].complete&&images[0].naturalWidth){
+   const im=images[0],src=im.currentSrc||im.getAttribute('src')||'';
+   if(src&&garlandPixels.has(src))return garlandPixels.get(src);
+   const mask=garlandEdgeMask(im);if(src&&mask!==null&&garlandPixels.size<80)garlandPixels.set(src,mask);return mask;
+  }
+  // A data URI embedded in visible computed CSS contains the actual art, not
+  // hidden game data. Decode it locally; never request an external URL.
+  const bg=[tile,...tile.querySelectorAll('[style],[class]')].filter(isDrawn).map(n=>getComputedStyle(n).backgroundImage||'').find(v=>/data:image/i.test(v))||'';
+  const data=bg.match(/url\(["']?(data:image\/(?:png|webp|jpeg|gif);base64,[a-z0-9+/=]+)["']?\)/i)?.[1];
+  if(data&&data.length<350000&&typeof Image==='function'){
+   if(garlandPixels.has(data))return garlandPixels.get(data);
+   if(garlandPixels.size>=80)return null;
+   garlandPixels.set(data,null);const im=new Image();im.onload=()=>{garlandPixels.set(data,garlandEdgeMask(im));if(active())scheduleMiniGameRefresh();};im.onerror=()=>garlandPixels.set(data,null);im.src=data;
+  }
+  return null;
+ }
+ function garlandCanonical(connections){
+  const key=[...connections].sort().join('');
+  if(key==='blrt')return {imageName:'cross',rotation:0,connections:[...connections]};
+  if(key==='lr'||key==='bt')return {imageName:'straight',rotation:key==='lr'?0:90,connections:[...connections]};
+  const a=['rt','br','bl','lt'].indexOf(key);return a<0?null:{imageName:'angle',rotation:a*90,connections:[...connections]};
+ }
+ function garlandObservedTile(tile,row,col){
+  const nodes=[tile,...tile.querySelectorAll('img,svg,[style],[class]')].filter(isDrawn);
+  const text=nodes.map(garlandArtLabel).join(' ');
+  const kinds=[];
+  if(/\b(?:angle|corner|bend)\b/.test(text))kinds.push('angle');
+  if(/\b(?:straight|line)\b/.test(text))kinds.push('straight');
+  if(/\b(?:cross|fourway)\b/.test(text))kinds.push('cross');
+  const terminal=/(?:^|[^a-z])(?:end(?:point)?|start(?:point)?|plug|socket|terminal)(?:[^a-z]|$)/i.test(text);
+  const rotation=readGarlandRotation(tile),a=rotation??0;
+  const boundary=typeof row==='number'?[...(row===0?['t']:[]),...(row===4?['b']:[]),...(col===0?['l']:[]),...(col===4?['r']:[])]:[];
+  const attach=t=>{if(t&&terminal&&boundary.length===1)t.boundarySide=boundary[0];return t;};
+  const mask=garlandVisibleArt(tile);
+  if(mask&&mask.length!==3){
+   const directions=mask.map(d=>garlandSides[(garlandSides.indexOf(d)+a/90)%4]);
+   if(directions.length===1){if(kinds.length===1&&boundary.length===1){const d=boundary[0];if(directions[0]!==d){const r=garlandCanonical([...directions,d]);if(r?.imageName===kinds[0])return attach(r);}}return {endpoint:directions[0]};}
+   if(directions.length===0&&!kinds.length&&!terminal)return {empty:true};
+   const result=garlandCanonical(directions);
+   if(result&&(!kinds.length||kinds.includes(result.imageName)))return attach(result);
+  }
+  if(terminal&&!kinds.length){
+   // An explicitly named fixed terminal with a visible CSS orientation.
+   // Native endpoint art is upright (connector top); rotate with its CSS.
+   const side=boundary.length===1?garlandSides[(garlandSides.indexOf(boundary[0])+2)%4]:rotation!==null?garlandSides[(a/90)%4]:null;return side?{endpoint:side}:null;
+  }
+  if(kinds.length===1&&(kinds[0]==='cross'||rotation!==null)){
+   const k=kinds[0];return attach(k==='cross'?{imageName:k,rotation:0,connections:[...garlandSides]}:k==='straight'?garlandCanonical(a%180===0?['r','l']:['t','b']):garlandCanonical([['r','t'],['b','r'],['b','l'],['t','l']][a/90]));
+  }
+  if(/\b(?:empty|blank|blocked)\b/.test(text)||(!tile.querySelector('img,svg')&&getComputedStyle(tile).backgroundImage==='none'&&!tile.textContent.trim()&&!tile.children.length))return {empty:true};
+  return null;
+ }
  function renderedGarlandGrid(node){
   if(!active())return null;
-  const m=mapGarlandBoard(node);if(!m)return null;
+  const m=mapGarlandBoard(node);if(!m){garlandView().textContent='Native 5×5 board not located';return null;}
   const visible=el=>isDrawn(el)&&!el.closest('[hidden],[aria-hidden="true"],[inert]');
-  const label=el=>[el.className?.baseVal||el.className,el.getAttribute('src'),el.getAttribute('alt'),el.getAttribute('title'),getComputedStyle(el).backgroundImage].join(' ').toLowerCase();
-  const shape=tile=>{
-   const nodes=[tile,...tile.querySelectorAll('img,svg,[style]')].filter(visible);
-   const kinds=new Set();for(const el of nodes){const t=label(el);for(const k of ['angle','straight','cross'])if(new RegExp('(?:^|[^a-z])'+k+'(?:[^a-z]|$)').test(t))kinds.add(k);}
-   return kinds.size===1?[...kinds][0]:null;
-  };
-  const connections=(k,a)=>k==='cross'?['t','r','b','l']:k==='straight'?(a%180===0?['r','l']:['t','b']):[['r','t'],['b','r'],['b','l'],['t','l']][a/90];
-  const tails=[];
-  for(const row of m.cells){const cells=[];for(const tile of row){
-   if(!visible(tile))return null;const k=shape(tile);
-   if(!k){if(/(?:empty|blank|blocked)/i.test(label(tile))||(!tile.querySelector('img,svg')&&getComputedStyle(tile).backgroundImage==='none'&&!tile.textContent.trim()&&!tile.children.length)){cells.push(null);continue;}return null;}
-   const a=k==='cross'?0:readGarlandRotation(tile);if(a===null)return null;
-   cells.push({imageName:k,rotation:a,connections:connections(k,a)});
-  }tails.push(cells);}
-  const board=m.board.getBoundingClientRect(),ends=[];
-  const endpointNodes=[...m.board.parentElement.querySelectorAll('img,svg,[class]')].filter(el=>visible(el)&&!m.cells.some(row=>row.some(tile=>tile.contains(el)))&&/(?:^|[^a-z])(?:end(?:point)?|start(?:point)?|plug|socket)(?:[^a-z]|$)/i.test(label(el)));
-  const seen=new Set();
-  for(const el of endpointNodes){
-   const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
-   const sides=[['l',Math.abs(x-board.left)],['r',Math.abs(x-board.right)],['t',Math.abs(y-board.top)],['b',Math.abs(y-board.bottom)]].sort((a,b)=>a[1]-b[1]),side=sides[0][0];
-   const col=Math.max(0,Math.min(4,Math.floor((x-board.left)/board.width*5))),row=Math.max(0,Math.min(4,Math.floor((y-board.top)/board.height*5)));
-   if(sides[0][1]>Math.max(board.width,board.height)/5||r.width>board.width/2||r.height>board.height/2)continue;
-   const position=side==='l'?[row,0]:side==='r'?[row,4]:side==='t'?[0,col]:[4,col],key=position.join(',')+side;
-   if(!seen.has(key)){seen.add(key);ends.push({position,side});}
+  const tails=[],ends=[],inside=[];
+  for(let r=0;r<5;r++){const row=[];for(let c=0;c<5;c++){
+   const tile=m.cells[r][c];if(!visible(tile))return null;
+   const t=garlandObservedTile(tile,r,c);
+   if(!t){garlandView().textContent='Unrecognised visible tile '+(r+1)+','+(c+1)+' ('+String(tile.className||'').slice(0,80)+')';return null;}
+   if(t.endpoint){inside.push({r,c,side:t.endpoint});row.push(null);}else {if(t.boundarySide){ends.push({position:[r,c],side:t.boundarySide});delete t.boundarySide;}row.push(t.empty?null:t);}
+  }tails.push(row);}
+  for(const e of inside){
+   const i=garlandSides.indexOf(e.side),[dr,dc]=garlandDelta[i],r=e.r+dr,c=e.c+dc;
+   if(!tails[r]?.[c]){garlandView().textContent='Endpoint has no adjacent tile';return null;}
+   ends.push({position:[r,c],side:garlandSides[(i+2)%4]});
   }
-  return ends.length===2?{tails,ends}:null;
+  if(!inside.length&&ends.length<2){
+   const board=m.board.getBoundingClientRect(),seen=new Set(ends.map(e=>e.position.join(',')+e.side));
+   const endpointNodes=[...m.board.parentElement.querySelectorAll('img,svg,[class]')].filter(el=>visible(el)&&!m.cells.some(row=>row.some(tile=>tile.contains(el)))&&/\b(?:end(?:point)?|start(?:point)?|plug|socket|terminal)\b/i.test(garlandArtLabel(el)));
+   for(const el of endpointNodes){
+    const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+    const sides=[['l',Math.abs(x-board.left)],['r',Math.abs(x-board.right)],['t',Math.abs(y-board.top)],['b',Math.abs(y-board.bottom)]].sort((a,b)=>a[1]-b[1]),side=sides[0][0];
+    const col=Math.max(0,Math.min(4,Math.floor((x-board.left)/board.width*5))),row=Math.max(0,Math.min(4,Math.floor((y-board.top)/board.height*5)));
+    if(sides[0][1]>Math.max(board.width,board.height)/5||r.width>board.width/2||r.height>board.height/2)continue;
+    const position=side==='l'?[row,0]:side==='r'?[row,4]:side==='t'?[0,col]:[4,col],key=position.join(',')+side;
+    if(!seen.has(key)&&tails[position[0]]?.[position[1]]){seen.add(key);ends.push({position,side});}
+   }
+  }
+  if(ends.length!==2){garlandView().textContent='Expected two visible endpoints; detected '+ends.length;return null;}
+  garlandView().textContent='Visible board decoded';return {tails,ends};
+ }
+ // Constraint solver for both outer and in-grid fixed endpoints. Every
+ // connection must match its neighbour or a specifically observed terminal.
+ function solveVisibleGarland(grid){
+  const domains=new Map(),endSet=new Set(grid.ends.map(e=>e.position.join(',')+':'+e.side));
+  for(let r=0;r<5;r++)for(let c=0;c<5;c++){
+   const tile=grid.tails[r][c];if(!tile)continue;
+   const choices=tile.imageName==='cross'?[garlandCanonical(garlandSides)]:tile.imageName==='straight'?[garlandCanonical(['l','r']),garlandCanonical(['t','b'])]:[['r','t'],['b','r'],['b','l'],['t','l']].map(garlandCanonical);
+   const valid=choices.filter(x=>garlandSides.every((d,i)=>{const [dr,dc]=garlandDelta[i],neighbor=grid.tails[r+dr]?.[c+dc];return neighbor?!endSet.has(r+','+c+':'+d):x.connections.includes(d)===endSet.has(r+','+c+':'+d);}));
+   valid.sort((a,b)=>(a.rotation===tile.rotation?-1:0)-(b.rotation===tile.rotation?-1:0));domains.set(r+','+c,valid);
+  }
+  let steps=0;
+  function search(state){
+   if(++steps>20000)return null;
+   let changed=true;
+   while(changed){changed=false;for(const [key,opts] of state){const [r,c]=key.split(',').map(Number);
+    const keep=opts.filter(x=>garlandSides.every((d,i)=>{const [dr,dc]=garlandDelta[i],other=state.get((r+dr)+','+(c+dc));return !other||other.some(y=>x.connections.includes(d)===y.connections.includes(garlandSides[(i+2)%4]));}));
+    if(!keep.length)return null;if(keep.length!==opts.length){state.set(key,keep);changed=true;}
+   }}
+   const branch=[...state].filter(([,o])=>o.length>1).sort((a,b)=>a[1].length-b[1].length)[0];
+   if(branch){for(const opt of branch[1]){const next=new Map(state);next.set(branch[0],[opt]);const result=search(next);if(result)return result;}return null;}
+   // Confirm that all pieces form one connected garland, not disconnected loops.
+   const first=grid.ends[0].position.join(','),visited=new Set(),queue=[first];while(queue.length){const k=queue.pop();if(visited.has(k)||!state.has(k))continue;visited.add(k);const [r,c]=k.split(',').map(Number);for(const d of state.get(k)[0].connections){const [dr,dc]=garlandDelta[garlandSides.indexOf(d)];queue.push((r+dr)+','+(c+dc));}}
+   return visited.size===state.size?state:null;
+  }
+  const result=search(domains);if(!result)throw Error('No fully connected solution in visible grid');
+  return {ends:grid.ends,tails:grid.tails.map((row,r)=>row.map((tile,c)=>tile?result.get(r+','+c)[0]:null))};
  }
  function isGarlandGrid(g){return !!(g&&Array.isArray(g.tails)&&g.tails.length===5&&g.tails.every(r=>Array.isArray(r)&&r.length===5)&&Array.isArray(g.ends)&&g.ends.length===2);}
  function clearGarlandGuide(){
@@ -4441,18 +4627,28 @@ from the Ispell distribution they are under the Ispell copyright:
  }
  function resetGarlandGuide(){lastGarlandTopology='';clearGarlandGuide();garlandGeneration++;lastGarlandData=null;lastGarlandSolution=null;lastGarlandKey='';garlandBusy=false;guideBoard=null;guideSamples.clear();guideRotations.clear();}
  function mapGarlandBoard(node){
-  // Only the current visible native 5x5 fixed-size board, not arbitrary game tiles.
-  const board=node.matches?.('[class^="fixedSizeBoard"],[class*=" fixedSizeBoard"]')?node:node.querySelector('[class^="fixedSizeBoard"],[class*=" fixedSizeBoard"]');
-  if(!board||!isDrawn(board))return null;
-  const rows=[...board.querySelectorAll('[class^="tileRow"],[class*=" tileRow"]')].filter(isDrawn);
-  if(rows.length!==5)return null;
-  const cells=rows.map(row=>[...row.querySelectorAll('div[class^="tile"],div[class*=" tile"]')].filter(el=>{
-   if(el===row||el.closest('[class^="tileRow"],[class*=" tileRow"]')!==row)return false;
-   const parent=el.parentElement?.closest('div[class^="tile"],div[class*=" tile"]');
-   return !parent||parent===row||!row.contains(parent);
-  }));
-  if(cells.some(row=>row.length!==5))return null;
-  return {board,rows,cells};
+  if(!node)return null;
+  const selector='[class^="fixedSizeBoard"],[class*=" fixedSizeBoard"],[class*="garlandBoard" i],[class*="board" i]';
+  const scopes=[...new Set([node,typeof gameLeftPanel==='function'?gameLeftPanel():null].filter(Boolean))];
+  const boards=[];
+  for(const scope of scopes){if(scope.matches?.(selector))boards.push(scope);boards.push(...scope.querySelectorAll(selector));}
+  for(const board of [...new Set(boards)]){
+   if(!isDrawn(board)||board.closest?.('[hidden],[aria-hidden="true"],.items-layer,#world'))continue;
+   let rows=[...board.querySelectorAll('[class^="tileRow"],[class*=" tileRow"],[role="row"]')].filter(isDrawn);
+   if(rows.length!==5)rows=[...board.children].filter(isDrawn);
+   if(rows.length===25){
+    const positions=rows.map(el=>({el,r:el.getBoundingClientRect()})).sort((a,b)=>a.r.top-b.r.top||a.r.left-b.r.left);
+    const flatRows=[];for(let i=0;i<25;i+=5){const group=positions.slice(i,i+5).sort((a,b)=>a.r.left-b.r.left);if(group.some(x=>Math.abs(x.r.top-group[0].r.top)>Math.max(4,group[0].r.height*.25)))break;flatRows.push(group.map(x=>x.el));}
+    if(flatRows.length===5)return {board,rows:[null,null,null,null,null],cells:flatRows};
+   }
+   if(rows.length!==5)continue;
+   const cells=rows.map(row=>{
+    const direct=[...row.children].filter(isDrawn);if(direct.length===5)return direct;
+    return [...row.querySelectorAll('[class^="tile"],[class*=" tile"],[role="gridcell"]')].filter(el=>{if(el===row||!isDrawn(el))return false;const parent=el.parentElement?.closest('[class^="tile"],[class*=" tile"],[role="gridcell"]');return !parent||parent===row||!row.contains(parent);});
+   });
+   if(cells.every(r=>r.length===5))return {board,rows,cells};
+  }
+  return null;
  }
  function rotationDegrees(value){
   const text=String(value??'').trim();if(!text||text==='none')return null;
@@ -4533,7 +4729,7 @@ from the Ispell distribution they are under the Ispell copyright:
   }
   const next=moves[0];
   if(!next){clearGarlandGuide();message(unreadable?'No readable remaining moves. Check the native board.':'All suggested rotations complete. Finish the puzzle yourself if needed.');return;}
-  if(guideTile!==next.tile||guideRow!==next.rowEl){clearGarlandGuide();guideRow=next.rowEl;guideTile=next.tile;guideRow.setAttribute('data-northstar-garland-row','true');guideTile.setAttribute('data-northstar-garland-tile','true');}
+  if(guideTile!==next.tile||guideRow!==next.rowEl){clearGarlandGuide();guideRow=next.rowEl;guideTile=next.tile;guideRow?.setAttribute('data-northstar-garland-row','true');guideTile.setAttribute('data-northstar-garland-tile','true');}
   message('Row '+(next.row+1)+', column '+(next.col+1)+' — rotate '+next.turns+' more time'+(next.turns===1?'':'s')+'. '+moves.length+' tile'+(moves.length===1?'':'s')+' remaining.');
  }
  async function solveGarlandData(grid,force=false){
@@ -4543,7 +4739,7 @@ from the Ispell distribution they are under the Ispell copyright:
   const generation=++garlandGeneration;lastGarlandKey=key;lastGarlandData=JSON.parse(key);lastGarlandSolution=null;garlandBusy=true;clearGarlandGuide();guideSamples.clear();seedGarlandRotations(lastGarlandData);
   const out=garlandView();out.textContent='Calculating tile rotations…';
   try{
-   const solution=await new GarlandSolver(grid).solve();
+   const solution=solveVisibleGarland(grid);
    if(generation!==garlandGeneration||!active()){lastGarlandTopology='';return;}
    lastGarlandSolution=solution;
    const clicks=calculateClicks(lastGarlandData,solution);
