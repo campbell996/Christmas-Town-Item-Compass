@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      2.1.0
+// @version      2.1.1
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -14,7 +14,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='2.1.0',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='2.1.1',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -441,7 +441,7 @@
  #${ID}-compass[data-compass-state="searching"] .bftd-needle{display:none}
  @media(max-width:600px){#${ID}-compass .bftd-search-logo{width:36px;height:36px;flex-basis:36px}}
  /* Labels remain upright and inside the compass; the original arrow alone rotates. */
- #${ID}-compass .bftd-compass-label{display:none;max-width:50px;flex:none;text-align:center;font:700 10px/11px Arial,sans-serif;white-space:normal;overflow-wrap:normal;color:inherit;text-shadow:0 1px 2px #000;pointer-events:none}
+ #${ID}-compass .bftd-compass-label{display:none;max-width:50px;flex:none;text-align:center;font:700 10px/11px Arial,sans-serif;white-space:normal;overflow-wrap:normal;color:#000;text-shadow:none;pointer-events:none}
  #${ID}-compass[data-target-labels="true"]{width:66px;height:66px;box-sizing:border-box;flex-direction:column;gap:1px}
  #${ID}-compass[data-target-labels="true"] .bftd-search-logo{width:64px;height:64px;flex-basis:64px}
  #${ID}-compass[data-target-labels="true"][data-compass-state="target"] .bftd-needle{width:26px;height:26px;flex:none}
@@ -1855,23 +1855,21 @@
  #${ID}-compass[data-compass-state="target"][data-custom-frame="true"]{border-color:transparent;box-shadow:none;background:transparent;border-radius:12px}
  #${ID}-compass[data-compass-state="target"][data-custom-frame="true"] .bftd-compass-frame{display:block}
  #${ID}-compass .bftd-needle,#${ID}-compass .bftd-compass-label{position:relative}
- /* Keep rotated arrow and upright label within the transparent frame's open centre.
-    These are target-only sizes, so the searching emblem and map anchoring do not change. */
- #${ID}-compass[data-compass-state="target"][data-target-labels="true"]{width:64px;height:64px;gap:3px}
- #${ID}-compass[data-compass-state="target"][data-target-labels="true"] .bftd-needle{width:20px;height:20px;flex:none}
- #${ID}-compass[data-compass-state="target"][data-target-labels="true"] .bftd-compass-label{max-width:38px;font:700 8px/9px Arial,sans-serif}
+ /* Keep the rotated arrow clear of a larger, upright black label.
+    The label may extend beyond the transparent frame; the target sizes and anchor stay unchanged. */
+ #${ID}-compass[data-compass-state="target"][data-target-labels="true"]{width:58px;height:58px;gap:3px;overflow:visible}
+ #${ID}-compass[data-compass-state="target"][data-target-labels="true"] .bftd-needle{width:20px;height:20px;flex:none;top:-5px}
+ #${ID}-compass[data-compass-state="target"][data-target-labels="true"] .bftd-compass-label{position:absolute;left:max(50%,40px);top:calc(50% + 9px);transform:translateX(-50%);width:max-content;max-width:none;white-space:nowrap;font:700 12px/14px Arial,sans-serif}
 
  #${ID}-compass[data-compass-state="target"][data-custom-frame="true"]{width:56px;height:56px;box-sizing:border-box}
  #${ID}-compass[data-compass-state="target"][data-custom-frame="true"] .bftd-needle{width:22px;height:22px;flex:none}
- #${ID}-compass[data-compass-state="target"][data-custom-frame="true"][data-target-labels="true"]{width:80px;height:80px;gap:3px}
+ #${ID}-compass[data-compass-state="target"][data-custom-frame="true"][data-target-labels="true"]{width:72px;height:72px;gap:3px}
  #${ID}-compass[data-compass-state="target"][data-custom-frame="true"][data-target-labels="true"] .bftd-needle{width:17px;height:17px}
- #${ID}-compass[data-compass-state="target"][data-custom-frame="true"][data-target-labels="true"][data-frame-style="hex"]{width:82px;height:82px}
+ #${ID}-compass[data-compass-state="target"][data-custom-frame="true"][data-target-labels="true"][data-frame-style="hex"]{width:74px;height:74px}
 
- #${ID}-compass[data-compass-state="target"][data-custom-frame="true"][data-target-labels="true"]:is([data-frame-style="rounded"],[data-frame-style="brackets"],[data-frame-style="ornate"]){width:74px;height:74px}
- #${ID}-compass[data-compass-state="target"][data-custom-frame="true"][data-target-labels="true"][data-frame-style="radar"]{width:86px;height:86px}
- #${ID}-compass[data-compass-state="target"][data-custom-frame="true"][data-target-labels="true"][data-frame-style="navigation"]{width:94px;height:94px}
- #${ID}-compass[data-compass-state="target"][data-custom-frame="true"][data-target-labels="true"] :is(.bftd-needle,.bftd-compass-label){top:-2px}
- #${ID}-compass[data-compass-state="target"][data-custom-frame="true"][data-target-labels="true"] .bftd-compass-label{width:30px;max-width:30px;font:700 8px/9px Arial,sans-serif}
+ #${ID}-compass[data-compass-state="target"][data-custom-frame="true"][data-target-labels="true"]:is([data-frame-style="rounded"],[data-frame-style="brackets"],[data-frame-style="ornate"]){width:67px;height:67px}
+ #${ID}-compass[data-compass-state="target"][data-custom-frame="true"][data-target-labels="true"][data-frame-style="radar"]{width:77px;height:77px}
+ #${ID}-compass[data-compass-state="target"][data-custom-frame="true"][data-target-labels="true"][data-frame-style="navigation"]{width:85px;height:85px}
 
  #${ID}-panel .ct-artwork-group{margin:10px 0;padding:8px;border:1px solid var(--ct-theme-border,#526c7b);border-radius:6px}
  #${ID}-panel .ct-artwork-group summary{cursor:pointer;font-weight:700;padding:5px;display:block}
