@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.9.11
+// @version      1.9.12
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -13,7 +13,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.9.11',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='1.9.12',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -1900,14 +1900,12 @@
  #${ID}-panel .ct-hang-letter-chance,#${ID}-hints-panel .ct-hang-letter-chance{font-size:12px;font-weight:600;color:var(--ct-theme-muted,#acc4d4);white-space:nowrap}
  #${ID}-panel .ct-typo-card,#${ID}-hints-panel .ct-typo-card{cursor:pointer;min-height:44px;touch-action:manipulation;border-width:2px} 
  #${ID}-panel .ct-typo-card:active,#${ID}-hints-panel .ct-typo-card:active{filter:brightness(1.25)}
- /* PDA Typocalypse only: reserve a fixed two-row scrollable grid so that
-    adding/removing cards cannot change native board viewport visibility. */
- #${ID}-hints-panel .ct-live-hints[data-typo-stable="true"]{display:flex;align-items:center;overflow-anchor:none}
+ /* Typocalypse: one fixed-height inline row on PC and PDA. */
+ #${ID}-hints-panel .ct-live-hints[data-typo-stable="true"]{display:grid;grid-template-columns:max-content minmax(0,1fr);grid-template-rows:44px;gap:8px;align-items:center;overflow-anchor:none}
  #${ID}-hints-panel .ct-live-hints[data-typo-stable="true"][hidden]{display:none!important}
- #${ID}-hints-panel .ct-live-hints[data-typo-stable="true"] .ct-match-caption{height:36px;line-height:12px;overflow:auto;box-sizing:border-box}
- #${ID}-hints-panel .ct-live-hints[data-typo-stable="true"] .ct-match-grid{height:112px;min-height:112px;max-height:112px;grid-template-columns:repeat(auto-fill,minmax(min(100%,120px),1fr));grid-auto-rows:50px;align-content:start;overflow-y:scroll;overflow-x:hidden;overflow-anchor:none;scrollbar-gutter:stable}
- #${ID}-hints-panel .ct-live-hints[data-typo-stable="true"] .ct-typo-slot{min-height:44px;min-width:0;display:flex;align-items:stretch}
- #${ID}-hints-panel .ct-live-hints[data-typo-stable="true"] .ct-typo-slot>.ct-typo-card{width:100%;min-width:0;flex:1;overflow-wrap:anywhere;overflow:auto}
+ #${ID}-hints-panel .ct-live-hints[data-typo-stable="true"] .ct-live-content{display:block;min-width:0;height:44px;max-height:44px;overflow:hidden}
+ #${ID}-hints-panel .ct-live-hints[data-typo-stable="true"] .ct-typo-card{width:100%;height:44px;min-height:44px;max-height:44px;line-height:1.1;overflow:auto}
+ #${ID}-hints-panel .ct-live-hints[data-typo-stable="true"] .ct-typo-waiting{display:flex;align-items:center;height:44px;color:var(--ct-theme-muted,#acc4d4);font-size:12px}
  [data-northstar-garland-row]{outline:3px solid #53ff72!important;outline-offset:0!important;box-shadow:0 0 0 2px #073315,0 0 12px 2px #39ff76!important}
  [data-northstar-claw-target="pending"]{outline:4px solid #29b6ff!important;outline-offset:-4px!important;box-shadow:inset 0 0 0 6px #072747,0 0 0 2px #124e91,0 0 13px 3px #2998ff!important}
  [data-northstar-claw-target="clicked"], [data-northstar-garland-tile]{outline:4px solid #8aff00!important;outline-offset:-4px!important;box-shadow:inset 0 0 0 6px #042b0a,0 0 0 2px #0a3010,0 0 13px 3px #58ff00!important}
@@ -1965,7 +1963,7 @@
  <dt>Combination chest</dt><dd>Enter the suggested digits manually and press Unlock. Try the three randomly recommended distinct numbers from 1–9. Each discovery recommendation uses only numbers not previously recommended or checked. Once three correct digits are known or discovery is exhausted, all codes consistent with confirmed results are listed. Red = absent, orange = correct digit in the wrong spot, green = correct position. The helper reads the displayed digits and colours automatically, and mirrors their native paint in the check history. If it cannot read a result, it waits rather than guessing. A remaining candidate is not a guaranteed answer.</dd>
  <dt>Word Fixer</dt><dd>Read the suggested answer cards beside the heading and drag Torn's letters into order yourself. Cards stay visible during the entire level, including drags. The next answer appears when the next visible puzzle is recognised; unrecognised puzzles show Unknown word.</dd>
  <dt>Hangman</dt><dd>Possible words match the revealed letters in their exact positions and counts, excluding confirmed wrong guesses. Suggested letter percentages estimate the chance of a match among the remaining candidates. Choose and guess letters yourself.</dd>
- <dt>Typocalypse</dt><dd>Tap or click a word card to enter that one currently visible word into Torn's own textbox. Hidden or clipped words are not offered. No automatic queue or submit action.</dd>
+ <dt>Typocalypse</dt><dd>Tap or click the single word card to enter that currently visible word into Torn's own textbox. The next visible word replaces it in the same row. Hidden or clipped words are not offered. Every word requires its own click; no automatic entry or submit action.</dd>
  <dt>Garland Assemble</dt><dd>Follow the green highlight on the board and rotate the indicated tile yourself. The guide moves to the next required rotation when the board changes; unrecognised tile layouts may not produce guidance.</dd>
  <dt>Santa Claws</dt><dd>Manually click the blue-outlined cat and dog targets. A clicked target turns green. New images are checked as they appear; unfamiliar artwork may not be recognised.</dd>
  <dt>Christmas Wreath &amp; Snowball Shooter</dt><dd>Optional appearance settings make supported decoration images transparent while keeping native game controls. They do not solve or play the games.</dd>
@@ -3528,7 +3526,7 @@
  }
  function getActiveTitle(node){
   const native=nativeMiniTitle();if(native)return native;
-  if(isPDA&&mountedTypocalypseTitle())return 'typo';
+  if(mountedTypocalypseTitle())return 'typo';
   const t=[visibleGameText(node?.querySelector('[class*="title" i],h1,h2,h3,h4')),String(node?.className||'')].join(' ');
   return miniTitleType(t)||(node&&!responseGameFinished?responseGameType:'');
  }
@@ -3841,46 +3839,40 @@
   if(changed)updateHangHint();
   runtime.minigameClue=pattern||(field.value?field.value+' (last visible; waiting for answer row)':'No visible Hangman answer cells');
  }
- // Only the PDA live Typocalypse panel uses fixed slots. Existing native
- // visibility checks and the trusted one-word input handler remain unchanged.
- const pdaTypoLayouts=new WeakMap();
- function renderPdaTypoCards(out,result){
-  let layout=pdaTypoLayouts.get(out);
-  if(!layout||layout.grid.parentElement!==out){
-   const caption=document.createElement('div'),grid=document.createElement('div');
-   caption.className='ct-match-caption';grid.className='ct-match-grid';
-   if(typeof out.replaceChildren==='function')out.replaceChildren(caption,grid);else{clearChildren(out);out.appendChild(caption);out.appendChild(grid);}layout={caption,grid,slots:[],byWord:new Map()};pdaTypoLayouts.set(out,layout);
+ // UI-only FIFO: keep the oldest still-visible word first. A clicked word
+ // is suppressed while its native glyph remains visible, then can be offered
+ // again if it genuinely leaves the screen and returns. Nothing auto-enters.
+ let typoWordQueue=[],typoConsumed=new Map();
+ function resetTypocalypseQueue(){typoWordQueue=[];typoConsumed.clear();}
+ function reconcileTypocalypseQueue(words){
+  const visible=new Set(words),now=Date.now();
+  for(const [word,absentAt] of typoConsumed){
+   if(visible.has(word))typoConsumed.set(word,null);
+   else if(absentAt===null)typoConsumed.set(word,now);
+   else if(now-absentAt>=250)typoConsumed.delete(word);
   }
-  const words=[...new Set(result.words)].slice(0,30),visible=new Set(words);
-  const nextMessage=result.message;if(layout.caption.textContent!==nextMessage)layout.caption.textContent=nextMessage;
-  // Remove a word immediately if its native glyph is no longer visible.
-  // Never retain a hidden answer and never move the other, still-valid buttons.
-  for(const [word,slot] of layout.byWord){if(!visible.has(word)){slot.button.remove();slot.button=null;layout.byWord.delete(word);}}
-  for(const word of words){
-   if(layout.byWord.has(word))continue;
-   let slot=layout.slots.find(s=>!s.button);
-   if(!slot){const node=document.createElement('div');node.className='ct-typo-slot';layout.grid.appendChild(node);slot={node,button:null};layout.slots.push(slot);}
-   const button=document.createElement('button');button.type='button';button.className='ct-match-card ct-typo-card';button.setAttribute('data-typo-word',word);button.textContent=word;
-   slot.node.appendChild(button);slot.button=button;layout.byWord.set(word,slot);
-  }
-  // Empty interior slots stay put while other words remain. Trailing empty
-  // slots can be removed without changing any surviving card's position.
-  while(layout.slots.length&&!layout.slots[layout.slots.length-1].button)layout.slots.pop().node.remove();
-  out.dataset.matchSignature=JSON.stringify(['pda-typo',result]);
+  typoWordQueue=typoWordQueue.filter(w=>visible.has(w)&&!typoConsumed.has(w));
+  for(const word of visible)if(!typoConsumed.has(word)&&!typoWordQueue.includes(word))typoWordQueue.push(word);
+  return typoWordQueue[0]||'';
+ }
+ function renderSingleTypoCard(out,result){
+  const word=result.words[0]||'',signature=JSON.stringify(['single-typo',word]);
+  if(out.dataset.matchSignature===signature)return;
+  out.dataset.matchSignature=signature;
+  out.innerHTML=word?'<button type="button" class="ct-match-card ct-typo-card" data-typo-word="'+esc(word)+'">'+esc(word)+'</button>':'<span class="ct-typo-waiting">Waiting for visible words...</span>';
  }
  function mountedTypocalypseTitle(){
   const root=gameRoot();if(!root)return false;
   return [...root.querySelectorAll('.status-title,[class*="statusTitle" i],[class*="status-title" i]')].some(status=>!status.closest?.(miniNativeExclude)&&isDrawn(status)&&miniTitleType(visibleGameText(status))==='typo');
  }
- function preparePdaTypoPanel(){
-  // Reserve the entire panel before measuring the native glyph rectangles.
-  // In particular, never alternate between a short empty panel and a tall
-  // populated panel on the next animation frame.
+ function prepareSingleTypoPanel(){
+  // Reserve one row before sampling native glyph rectangles, so displayed
+  // words never change the height of their own visibility window.
   const content=liveHints.lastElementChild;
-  if(liveHints.dataset.typoStable!=='true'||!pdaTypoLayouts.get(content)||pdaTypoLayouts.get(content).grid.parentElement!==content){
+  if(liveHints.dataset.typoStable!=='true'){
    liveHints.dataset.typoStable='true';liveHints.dataset.cardMode='true';liveHints.dataset.wordInline='false';
    liveHints.firstElementChild.textContent='Typocalypse:';
-   renderPdaTypoCards(content,{words:[],message:'Waiting for visible Typocalypse words.'});
+   renderSingleTypoCard(content,{words:[]});
   }
   if(liveHints.hidden){liveHints.hidden=false;syncHelperSlot();}
  }
@@ -3948,18 +3940,18 @@
  }
  function observeTypocalypse(node){
   if(!townPrefs.typoHints){updateMatchResult('typo',[],'Disabled');return;}
-  const words=visibleTypocalypseWords(node);
-  updateMatchResult('typo',words,words.length?'Tap a word to enter it into Torn\u2019s Typocalypse box. One word per click.':nativeTypoBoard(node)?'Native board found; waiting for rendered word labels.':'Waiting for the native Typocalypse word board.');
+  const word=reconcileTypocalypseQueue(visibleTypocalypseWords(node));
+  updateMatchResult('typo',word?[word]:[],word?'Tap a word to enter it into Torn\u2019s Typocalypse box. One word per click.':nativeTypoBoard(node)?'Native board found; waiting for rendered word labels.':'Waiting for the native Typocalypse word board.');
  }
  const handledTypoClicks=new WeakSet();
  function enterTypocalypseWord(event){
   const button=event.target?.closest?.('button[data-typo-word]');
   if(!button||!event.isTrusted||handledTypoClicks.has(event)||!active()||!townPrefs.typoHints||!townPrefs.autoGameHints)return;
   let node=gameWidget();
-  if(!node&&(nativeMiniTitle()==='typo'||responseGameType==='typo'&&!responseGameFinished))node=nativeTypoBoard(null);
+  if(!node&&(nativeMiniTitle()==='typo'||mountedTypocalypseTitle()||responseGameType==='typo'&&!responseGameFinished))node=nativeTypoBoard(null);
   if(!node||getActiveTitle(node)!=='typo'||responseGameFinished&&responseGameType==='typo'&&(miniFinishedRegion===node||!nativeMiniTitle()))return;
   const word=button.getAttribute('data-typo-word');
-  if(!visibleTypocalypseWords(node).includes(word))return;
+  if(word!==typoWordQueue[0]||!visibleTypocalypseWords(node).includes(word))return;
   const scope=typoGameScope(node);
   const board=nativeTypoBoard(node)||(node.matches('[class^="board"]')?node:node.querySelector('[class^="board"]'));
   const boardFields=board?[...board.querySelectorAll(typoInputSelector)].filter(usableTypoInput):[];
@@ -3975,7 +3967,11 @@
   if(!setter)return;
   handledTypoClicks.add(event);
   setter.call(field,word);
+  typoConsumed.set(word,null);typoWordQueue=typoWordQueue.filter(w=>w!==word);
   field.dispatchEvent(new Event('input',{bubbles:true}));
+  // Recheck actual visible words after this manual input and replace the one
+  // card immediately. The next word still needs its own trusted click.
+  if(active()&&townPrefs.typoHints&&townPrefs.autoGameHints){observeTypocalypse(node);renderSingleTypoCard(liveHints.lastElementChild,matchResults.typo);}
  }
  liveHints.addEventListener('click',enterTypocalypseWord);
  town.addEventListener('click',enterTypocalypseWord);
@@ -4033,7 +4029,7 @@
   if(typeof window.requestAnimationFrame==='function')window.requestAnimationFrame(run);else setTimeout(run,16);
  }
  function resetMiniHintText(){
-  if(liveHints.dataset.typoStable){delete liveHints.dataset.typoStable;pdaTypoLayouts.delete(liveHints.lastElementChild);}
+  if(liveHints.dataset.typoStable)delete liveHints.dataset.typoStable;resetTypocalypseQueue();
   resetWordDrag();wordRoundLoading=false;wordLastLevel='';wordLevelLocked=false;wordTitleSeenAt=0;wordReadNodes=[];wordLockedNodes=[];wordPendingOldBoard=false;
   town.querySelector('#'+ID+'-jumble').value='';town.querySelector('#'+ID+'-hang-pattern').value='';town.querySelector('#'+ID+'-hang-wrong').value='';
   updateWordHint();updateHangHint();updateMatchResult('typo',[],'Waiting for visible Typocalypse words.');
@@ -4057,7 +4053,7 @@
   // confirmed clues rather than clearing them before processing visible keys.
   if(!type&&mountedHangmanTitle()){type='hang';node=gameLeftPanel()||gameRoot();}
   if(!type&&(isPDA||wordLevelLocked)&&mountedWordFixerTitle()){type='word';node=gameLeftPanel()||gameRoot();}
-  if(!type&&isPDA&&mountedTypocalypseTitle()){type='typo';node=nativeTypoBoard(null)||gameLeftPanel()||gameRoot();}
+  if(!type&&mountedTypocalypseTitle()){type='typo';node=nativeTypoBoard(null)||gameLeftPanel()||gameRoot();}
   if(!node&&(type==='typo'||responseGameType==='typo'&&!responseGameFinished)){node=nativeTypoBoard(null);if(node)type='typo';}
   if(!node&&type)node=gameLeftPanel()||gameRoot();
   const status=town.querySelector('#'+ID+'-game-status');
@@ -4076,7 +4072,7 @@
   if(type!=='garland'){clearGarlandGuide();if(lastGameSignature==='garland')resetGarlandGuide();}lastGameSignature=type;
   if(type==='word'&&townPrefs.wordHints)observeWordGame(node);
   if(type==='hang'&&townPrefs.hangmanHints)observeHangman(node);
-  if(type==='typo'){if(isPDA)preparePdaTypoPanel();observeTypocalypse(node);}
+  if(type==='typo'){prepareSingleTypoPanel();observeTypocalypse(node);}
   if(type==='claw'){observeClaw(node);liveHints.hidden=true;syncHelperSlot();return;}
   if(type==='garland'){const grid=renderedGarlandGrid(node);if(grid){const topology=JSON.stringify([grid.ends,grid.tails.map(row=>row.map(t=>t?.imageName||null))]);if(topology!==lastGarlandTopology){lastGarlandTopology=topology;void solveGarlandData(grid);}else if(lastGarlandSolution){seedGarlandRotations(grid);refreshGarlandGuide(node);}}else {clearGarlandGuide();}runtime.garlandStatus=garlandView().textContent;liveHints.hidden=true;syncHelperSlot();return;}
   const field={word:'word-answer',hang:'hang-answer',typo:'typo',garland:'garland',claw:'claw'}[type];
@@ -4087,13 +4083,13 @@
   liveHints.dataset.cardMode=String(cardMode);
   const wordInline=String(type==='word'&&matchResults.word.words.length>0);
   if(liveHints.dataset.wordInline!==wordInline)liveHints.dataset.wordInline=wordInline;
-  if(type==='typo'&&isPDA){content.removeAttribute('title');renderPdaTypoCards(content,matchResults.typo);}
+  if(type==='typo'){content.removeAttribute('title');renderSingleTypoCard(content,matchResults.typo);}
   else {if(liveHints.dataset.typoStable)delete liveHints.dataset.typoStable;
   if(cardMode){content.removeAttribute('title');renderMatchCards(content,matchResults[type],type);}
   else {delete content.dataset.matchSignature;const line=answer.replace(/\s+/g,' ').trim();if(content.textContent!==line)content.textContent=line;content.title=line;}}
   liveHints.hidden=false;syncHelperSlot();
  }
- function refreshHangmanViewport(){if(lastGameSignature==='hang'&&townPrefs.hangmanHints||isPDA&&lastGameSignature==='typo'&&townPrefs.typoHints)scheduleMiniGameRefresh();}
+ function refreshHangmanViewport(){if(lastGameSignature==='hang'&&townPrefs.hangmanHints||lastGameSignature==='typo'&&townPrefs.typoHints)scheduleMiniGameRefresh();}
  for(const selector of ['jumble'])town.querySelector('#'+ID+'-'+selector).addEventListener('input',updateWordHint);
  for(const selector of ['hang-pattern','hang-wrong'])town.querySelector('#'+ID+'-'+selector).addEventListener('input',updateHangHint);
  updateWordHint();updateHangHint();
