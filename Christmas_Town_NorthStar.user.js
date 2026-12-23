@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      2.2.4
+// @version      2.2.5
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -14,7 +14,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='2.2.4',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='2.2.5',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -1783,7 +1783,7 @@
  function frameArtwork(art,scope){return art||'';}
  function compassArrowArtwork(art,scope){return art;}
  const TOOLS_KEY='ct-compass-town-tools-v125';
- const toolsDefault={dailyChecklist:true,northstarLogo:'original',compassFrame:'bezel',compassArrow:'spear',compassLayout:'corner',autoGameHints:true,garlandHints:true,typoHints:true,clawHints:true,showNPCs:true,showSanta:true,showGrinch:true,wideMap:false,clearMapShading:true,compassTargetLabels:true,joystick:!!isPDA,dpadMode:"inline",dpadLocked:true,dpadPosition:null,dpadStyle:"rounded",dpadSize:100,dpadOpacity:100,wordHints:true,hangmanHints:true,cleanWreath:true,cleanSnowball:true,showStatus:true,gingerbreadHints:true,presentPickHints:true,spinWheelHints:true,couponHints:true,giftShopHints:true,grinchHints:true,npcColor:'#03b1ff',santaColor:'#ff0100',grinchColor:'#58e16f'};
+ const toolsDefault={dailyChecklist:true,northstarLogo:'original',compassFrame:'bezel',compassArrow:'spear',compassLayout:'corner',autoGameHints:true,garlandHints:true,typoHints:true,clawHints:true,showNPCs:true,showSanta:true,showGrinch:true,wideMap:false,clearMapShading:true,compassTargetLabels:true,joystick:!!isPDA,dpadMode:"inline",dpadLocked:true,dpadPosition:null,dpadStyle:"rounded",dpadSize:100,dpadOpacity:100,wordHints:true,hangmanHints:true,cleanWreath:true,cleanSnowball:true,showStatus:true,gingerbreadHints:true,presentPickHints:true,spinWheelHints:true,couponHints:true,giftShopHints:true,grinchHints:true,npcColor:'#03b1ff',santaColor:'#ff0100'};
  let toolsStored={};try{toolsStored=JSON.parse(localStorage.getItem(TOOLS_KEY)||'{}')||{};}catch(_){}
  const townPrefs={...toolsDefault,...toolsStored,autoGameHints:true};
  // The native pseudo-element is cosmetic CSS; enable it independently of
@@ -1795,7 +1795,7 @@
  }
  syncNativeCompassPreference();
  // Remove retired preferences, including previously saved compass scaling.
- for(const key of ['hideFog','compassSize'])if(Object.prototype.hasOwnProperty.call(townPrefs,key)){delete townPrefs[key];saveTools();}
+ for(const key of ['hideFog','compassSize','grinchColor'])if(Object.prototype.hasOwnProperty.call(townPrefs,key)){delete townPrefs[key];saveTools();}
  const dpadStyles=['rounded','round','octagon','bevel','shield','arcade','wide','tall','compact','large'];
  if(!dpadStyles.includes(townPrefs.dpadStyle))townPrefs.dpadStyle='rounded';
  if(!['inline','floating'].includes(townPrefs.dpadMode))townPrefs.dpadMode='inline';
@@ -1812,7 +1812,7 @@
  townPrefs.dpadOpacity=clampDpadOpacity(townPrefs.dpadOpacity);
  if(toolsStored.dpadSize!==townPrefs.dpadSize||toolsStored.dpadOpacity!==townPrefs.dpadOpacity)saveTools();
  if(!toolsStored.highlightDefaults157){
-  const previous={npcColor:'#ff7d45',santaColor:'#ffdf60',grinchColor:'#58e26e'};
+  const previous={npcColor:'#ff7d45',santaColor:'#ffdf60'};
   for(const key of Object.keys(previous))if(typeof townPrefs[key]==='string'&&townPrefs[key].toLowerCase()===previous[key])townPrefs[key]=toolsDefault[key];
   townPrefs.highlightDefaults157=true;saveTools();
  }
@@ -2107,9 +2107,9 @@
  <section class="ct-help-topic">
  <h4>Compass &amp; colours</h4>
  <p>The NorthStar logo at the top-left of the map means no eligible item is detected. When a gift, chest or key is found in Torn's loaded map, the arrow points towards the nearest enabled item and takes on its highlight colour. Follow it manually; the compass cannot reveal unloaded objects.</p>
- <p>Rings surround loaded items and NPCs. Santa, Grinch and other NPCs have rings only, not compass directions. The arrow and searching logo stay attached to the map in both map sizes.</p>
+ <p>Rings surround loaded items and NPCs. Santa, Grinch and other NPCs have rings only, not compass directions. Grinch uses the Other NPCs colour. The arrow and searching logo stay attached to the map in both map sizes.</p>
  <p><strong>Default highlight colours</strong> (your saved colours may differ):</p>
- <ul class="ct-help-colours">${[...keys.map(k=>defs[k]),['Santa',toolsDefault.santaColor],['Grinch',toolsDefault.grinchColor],['Other NPCs',toolsDefault.npcColor]].map(([label,colour])=>'<li><span class="ct-help-swatch" style="background:'+colour+'" aria-hidden="true"></span><span>'+esc(label)+'</span></li>').join('')}</ul>
+ <ul class="ct-help-colours">${[...keys.map(k=>defs[k]),['Santa',toolsDefault.santaColor],['Other NPCs (including Grinch)',toolsDefault.npcColor]].map(([label,colour])=>'<li><span class="ct-help-swatch" style="background:'+colour+'" aria-hidden="true"></span><span>'+esc(label)+'</span></li>').join('')}</ul>
  <p>Open <strong>Colours</strong> to customise the rings, select item alert sounds and reset the default colours. Under <strong>Map &amp; controls</strong>, choose which item and NPC types to show, adjust ring spacing, independently show the compass or rings, optionally show the target name under the arrow, or switch off the item compass and rings. Alerts notify you when a new eligible target is detected. The Compass Settings section contains Show compass and Show compass target name, and lets you independently choose your matching header/searching logo, compass frame and directional arrow. Each selection is saved locally.</p>
  </section>
  <section class="ct-help-topic">
@@ -2451,20 +2451,22 @@
  setTownDropdown(null);
  toggle.addEventListener('click',()=>{if(!settings.open)setTownDropdown(null);});
  // All ring colour controls share one settings grid; NPC colours use the Town Tools storage key.
- for(const [pref,label,visible] of [['santaColor','Santa','showSanta'],['grinchColor','Grinch','showGrinch'],['npcColor','Other NPCs','showNPCs']]){
-  const box=document.createElement('div');box.className='bftd-item-setting';
-  const row=document.createElement('label');row.className='bftd-color';row.textContent=label;
-  const pick=document.createElement('input');pick.type='color';pick.dataset.npcColor=pref;pick.value=townPrefs[pref];
-  pick.setAttribute('aria-label',label+' colour');
-  pick.addEventListener('input',()=>{townPrefs[pref]=pick.value;saveTools();markNPCs();});
-  row.append(pick);box.append(row);colorsBox.append(box);
+ for(const [pref,label,visible] of [['santaColor','Santa','showSanta'],[null,'Grinch','showGrinch'],['npcColor','Other NPCs','showNPCs']]){
+  if(pref){
+   const box=document.createElement('div');box.className='bftd-item-setting';
+   const row=document.createElement('label');row.className='bftd-color';row.textContent=label;
+   const pick=document.createElement('input');pick.type='color';pick.dataset.npcColor=pref;pick.value=townPrefs[pref];
+   pick.setAttribute('aria-label',label+' colour');
+   pick.addEventListener('input',()=>{townPrefs[pref]=pick.value;saveTools();markNPCs();});
+   row.append(pick);box.append(row);colorsBox.append(box);
+  }
   const labelToggle=document.createElement('label'),checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=!!townPrefs[visible];
   labelToggle.append(checkbox,document.createTextNode(label));
   checkbox.addEventListener('change',()=>{townPrefs[visible]=checkbox.checked;saveTools();markNPCs();});
   filtersBox.append(labelToggle);
  }
  panel.querySelector('#'+ID+'-reset').addEventListener('click',()=>{
-  for(const key of ['santaColor','grinchColor','npcColor']){townPrefs[key]=toolsDefault[key];const input=colorsBox.querySelector('[data-npc-color="'+key+'"]');if(input)input.value=townPrefs[key];}
+  for(const key of ['santaColor','npcColor']){townPrefs[key]=toolsDefault[key];const input=colorsBox.querySelector('[data-npc-color="'+key+'"]');if(input)input.value=townPrefs[key];}
   saveTools();markNPCs();
  });
  for(const el of town.querySelectorAll('[data-pref]')){
@@ -2985,14 +2987,14 @@
    const tile=tileCache.get(scope);
    if(getComputedStyle(npc).position==='static'){
     if(!npc.hasAttribute?.('data-bftd-npc-position'))npc.setAttribute('data-bftd-npc-position','');
-    const color=santa?townPrefs.santaColor:grinch?townPrefs.grinchColor:townPrefs.npcColor;
+    const color=santa?townPrefs.santaColor:townPrefs.npcColor;
     if(npc.style.getPropertyValue('--bftd-npc-color')!==color)npc.style.setProperty('--bftd-npc-color',color);
    }else if(npc.hasAttribute?.('data-bftd-npc-position')){npc.removeAttribute('data-bftd-npc-position');npc.style.removeProperty('--bftd-npc-color');}
    const anchor=npcRingAnchor(npc,sprite,tile);
    let ring=npc.querySelector('[data-bftd-npc-ring]');
    if(!ring){ring=document.createElement('span');ring.setAttribute('data-bftd-npc-ring','');ring.setAttribute('aria-hidden','true');npc.appendChild(ring);}
    const type=santa?'santa':grinch?'grinch':'npc';if(npc.dataset.bftdNpcType!==type)npc.dataset.bftdNpcType=type;
-   for(const [key,val] of [['--bftd-item-color',santa?townPrefs.santaColor:grinch?townPrefs.grinchColor:townPrefs.npcColor],['--bftd-npc-width',tile.w+'px'],['--bftd-npc-height',tile.h+'px'],['--bftd-npc-x',anchor.x],['--bftd-npc-y',anchor.y]])if(ring.style.getPropertyValue(key)!==val)ring.style.setProperty(key,val);
+   for(const [key,val] of [['--bftd-item-color',santa?townPrefs.santaColor:townPrefs.npcColor],['--bftd-npc-width',tile.w+'px'],['--bftd-npc-height',tile.h+'px'],['--bftd-npc-x',anchor.x],['--bftd-npc-y',anchor.y]])if(ring.style.getPropertyValue(key)!==val)ring.style.setProperty(key,val);
   }
  }
  // Render new highlights in the next visual frame, independent of idle
