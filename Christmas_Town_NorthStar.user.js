@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      2.2.1
+// @version      2.2.2
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -14,7 +14,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='2.2.1',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='2.2.2',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -1889,11 +1889,14 @@
  #${ID}-compass[data-target-labels="false"] .bftd-compass-top-box,#${ID}-compass[data-target-labels="false"] .bftd-compass-bottom-box{display:none}
  #${ID}-compass[data-target-words="one"] .bftd-compass-top-cap,#${ID}-compass[data-target-labels="false"] .bftd-compass-top-cap,#${ID}-compass[data-target-labels="false"] .bftd-compass-bottom-cap{display:inline}
  #${ID}-compass .bftd-needle,#${ID}-compass .bftd-compass-label{position:relative}
+ /* A fine black edge behind the coloured artwork, preserving transparency
+    and exact item colour on the face of the ring, boxes and arrow. */
+ #${ID}-compass[data-compass-state="target"] :is(.bftd-compass-frame,.bftd-needle){filter:drop-shadow(0.5px 0 0 #000) drop-shadow(-0.5px 0 0 #000) drop-shadow(0 0.5px 0 #000) drop-shadow(0 -0.5px 0 #000)}
  /* Center the rotating arrow and pin the first/second words just outside its rotation clearance.
     The labels fit within their dedicated transparent fields; target sizes and anchor stay unchanged. */
  #${ID}-compass[data-compass-state="target"][data-target-labels="true"]{width:58px;height:58px;gap:3px;overflow:visible}
  #${ID}-compass[data-compass-state="target"][data-target-labels="true"] .bftd-needle{width:20px;height:20px;flex:none;top:0px}
- #${ID}-compass[data-compass-state="target"][data-target-labels="true"] .bftd-compass-label{position:absolute;left:50%;width:max-content;max-width:none;white-space:nowrap;text-align:center;font:900 12px/14px "Arial Black",Arial,sans-serif;-webkit-text-stroke:0.9px #000;text-shadow:-0.45px 0 #000,0.45px 0 #000,0 -0.45px #000,0 0.45px #000}
+ #${ID}-compass[data-compass-state="target"][data-target-labels="true"] .bftd-compass-label{position:absolute;left:50%;width:max-content;max-width:none;white-space:nowrap;text-align:center;font:900 12px/14px "Arial Black",Arial,sans-serif;-webkit-text-stroke:0.6px #000;paint-order:stroke fill;text-shadow:none}
  #${ID}-compass[data-compass-state="target"][data-target-labels="true"] .bftd-compass-label-first{top:calc(50% - 14px);transform:translate(-50%,-100%)}
  #${ID}-compass[data-compass-state="target"][data-target-labels="true"] .bftd-compass-label-last{top:calc(50% + 14px);transform:translateX(-50%)}
  #${ID}-compass[data-compass-state="target"][data-custom-frame="true"][data-target-labels="true"] .bftd-compass-label-first{top:13.888889%;transform:translate(-50%,-50%) scaleX(var(--bftd-label-fit,1))}
@@ -1911,14 +1914,14 @@
 
 
  #${ID}-compass[data-compass-layout="center"]{transform:translateX(-50%)}
- #${ID}-compass[data-compass-layout="center"][data-compass-state="target"][data-custom-frame="true"][data-frame-style]:is([data-target-labels="true"],[data-target-labels="false"]){width:160px;height:36px;gap:0;overflow:visible}
- #${ID}-compass[data-compass-layout="center"][data-compass-state="target"][data-custom-frame="true"][data-target-labels="false"] .bftd-needle{width:11px;height:11px}
- #${ID}-compass[data-compass-layout="center"][data-compass-state="target"][data-custom-frame="true"][data-target-labels="true"] .bftd-needle{width:12.75px;height:12.75px}
+ #${ID}-compass[data-compass-layout="center"][data-compass-state="target"][data-custom-frame="true"][data-frame-style]:is([data-target-labels="true"],[data-target-labels="false"]){width:192px;height:43.2px;gap:0;overflow:visible}
+ #${ID}-compass[data-compass-layout="center"][data-compass-state="target"][data-custom-frame="true"][data-target-labels="false"] .bftd-needle{width:13.2px;height:13.2px}
+ #${ID}-compass[data-compass-layout="center"][data-compass-state="target"][data-custom-frame="true"][data-target-labels="true"] .bftd-needle{width:15.3px;height:15.3px}
  #${ID}-compass[data-compass-layout="center"][data-compass-state="target"][data-custom-frame="true"][data-target-labels="true"] .bftd-compass-label-first{left:21.875%;top:50%;transform:translate(-50%,-50%) scaleX(var(--bftd-label-fit,1))}
  #${ID}-compass[data-compass-layout="center"][data-compass-state="target"][data-custom-frame="true"][data-target-labels="true"] .bftd-compass-label-last{left:78.125%;top:50%;transform:translate(-50%,-50%) scaleX(var(--bftd-label-fit,1))}
- #${ID}-compass[data-compass-layout="center"][data-compass-state="searching"]{width:22px;height:22px;border-width:0}
- #${ID}-compass[data-compass-layout="center"][data-compass-state="searching"] .bftd-search-logo{width:22px;height:22px;flex-basis:22px}
- @media(max-width:600px){#${ID}-compass[data-compass-layout="center"][data-compass-state="searching"]{width:18px;height:18px}#${ID}-compass[data-compass-layout="center"][data-compass-state="searching"] .bftd-search-logo{width:18px;height:18px;flex-basis:18px}}
+ #${ID}-compass[data-compass-layout="center"][data-compass-state="searching"]{width:26.4px;height:26.4px;border-width:0}
+ #${ID}-compass[data-compass-layout="center"][data-compass-state="searching"] .bftd-search-logo{width:26.4px;height:26.4px;flex-basis:26.4px}
+ @media(max-width:600px){#${ID}-compass[data-compass-layout="center"][data-compass-state="searching"]{width:21.6px;height:21.6px}#${ID}-compass[data-compass-layout="center"][data-compass-state="searching"] .bftd-search-logo{width:21.6px;height:21.6px;flex-basis:21.6px}}
  #${ID}-panel .ct-artwork-group{margin:10px 0;padding:8px;border:1px solid var(--ct-theme-border,#526c7b);border-radius:6px}
  #${ID}-panel .ct-artwork-group summary{cursor:pointer;font-weight:700;padding:5px;display:block}
  #${ID}-panel .ct-artwork-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:6px;margin-top:8px}
