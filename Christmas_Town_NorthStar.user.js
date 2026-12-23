@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      2.2.5
+// @version      2.2.6
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -14,7 +14,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='2.2.5',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='2.2.6',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -3199,7 +3199,7 @@
     b.title=rec.feedback[j]||'Native result not yet confirmed';b.setAttribute('aria-label',String(rec.guess[j]??'Unknown')+', '+(rec.feedback[j]||'unconfirmed'));
     row.append(b);
    }
-   const status=document.createElement('small');status.textContent=rec.unlocked?'Unlocked':rec.pending?'Waiting for result…':rec.feedback.every(Boolean)?'':'Result unconfirmed';row.append(status);log.append(row);
+   const status=document.createElement('small');status.textContent=rec.unlocked?'Unlocked':rec.pending?'Waiting for result…':rec.feedback.every(Boolean)?(rec.inferred?'Colours deduced from confirmed clues':''):'Result unconfirmed';row.append(status);log.append(row);
 
   }
  }
@@ -3425,10 +3425,22 @@
   // tint; avoid borders, glyphs and neighbouring digit artwork.
   const x1=Math.max(rect.left+ox,digitRect.left+digitRect.width*.15),x2=Math.min(rect.left+ox+w,digitRect.right-digitRect.width*.15),y1=Math.max(rect.top+oy,digitRect.top+digitRect.height*.48),y2=Math.min(rect.top+oy+h,digitRect.bottom-digitRect.height*.10);
   if(x2<=x1||y2<=y1)return {key,state:null};
-  try{const c=document.createElement('canvas');c.width=24;c.height=16;const g=c.getContext('2d',{willReadFrequently:true});if(!g)return {key,state:null};if(style.filter&&style.filter!=='none'&&'filter' in g)g.filter=style.filter;g.drawImage(img,(x1-rect.left-ox)*iw/w,(y1-rect.top-oy)*ih/h,(x2-x1)*iw/w,(y2-y1)*ih/h,0,0,24,16);return {key,state:chestPixelState(g.getImageData(0,0,24,16).data)};}catch(_){return {key,state:null};}
+  try{const c=document.createElement('canvas');c.width=24;c.height=16;const g=c.getContext('2d',{willReadFrequently:true});if(!g)return {key,state:null};if(style.filter&&style.filter!=='none'&&'filter' in g)g.filter=style.filter;g.drawImage(img,(x1-rect.left-ox)*iw/w,(y1-rect.top-oy)*ih/h,(x2-x1)*iw/w,(y2-y1)*ih/h,0,0,24,16);return {key,state:chestPixelState(g.getImageData(0,0,24,16).data),sampled:true};}catch(_){return {key,state:null};}
  }
- function digitFeedback(el,scope){
-  const candidates=[],artworkKeys=[];
+ function digitFeedback(el,scope,index){
+  const candidates=[],artworkKeys=[],artworkSamples=[];
+  // Keep the raw pre-submit sample for each position, even if it was neutral
+  // or not accepted as result feedback. A reused image can change pixels
+  // without changing its URL, background position or native element class.
+  const before=nativePending?.before?.colors?.[index];
+  const addArtwork=(art,rank)=>{
+   if(!art)return;
+   artworkKeys.push(art.key);artworkSamples.push({key:art.key,state:art.state,sampled:!!art.sampled});
+   if(!art.state||!before)return;
+   const previous=before.artworkSamples?.filter(x=>x.key===art.key)||[];
+   const changed=previous.some(x=>x.sampled&&x.state!==art.state)&&!previous.some(x=>x.state===art.state);
+   if(!before.artworkKeys?.includes(art.key)||changed)candidates.push({state:art.state,color:decColors[art.state],paint:null,styles:{},rank,pixel:true});
+  };
   const add=(e,style,rank,semantic=null)=>{
    if(!style||style.display==='none'||style.visibility==='hidden'||Number(style.opacity)===0)return;
    // The native result can be a wheel background, a gradient, an outline,
@@ -3447,8 +3459,7 @@
    }
    if(semantic)candidates.push({state:semantic,semantic:true,color:decColors[semantic],paint:null,styles:{},rank:rank+40});
    const art=chestArtworkState(e,style,e.getBoundingClientRect(),el.getBoundingClientRect());
-   if(art){artworkKeys.push(art.key);const idx=nativePending?.record.guess.indexOf(nodeDigit(el))??-1;const before=idx>=0?nativePending?.before?.colors?.[idx]?.artworkKeys:null;
-    if(art.state&&before&&!before.includes(art.key))candidates.push({state:art.state,color:decColors[art.state],paint:null,styles:{},rank:rank+1,pixel:true});}
+   addArtwork(art,rank+1);
 
   };
   for(let e=el,i=0;e&&e!==scope&&i<5;i++,e=e.parentElement){
@@ -3477,21 +3488,21 @@
    if(overlap<r.width*r.height*.22)continue;
    const st=getComputedStyle(layer),local=b.width<=r.width*1.35&&b.height<=r.height*2;
    if(local){add(layer,st,36,chestSemanticState(layer));for(const pseudo of ['::before','::after'])try{const ps=getComputedStyle(layer,pseudo);if(ps.content&&ps.content!=='none'&&ps.content!=='normal')add(layer,ps,38,chestSemanticState(layer));}catch(_){}}
-   else {const art=chestArtworkState(layer,st,b,r);if(art){artworkKeys.push(art.key);const idx=nativePending?.record.guess.indexOf(nodeDigit(el))??-1;const before=idx>=0?nativePending?.before?.colors?.[idx]?.artworkKeys:null;if(art.state&&before&&!before.includes(art.key))candidates.push({state:art.state,color:decColors[art.state],paint:null,styles:{},rank:32,pixel:true});}}
+   else {const art=chestArtworkState(layer,st,b,r);addArtwork(art,32);}
   }
   // A shared ancestor can paint a single three-digit sprite. Sample its
   // rendered artwork per digit instead of assigning one colour to all three.
-  for(let e=el.parentElement;e;e=e.parentElement){const b=e.getBoundingClientRect();if(b.width>r.width*1.35){for(const st of [getComputedStyle(e),...['::before','::after'].map(p=>{try{return getComputedStyle(e,p);}catch(_){return null;}})]){if(!st||st.content==='none')continue;const art=chestArtworkState(e,st,b,r);if(!art)continue;artworkKeys.push(art.key);const idx=nativePending?.record.guess.indexOf(nodeDigit(el))??-1;const before=idx>=0?nativePending?.before?.colors?.[idx]?.artworkKeys:null;if(art.state&&before&&!before.includes(art.key))candidates.push({state:art.state,color:decColors[art.state],paint:null,styles:{},rank:31,pixel:true});}}if(e===scope)break;}
+  for(let e=el.parentElement;e;e=e.parentElement){const b=e.getBoundingClientRect();if(b.width>r.width*1.35){for(const st of [getComputedStyle(e),...['::before','::after'].map(p=>{try{return getComputedStyle(e,p);}catch(_){return null;}})]){if(!st||st.content==='none')continue;const art=chestArtworkState(e,st,b,r);addArtwork(art,31);}}if(e===scope)break;}
   candidates.sort((a,b)=>b.rank-a.rank);
-  const best=candidates[0];if(!best)return {state:null,color:'',artworkKeys};
+  const best=candidates[0];if(!best)return {state:null,color:'',artworkKeys,artworkSamples};
   // Conflicting explicit result labels are not safe colour evidence.
   if(candidates.some(c=>c.semantic&&best.semantic&&c.state!==best.state))return {state:null,color:''};
-  return {...best,artworkKeys};
+  return {...best,artworkKeys,artworkSamples};
  }
  function chestSnapshot(node){
   const els=nativeDigitNodes(node);
   let digits,colors,visuals=[];
-  if(els.length===3){digits=els.map(nodeDigit);colors=els.map(e=>digitFeedback(e,node));visuals=els.map(captureNumberVisual);}
+  if(els.length===3){digits=els.map(nodeDigit);colors=els.map((e,i)=>digitFeedback(e,node,i));visuals=els.map(captureNumberVisual);}
   else {
    const full=[...node.querySelectorAll('input')].find(e=>isDrawn(e)&&/^\d{3}$/.test(e.value||''));
    digits=full?String(full.value).split('').map(Number):[null,null,null];colors=digits.map(()=>({state:null,color:''}));
@@ -3520,7 +3531,7 @@
   }
   const record={guess:snap&&validChestCode(snap.digits)?[...snap.digits]:[null,null,null],feedback:[null,null,null],colors:[],visuals:snap?.visuals||[],pending:true};
   guessHistory.push(record);
-  nativePending={record,before:snap,time:performance.now(),sawDisabled:false,resultObserved:false,lastVisualKey:snap?.key||'',candidateKey:'',sawClear:false};
+  nativePending={record,before:snap,time:performance.now(),sawDisabled:false,resultObserved:false,lastVisualKey:snap?.key||'',candidateKey:'',partialKey:'',sawClear:false};
   setChestNote(validChestCode(record.guess)?'':'Could not identify all three selected digits. Waiting for native submission.');
   updateChest();
  }
@@ -3546,7 +3557,7 @@
  function confirmSubmittedChestDigits(p,digits){
   if(!p||p!==nativePending||!validChestCode(digits))return;
   if(!digits.every((d,i)=>d===p.record.guess[i])){
-   p.record.guess=[...digits];p.record.feedback=[null,null,null];p.record.colors=[];p.record.visuals=[];p.record.pending=true;p.resultObserved=false;p.candidateKey='';p.sawClear=false;recomputeChestCodes();updateChest();
+   p.record.guess=[...digits];p.record.feedback=[null,null,null];p.record.colors=[];p.record.visuals=[];p.record.pending=true;p.resultObserved=false;p.candidateKey='';p.partialKey='';p.sawClear=false;recomputeChestCodes();updateChest();
   }
  }
  function readChestResultFeedback(data){
@@ -3593,7 +3604,39 @@
    const visibleGreen=same&&snap.colors.every(c=>c.state==='green');
    commitChestResult(p,visibleGreen?snap.colors:[0,1,2].map(()=>({state:'green',color:decColors.green})),same?snap.visuals:p.record.visuals);
   }
-  p.record.pending=false;p.record.unlocked=true;updateChest();
+  p.record.pending=false;p.record.unlocked=true;
+  // Torn confirmed an actual successful Unlock. A missed earlier result can
+  // now be reconstructed exactly from the verified answer, not guessed.
+  if(validChestCode(p.record.guess)){
+   for(const rec of guessHistory){
+    if(rec===p.record||!validChestCode(rec.guess)||rec.feedback.every(Boolean))continue;
+    const feedback=codeFeedback(p.record.guess,rec.guess);
+    rec.feedback=feedback;rec.colors=feedback.map(state=>decColors[state]);
+    rec.visuals=feedback.map((state,i)=>nativeFeedbackVisual(rec.visuals?.[i],{state,color:decColors[state]}));
+    rec.pending=false;rec.inferred=true;
+   }
+   recomputeChestCodes();
+  }
+  updateChest();
+ }
+ function chestColorChanged(c,old){
+  return !!c?.state&&(!old?.state||old.state!==c.state||old.color!==c.color||(!old.semantic&&c.semantic)||JSON.stringify(old.styles||{})!==JSON.stringify(c.styles||{}));
+ }
+ function resolvePartialChest(p,snap){
+  // With a consumed, matching submission, one or two reliably changed
+  // colours may suffice. Ignore stale unchanged paint; require two stable
+  // reads and only deduce missing colours if every surviving code agrees.
+  const fresh=snap.colors.map((c,i)=>chestColorChanged(c,p.before?.colors?.[i])?c:null);
+  if(!fresh.some(Boolean)){p.partialKey='';return false;}
+  const key=fresh.map(c=>c?.state||'?').join('/');
+  if(p.partialKey!==key){p.partialKey=key;if(typeof scheduleChestScan==='function')scheduleChestScan();return false;}
+  const candidates=chestCodes.filter(code=>codeFeedback(code,p.record.guess).every((state,i)=>!fresh[i]||fresh[i].state===state));
+  if(!candidates.length)return false;
+  const expected=codeFeedback(candidates[0],p.record.guess);
+  if(!candidates.every(code=>codeFeedback(code,p.record.guess).every((state,i)=>state===expected[i])))return false;
+  p.record.inferred=true;
+  commitChestResult(p,expected.map((state,i)=>fresh[i]||{state,color:decColors[state]}),snap.visuals);
+  return true;
  }
  function syncNativeChest(node){
   const p=nativePending;if(!p)return;
@@ -3614,10 +3657,7 @@
    }
    if(same&&complete){
     const known=guessHistory.some(r=>r!==p.record&&r.guess.every((d,i)=>d===p.record.guess[i])&&r.feedback.every((f,i)=>f&&f===snap.colors[i]?.state));
-    const changed=snap.colors.map((c,i)=>{
-     const old=p.before?.colors?.[i];
-     return !old?.state||old.state!==c.state||old.color!==c.color||(!old.semantic&&c.semantic)||JSON.stringify(old.styles||{})!==JSON.stringify(c.styles||{});
-    });
+    const changed=snap.colors.map((c,i)=>chestColorChanged(c,p.before?.colors?.[i]));
     const fresh=changed.some(Boolean),allFresh=changed.every(Boolean);
     const explicit=snap.colors.every(c=>c.semantic);
     // A complete new result can share colours with the prior attempt.
@@ -3630,15 +3670,17 @@
      // Capture the exact final visual after one stable subsequent frame;
      // wholly new feedback and known repeats can be committed immediately.
      if(allFresh||known||explicit||p.candidateKey===snap.key){
-      commitChestResult(p,snap.colors,snap.visuals);p.lastVisualKey=snap.key;return;
+      const consistent=chestCodes.some(code=>codeFeedback(code,p.record.guess).every((state,i)=>state===snap.colors[i].state));
+      if(consistent){p.record.inferred=false;commitChestResult(p,snap.colors,snap.visuals);p.lastVisualKey=snap.key;return;}
+      if(resolvePartialChest(p,snap))return;
      }
      p.candidateKey=snap.key;
      if(typeof scheduleChestScan==='function')scheduleChestScan();
     }else if(p.resultObserved&&p.lastVisualKey!==snap.key&&snap.colors.every((c,i)=>c.state===p.record.feedback[i])){
-     p.lastVisualKey=snap.key;commitChestResult(p,snap.colors,snap.visuals);
+     p.lastVisualKey=snap.key;p.record.inferred=false;commitChestResult(p,snap.colors,snap.visuals);
     }
    }else{
-    if(same&&!complete)p.sawClear=true;
+    if(same&&!complete){p.sawClear=true;if(settled&&!p.resultObserved&&resolvePartialChest(p,snap))return;}else p.partialKey='';
     p.candidateKey='';
     if(!same&&p.resultObserved){nativePending=null;return;}
    }
