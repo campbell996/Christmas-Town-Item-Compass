@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      1.9.8
+// @version      1.9.11
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -13,7 +13,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='1.9.8',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='1.9.11',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -243,6 +243,7 @@
   if(runtime.minigame)summary.push('Minigame: '+runtime.minigame);
   if(runtime.minigame?.startsWith('garland')&&runtime.garlandStatus)summary.push('Garland board: '+runtime.garlandStatus);
   if(runtime.minigameClue)summary.push('Detected clue: '+runtime.minigameClue);
+  if(runtime.chestClue)summary.push('Chest feedback: '+runtime.chestClue);
   for(const [name,info] of Object.entries(runtime.issues))summary.push(name+': '+info);
   diagnosticsNode.value=summary.join('\n');
  }
@@ -1873,8 +1874,11 @@
  }
  #${ID}-hints-panel{display:block;position:static;box-sizing:border-box;width:100%;max-width:100%;min-width:0;flex:0 0 auto;clear:both;margin:3px 0;background:var(--ct-theme-panel,var(--ct-panel-bg,#1b2630));color:var(--ct-theme-text,#e8f4fb);border:1px solid var(--ct-theme-border,#536d7c);border-radius:7px;font:12px Arial,system-ui,sans-serif;overflow:hidden}
  #${ID}-hints-panel[hidden]{display:none!important}
- #${ID}-hints-panel .ct-daily-checklist{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:7px 10px;background:var(--ct-theme-surface,#1b3441);color:var(--ct-theme-text,#d8f5e1);border-bottom:1px solid var(--ct-theme-border,#50616a);min-width:0}
+ #${ID}-hints-panel .ct-daily-checklist{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:7px 48px 7px 10px;background:var(--ct-theme-surface,#1b3441);color:var(--ct-theme-text,#d8f5e1);border-bottom:1px solid var(--ct-theme-border,#50616a);min-width:0;position:relative;min-height:42px;box-sizing:border-box}
  #${ID}-hints-panel .ct-daily-checklist[hidden]{display:none!important}
+ #${ID}-hints-panel .ct-daily-refresh{position:absolute;right:8px;top:5px;display:grid;place-items:center;width:32px;height:32px;padding:0;border:1px solid var(--ct-theme-border,#50616a);border-radius:5px;background:var(--ct-theme-panel,#172630);color:var(--ct-theme-text,#e8f4fb);font:700 20px Arial,sans-serif;cursor:pointer;touch-action:manipulation}
+ #${ID}-hints-panel .ct-daily-refresh:disabled{opacity:.55;cursor:wait}
+ #${ID}-hints-panel .ct-daily-refresh-note{flex:1 0 100%;font-size:11px;color:var(--ct-theme-muted,#acc4d4)}
  #${ID}-hints-panel .ct-daily-task{display:inline-block;padding:3px 7px;border:1px solid var(--ct-theme-border,#50616a);border-radius:4px;font-size:12px;white-space:normal}
  #${ID}-hints-panel .ct-live-hints{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;background:var(--ct-theme-surface,#1b3441);color:var(--ct-theme-text,#d8f5e1);min-width:0}
  #${ID}-hints-panel .ct-live-hints[hidden]{display:none!important}
@@ -1896,6 +1900,14 @@
  #${ID}-panel .ct-hang-letter-chance,#${ID}-hints-panel .ct-hang-letter-chance{font-size:12px;font-weight:600;color:var(--ct-theme-muted,#acc4d4);white-space:nowrap}
  #${ID}-panel .ct-typo-card,#${ID}-hints-panel .ct-typo-card{cursor:pointer;min-height:44px;touch-action:manipulation;border-width:2px} 
  #${ID}-panel .ct-typo-card:active,#${ID}-hints-panel .ct-typo-card:active{filter:brightness(1.25)}
+ /* PDA Typocalypse only: reserve a fixed two-row scrollable grid so that
+    adding/removing cards cannot change native board viewport visibility. */
+ #${ID}-hints-panel .ct-live-hints[data-typo-stable="true"]{display:flex;align-items:center;overflow-anchor:none}
+ #${ID}-hints-panel .ct-live-hints[data-typo-stable="true"][hidden]{display:none!important}
+ #${ID}-hints-panel .ct-live-hints[data-typo-stable="true"] .ct-match-caption{height:36px;line-height:12px;overflow:auto;box-sizing:border-box}
+ #${ID}-hints-panel .ct-live-hints[data-typo-stable="true"] .ct-match-grid{height:112px;min-height:112px;max-height:112px;grid-template-columns:repeat(auto-fill,minmax(min(100%,120px),1fr));grid-auto-rows:50px;align-content:start;overflow-y:scroll;overflow-x:hidden;overflow-anchor:none;scrollbar-gutter:stable}
+ #${ID}-hints-panel .ct-live-hints[data-typo-stable="true"] .ct-typo-slot{min-height:44px;min-width:0;display:flex;align-items:stretch}
+ #${ID}-hints-panel .ct-live-hints[data-typo-stable="true"] .ct-typo-slot>.ct-typo-card{width:100%;min-width:0;flex:1;overflow-wrap:anywhere;overflow:auto}
  [data-northstar-garland-row]{outline:3px solid #53ff72!important;outline-offset:0!important;box-shadow:0 0 0 2px #073315,0 0 12px 2px #39ff76!important}
  [data-northstar-claw-target="pending"]{outline:4px solid #29b6ff!important;outline-offset:-4px!important;box-shadow:inset 0 0 0 6px #072747,0 0 0 2px #124e91,0 0 13px 3px #2998ff!important}
  [data-northstar-claw-target="clicked"], [data-northstar-garland-tile]{outline:4px solid #8aff00!important;outline-offset:-4px!important;box-shadow:inset 0 0 0 6px #042b0a,0 0 0 2px #0a3010,0 0 13px 3px #58ff00!important}
@@ -1950,7 +1962,7 @@
  <h4>Minigame &amp; chest helpers</h4>
  <p>Start the game normally. Hints appear below Your NorthStar or directly on the game board. Each minigame helper can be switched off in Map &amp; controls.</p>
  <dl>
- <dt>Combination chest</dt><dd>Enter the suggested digits manually and press Unlock. Choose any three different numbers from the unchecked 1–9 list, then use the remaining list after each attempt. When all three correct digits are known, the helper suggests a consistent code using the confirmed colour positions. Red = absent, orange = correct digit in the wrong spot, green = correct position. The helper reads the displayed digits and colours automatically, and mirrors their native paint in the check history. If it cannot read a result, it waits rather than guessing. A remaining candidate is not a guaranteed answer.</dd>
+ <dt>Combination chest</dt><dd>Enter the suggested digits manually and press Unlock. Try the three randomly recommended distinct numbers from 1–9. Each discovery recommendation uses only numbers not previously recommended or checked. Once three correct digits are known or discovery is exhausted, all codes consistent with confirmed results are listed. Red = absent, orange = correct digit in the wrong spot, green = correct position. The helper reads the displayed digits and colours automatically, and mirrors their native paint in the check history. If it cannot read a result, it waits rather than guessing. A remaining candidate is not a guaranteed answer.</dd>
  <dt>Word Fixer</dt><dd>Read the suggested answer cards beside the heading and drag Torn's letters into order yourself. Cards stay visible during the entire level, including drags. The next answer appears when the next visible puzzle is recognised; unrecognised puzzles show Unknown word.</dd>
  <dt>Hangman</dt><dd>Possible words match the revealed letters in their exact positions and counts, excluding confirmed wrong guesses. Suggested letter percentages estimate the chance of a match among the remaining candidates. Choose and guess letters yourself.</dd>
  <dt>Typocalypse</dt><dd>Tap or click a word card to enter that one currently visible word into Torn's own textbox. Hidden or clipped words are not offered. No automatic queue or submit action.</dd>
@@ -1965,7 +1977,7 @@
  <p>Requires a saved API key for the active Torn account. The checklist appears above the map while daily tasks remain incomplete:</p>
  <ul><li>Complete five distinct eligible minigames (repeats do not advance the count).</li><li>Pick a Present.</li><li>Spin the Wheel.</li><li>Collect Santa's daily gifts.</li></ul>
  <p>Confirmed reward feedback and recognised current-day activity logs update progress automatically. Completed tasks disappear; when all are done, the checklist hides until the next TCT (UTC) day. Viewing a previous inventory year does not change today's checklist.</p>
- <p>Use Map &amp; controls → Show daily checklist to hide or restore it without deleting progress. If a task is missing, open Inventory to check logs with your saved key. Daily checklist log diagnostics is inside Optional API | Recommended.</p>
+ <p>Use Map &amp; controls → Show daily checklist to hide or restore it without deleting progress. If a completed task is still listed, tap the refresh icon at the right of the checklist to check today\u2019s logs with your saved key. Daily checklist log diagnostics is inside Optional API | Recommended.</p>
  </section>
  <section class="ct-help-topic">
  <h4>Inventory &amp; market values</h4>
@@ -1986,6 +1998,17 @@
  // Daily checklist: positive evidence only, isolated by Torn account and UTC/TCT day.
  const DAILY_KEY='ct-northstar-daily-v1:';
  const dailyPanel=document.createElement('div');dailyPanel.className='ct-daily-checklist';dailyPanel.hidden=true;dailyPanel.setAttribute('role','status');helperSlot.insertBefore(dailyPanel,liveHints);
+ const dailyRefreshButton=document.createElement('button');dailyRefreshButton.type='button';dailyRefreshButton.className='ct-daily-refresh';dailyRefreshButton.textContent='↻';dailyRefreshButton.title='Refresh daily checklist';dailyRefreshButton.setAttribute('aria-label','Refresh daily checklist');
+ let dailyRefreshBusy=false,dailyRefreshNote='',dailyRefreshContext='';
+ dailyRefreshButton.addEventListener('click',async e=>{
+  if(!e.isTrusted||dailyRefreshBusy||!active()||!townPrefs.dailyChecklist)return;
+  const owner=dailyOwner();if(!owner||!readSavedLogKey(owner))return;
+  const context=owner+'|'+dailyDay();dailyRefreshContext=context;dailyRefreshBusy=true;dailyRefreshNote='';
+  dailyRefreshButton.disabled=true;dailyRefreshButton.textContent='…';dailyRefreshButton.setAttribute('aria-label','Refreshing daily checklist');dailyRendered='';syncHelperSlot();
+  try{const note=await refreshDailyChecklistLogs();if(dailyRefreshContext===context)dailyRefreshNote=note||'';}
+  catch(_){if(dailyRefreshContext===context)dailyRefreshNote='Could not refresh. Please try again.';}
+  finally{dailyRefreshBusy=false;dailyRefreshButton.disabled=false;dailyRefreshButton.textContent='↻';dailyRefreshButton.setAttribute('aria-label','Refresh daily checklist');dailyRendered='';syncHelperSlot();}
+ });
  let dailyMemory=null,dailyTextOwner='',dailyVisibleClaims=null,dailyRendered='',dailyNativeGame='',dailyNativeOwner='';
  function dailyDay(at=Date.now()){return new Date(at).toISOString().slice(0,10);}
  function dailyGame(raw){
@@ -2164,12 +2187,15 @@
   if(count<5)remaining.push('Minigames '+count+'/5');
   for(const [key,label] of [['present','Pick a Present'],['wheel','Spin the Wheel'],['santa','Santa gifts']])if(!state.tasks.includes(key))remaining.push(label);
   dailyPanel.hidden=!remaining.length;
-  const signature=owner+'|'+state.day+'|'+remaining.join('|');
+  const context=owner+'|'+state.day;if(dailyRefreshContext!==context){dailyRefreshContext=context;dailyRefreshNote='';}
+  const signature=context+'|'+remaining.join('|')+'|'+dailyRefreshNote;
   if(signature===dailyRendered)return;
   dailyRendered=signature;dailyPanel.textContent='';
   if(!remaining.length)return;
   const heading=document.createElement('strong');heading.textContent='Daily checklist';dailyPanel.appendChild(heading);
   for(const label of remaining){const card=document.createElement('span');card.className='ct-daily-task';card.textContent='☐ '+label;dailyPanel.appendChild(card);}
+  dailyPanel.appendChild(dailyRefreshButton);
+  if(dailyRefreshNote){const note=document.createElement('small');note.className='ct-daily-refresh-note';note.textContent=dailyRefreshNote;dailyPanel.appendChild(note);}
  }
 
  // Move the original live settings nodes, preserving inputs, handlers and persisted values.
@@ -2837,41 +2863,40 @@
  const allChestCodes=()=>{const out=[];for(let a=1;a<=9;a++)for(let b=1;b<=9;b++)for(let c=1;c<=9;c++)if(a!==b&&a!==c&&b!==c)out.push([a,b,c]);return out;};
  function codeFeedback(answer,guess){return guess.map((digit,i)=>answer[i]===digit?'green':answer.includes(digit)?'orange':'red');}
  let chestCodes=allChestCodes(),guessHistory=[],autoChestNode=null,autoChestSeen=false;
- // Let the player choose any distinct unchecked digits; switch to positioning as soon as all digits are known.
- // A pending check is not complete; an unconfirmed completed check never
- // contributes colour constraints or causes an unnecessary repeat.
+ // A fresh shuffled pool for every chest; recommendations are stable until
+ // an attempt consumes them. No discovery digit is recommended twice.
+ let chestDiscoveryOrder=[],chestRecommended=new Set(),chestDiscoverySuggestion=null,chestDiscoveryAttempt=-1;
+ function shuffleChestDigits(){
+  const digits=[1,2,3,4,5,6,7,8,9];
+  for(let i=digits.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[digits[i],digits[j]]=[digits[j],digits[i]];}
+  return digits;
+ }
  function knownChestDigits(){
   const found=new Set();
   for(const rec of guessHistory)if(validChestCode(rec.guess))rec.feedback.forEach((f,i)=>{if(f==='green'||f==='orange')found.add(rec.guess[i]);});
   return found;
  }
  function chestNeedsReview(){return guessHistory.some(g=>!g.pending&&!g.unlocked&&(!validChestCode(g.guess)||!g.feedback.every(Boolean)));}
-
  function uncheckedChestDigits(){
-  const checked=new Set(guessHistory.filter(g=>!g.pending&&validChestCode(g.guess)&&g.feedback.every(Boolean)).flatMap(g=>g.guess));
+  const checked=new Set(guessHistory.filter(g=>validChestCode(g.guess)).flatMap(g=>g.guess));
   return [1,2,3,4,5,6,7,8,9].filter(d=>!checked.has(d));
  }
- function chestDiscoveryDigits(){return knownChestDigits().size<3&&chestCodes.length>1?uncheckedChestDigits():[];}
+ function chestDiscoveryDigits(){
+  if(knownChestDigits().size>=3||chestCodes.length<=1)return [];
+  return chestDiscoveryOrder.filter(d=>uncheckedChestDigits().includes(d)&&!chestRecommended.has(d));
+ }
  function chooseChestGuess(){
   if(guessHistory.some(g=>g.unlocked||g.feedback.every(f=>f==='green')))return null;
   if(!chestCodes.length||guessHistory.some(g=>g.pending)||chestNeedsReview())return null;
-  if(chestCodes.length===1)return [...chestCodes[0]];
-  if(chestDiscoveryDigits().length)return null; // Discovery is a manual choice, not a suggested code.
-  const used=new Set(guessHistory.filter(g=>validChestCode(g.guess)).map(g=>g.guess.join('')));
-  const possible=chestCodes.filter(code=>!used.has(code.join('')));
-  if(!possible.length)return null;
-  if(possible.length===1)return [...possible[0]];
-  // Every post-opening recommendation must itself be a possible answer.
-  // Break ties by minimising the worst remaining group using known clues.
-  let best=null,bestScore=Infinity;
-  for(const guess of possible){
-   const buckets=new Map();let worst=0;
-   for(const answer of chestCodes){const signature=codeFeedback(answer,guess).join(',');const n=(buckets.get(signature)||0)+1;buckets.set(signature,n);worst=Math.max(worst,n);}
-   const score=worst*1000000+[...buckets.values()].reduce((n,v)=>n+v*v,0);
-   if(score<bestScore){bestScore=score;best=guess;}
-  }
-  return best;
+  if(chestCodes.length===1||knownChestDigits().size>=3)return null;
+  if(chestDiscoveryAttempt===guessHistory.length)return chestDiscoverySuggestion;
+  const pool=chestDiscoveryDigits();
+  chestDiscoveryAttempt=guessHistory.length;
+  chestDiscoverySuggestion=pool.length>=3?pool.slice(0,3):null;
+  if(chestDiscoverySuggestion)for(const d of chestDiscoverySuggestion)chestRecommended.add(d);
+  return chestDiscoverySuggestion;
  }
+ function chestPossibleCodes(){return chestCodes.filter(c=>!guessHistory.some(g=>validChestCode(g.guess)&&g.guess.every((d,i)=>d===c[i])));}
  function setChestNote(text){chestInline.querySelector('.ct-chest-note').textContent=text||'';}
  let chestHintCacheKey=null,chestHintCache=null;
  function updateChest(){
@@ -2879,10 +2904,9 @@
   if(chestHintCacheKey!==hintKey){chestHintCacheKey=hintKey;chestHintCache=chooseChestGuess();}
   const proposed=chestHintCache,suggestion=validChestCode(proposed)?proposed:null,n=chestCodes.length;const opened=guessHistory.some(g=>g.unlocked||g.feedback.every(f=>f==='green'));
   const pending=guessHistory.some(g=>g.pending);
-  const unchecked=chestDiscoveryDigits();
-  const discovery=unchecked.length>=3?'Choose any 3 different numbers: '+unchecked.join(' · '):
-   unchecked.length?'Choose remaining '+unchecked.join(' · ')+' and '+(3-unchecked.length)+' other distinct '+(unchecked.length===2?'number':'numbers')+' (prefer known digits)':'';
-  chestInline.querySelector('.ct-next-code').textContent=opened?'Chest unlocked':pending?'Waiting for result...':chestNeedsReview()?'Waiting for readable native result':discovery?discovery:suggestion?(n===1?'Code: ':'Try possible code: ')+suggestion.join(' · '):n?'No untried consistent code':'No consistent code';
+  const possible=chestPossibleCodes();
+  const list=possible.map(code=>code.join('')).join(' · ');
+  chestInline.querySelector('.ct-next-code').textContent=opened?'Chest unlocked':pending?'Waiting for result...':chestNeedsReview()?'Waiting for readable native result':suggestion?'Try: '+suggestion.join(' · '):possible.length===1?'Code: '+list:possible.length?'Possible codes: '+list:'No consistent code';
   chestInline.querySelector('.ct-chest-count').textContent=n+' possible';
   const log=chestInline.querySelector('.ct-chest-checks');clearChildren(log);
   for(const [i,rec] of guessHistory.entries()){
@@ -2896,6 +2920,7 @@
     const paint=rec.visuals?.[j]?.styles;
     if(paint){for(const [key,value] of Object.entries(paint))if(value&&key!=='opacity')b.style.setProperty(key,value);}
     if(rec.feedback[j]&&!paint){b.style.setProperty('background-color',decColors[rec.feedback[j]]);b.style.setProperty('color','#fff');}
+    if(!rec.feedback[j]){b.style.setProperty('background-color','var(--ct-theme-field,#444)');b.style.setProperty('background-image','none');b.style.setProperty('color','#fff');}
     if(rec.feedback[j]&&paint&&!rec.visuals[j].feedbackPaint){b.style.setProperty('background-color',decColors[rec.feedback[j]]);b.style.setProperty('background-image','none');b.style.setProperty('color','#fff');}
     b.title=rec.feedback[j]||'Native result not yet confirmed';b.setAttribute('aria-label',String(rec.guess[j]??'Unknown')+', '+(rec.feedback[j]||'unconfirmed'));
     row.append(b);
@@ -2904,7 +2929,7 @@
 
   }
  }
- function resetChest(){chestCodes=allChestCodes();guessHistory=[];nativePending=null;setChestNote('');updateChest();}
+ function resetChest(){if(typeof runtime!=='undefined')runtime.chestClue='';chestCodes=allChestCodes();guessHistory=[];chestDiscoveryOrder=shuffleChestDigits();chestRecommended=new Set();chestDiscoverySuggestion=null;chestDiscoveryAttempt=-1;chestHintCacheKey=null;chestHintCache=null;nativePending=null;setChestNote('');updateChest();}
  // Keep the temporary helper immediately after the visible main launcher.
  function syncHelperSlot(){
   if(onRoute()&&!active())return;
@@ -2950,6 +2975,7 @@
  }
  function findVisibleComboChest(){
   const root=gameRoot();if(!root)return null;
+  if(autoChestSeen&&autoChestNode?.isConnected&&isDrawn(autoChestNode)&&/successfully opened the chest/i.test(autoChestNode.innerText||'')&&nativeDigitNodes(autoChestNode).length===3)return autoChestNode;
   const btn=unlockControl(root)||chestPopupCandidates().map(x=>unlockControl(x.el)).find(Boolean);
   if(btn){let el=btn.parentElement;for(let i=0;el&&i<12;i++,el=el.parentElement){
    if(nativeDigitNodes(el).length===3&&(/combination|attempts? remaining|unlock/i.test(el.innerText||'')||/chest|lock/i.test(el.className||'')))return el;
@@ -3075,13 +3101,60 @@
  }
  function chestSemanticState(e){
   const raw=[e.getAttribute('data-state'),e.getAttribute('data-feedback'),e.getAttribute('data-result'),e.getAttribute('aria-label'),e.title,String(e.className)].filter(Boolean).join(' ').replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase();
-  if(/misplaced|wrong[ _-]?position|incorrect[ _-]?position|part(?:ial|ly)[ _-]?correct|(?:^|[ _-])(?:orange|yellow)(?:___|[ _-]|$)/.test(raw))return 'orange';
-  if(/incorrect|not[ _-]?in[ _-]?code|wrong[ _-]?number|number[ _-]?wrong|absent|(?:^|[ _-])(?:red|wrong)(?:___|[ _-]|$)/.test(raw))return 'red';
+  if(/misplaced|wrong[ _-]?position|incorrect[ _-]?position|part(?:ial|ly)[ _-]?correct|(?:^|[ _-])(?:orange|yellow|misplaced)(?:___|[ _-]|$)/.test(raw))return 'orange';
+  if(/incorrect|not[ _-]?in[ _-]?code|wrong[ _-]?number|number[ _-]?wrong|absent|(?:^|[ _-])(?:red|wrong|incorrect|absent)(?:___|[ _-]|$)/.test(raw))return 'red';
   if(/(?:^|[ _-])(?:correct|green)(?:___|[ _-]|$)|correct[ _-]?position|right[ _-]?position/.test(raw))return 'green';
   return null;
  }
+ // A result tile may be a separate sibling or an opaque CSS image/sprite.
+ // Decode only artwork already displayed by Torn (cache-only, never request
+ // unknown assets or retry over the network). The visible tile is the clue.
+ const chestArtworkCache=new Map();
+ function chestCachedArtwork(raw){
+  if(typeof URL!=='function'||typeof fetch!=='function'||typeof createImageBitmap!=='function'||typeof location==='undefined')return null;
+  let url;try{url=new URL(raw,location.href);}catch(_){return null;}
+  if(url.origin!==location.origin||!/^\/images\/.*(?:christmas|chest)/i.test(url.pathname)||url.search||url.hash)return null;
+  if(chestArtworkCache.has(url.href))return chestArtworkCache.get(url.href);
+  if(chestArtworkCache.size>=32)return null;
+  chestArtworkCache.set(url.href,null);
+  fetch(url.href,{mode:'same-origin',cache:'only-if-cached',credentials:'same-origin',redirect:'error'}).then(r=>r.ok?r.blob():null).then(b=>b?createImageBitmap(b):null).then(img=>{if(img){chestArtworkCache.set(url.href,img);scheduleChestScan();}}).catch(()=>{});
+  return null;
+ }
+ function chestPixelState(data){
+  const votes={red:0,orange:0,green:0};let total=0;
+  for(let i=0;i<data.length;i+=4){const [r,g,b,a]=data.slice(i,i+4);if(a<100||Math.max(r,g,b)<65)continue;total++;
+   if(g>=r*.99&&g>b*1.18&&g-b>=18)votes.green++;
+   else if(r-g>=15&&r>b*1.14&&g-b<=19)votes.red++;
+   else if(r-g>=13&&g-b>=24&&r>b*1.35)votes.orange++;
+  }
+  const ranked=Object.entries(votes).sort((a,b)=>b[1]-a[1]);
+  return total>=8&&ranked[0][1]>=total*.24&&ranked[0][1]>ranked[1][1]*1.5?ranked[0][0]:null;
+ }
+ function chestImageSize(value,bw,bh,iw,ih){
+  if(value==='cover'||value==='contain'){const scale=(value==='cover'?Math.max:Math.min)(bw/iw,bh/ih);return [iw*scale,ih*scale];}
+  const parts=String(value||'auto').trim().split(/\s+/),len=(v,base)=>/^-?[\d.]+px$/.test(v)?parseFloat(v):/^-?[\d.]+%$/.test(v)?parseFloat(v)*base/100:null;
+  let w=len(parts[0],bw),h=len(parts[1]||'auto',bh);if(w===null&&h===null)return [iw,ih];if(w===null)w=h*iw/ih;if(h===null)h=w*ih/iw;return [w,h];
+ }
+ function chestImageOffset(v,space){if(v==='left'||v==='top')return 0;if(v==='right'||v==='bottom')return space;if(v==='center')return space/2;if(/^-?[\d.]+%$/.test(v))return parseFloat(v)*space/100;if(/^-?[\d.]+px$/.test(v))return parseFloat(v);return 0;}
+ function chestArtworkState(e,style,rect,digitRect){
+  if(!style||!rect.width||!rect.height)return null;
+  const image=String(style.backgroundImage&&style.backgroundImage!=='none'?style.backgroundImage:style.content||''),match=image.match(/^url\(["']?([^"')]+)["']?\)$/i);
+  const nativeImage=e.tagName==='IMG'&&e.complete&&e.naturalWidth>0;
+  const asset=nativeImage?(e.currentSrc||e.src):match?.[1];if(!asset)return null;
+  const key=[asset,style.backgroundPosition,style.backgroundSize,style.filter,style.opacity].join('|');
+  const img=nativeImage?e:chestCachedArtwork(asset);if(!img)return {key,state:null};
+  const iw=img.naturalWidth||img.width,ih=img.naturalHeight||img.height;if(!iw||!ih)return {key,state:null};
+  let [w,h]=nativeImage?[rect.width,rect.height]:chestImageSize(style.backgroundSize,rect.width,rect.height,iw,ih);
+  if(w<=0||h<=0)return {key,state:null};
+  const pos=String(style.backgroundPosition||'0% 0%').split(/\s+/),ox=nativeImage?0:chestImageOffset(pos[0],rect.width-w),oy=nativeImage?0:chestImageOffset(pos[1]||'50%',rect.height-h);
+  // The bottom centre of each displayed tile carries the red/orange/green
+  // tint; avoid borders, glyphs and neighbouring digit artwork.
+  const x1=Math.max(rect.left+ox,digitRect.left+digitRect.width*.15),x2=Math.min(rect.left+ox+w,digitRect.right-digitRect.width*.15),y1=Math.max(rect.top+oy,digitRect.top+digitRect.height*.48),y2=Math.min(rect.top+oy+h,digitRect.bottom-digitRect.height*.10);
+  if(x2<=x1||y2<=y1)return {key,state:null};
+  try{const c=document.createElement('canvas');c.width=24;c.height=16;const g=c.getContext('2d',{willReadFrequently:true});if(!g)return {key,state:null};if(style.filter&&style.filter!=='none'&&'filter' in g)g.filter=style.filter;g.drawImage(img,(x1-rect.left-ox)*iw/w,(y1-rect.top-oy)*ih/h,(x2-x1)*iw/w,(y2-y1)*ih/h,0,0,24,16);return {key,state:chestPixelState(g.getImageData(0,0,24,16).data)};}catch(_){return {key,state:null};}
+ }
  function digitFeedback(el,scope){
-  const candidates=[];
+  const candidates=[],artworkKeys=[];
   const add=(e,style,rank,semantic=null)=>{
    if(!style||style.display==='none'||style.visibility==='hidden'||Number(style.opacity)===0)return;
    // The native result can be a wheel background, a gradient, an outline,
@@ -3099,6 +3172,10 @@
     candidates.push({state,semantic:!!semantic&&semantic===state,color,paint,styles,rank:rank+(semantic===state?50:0)+(paint==='background-image'?3:paint==='background-color'?2:0)});
    }
    if(semantic)candidates.push({state:semantic,semantic:true,color:decColors[semantic],paint:null,styles:{},rank:rank+40});
+   const art=chestArtworkState(e,style,e.getBoundingClientRect(),el.getBoundingClientRect());
+   if(art){artworkKeys.push(art.key);const idx=nativePending?.record.guess.indexOf(nodeDigit(el))??-1;const before=idx>=0?nativePending?.before?.colors?.[idx]?.artworkKeys:null;
+    if(art.state&&before&&!before.includes(art.key))candidates.push({state:art.state,color:decColors[art.state],paint:null,styles:{},rank:rank+1,pixel:true});}
+
   };
   for(let e=el,i=0;e&&e!==scope&&i<5;i++,e=e.parentElement){
    if(e!==el){
@@ -3117,11 +3194,25 @@
     if(state||/feedback|result|overlay|highlight|status/i.test(String(child.className)))add(child,getComputedStyle(child),25+i,state);
    }
   }
+  // The common three-wheel wrapper may contain independent coloured layers
+  // as siblings of the digit columns, not descendants of a number.
+  const r=el.getBoundingClientRect();
+  for(const layer of Array.from(scope.querySelectorAll('*')).slice(0,240)){
+   if(layer===el||layer.contains(el)||el.contains(layer)||layer.matches(NATIVE_DIGIT_SELECTOR)||layer.querySelectorAll(NATIVE_DIGIT_SELECTOR).length||!isDrawn(layer))continue;
+   const b=layer.getBoundingClientRect(),overlap=Math.max(0,Math.min(b.right,r.right)-Math.max(b.left,r.left))*Math.max(0,Math.min(b.bottom,r.bottom)-Math.max(b.top,r.top));
+   if(overlap<r.width*r.height*.22)continue;
+   const st=getComputedStyle(layer),local=b.width<=r.width*1.35&&b.height<=r.height*2;
+   if(local){add(layer,st,36,chestSemanticState(layer));for(const pseudo of ['::before','::after'])try{const ps=getComputedStyle(layer,pseudo);if(ps.content&&ps.content!=='none'&&ps.content!=='normal')add(layer,ps,38,chestSemanticState(layer));}catch(_){}}
+   else {const art=chestArtworkState(layer,st,b,r);if(art){artworkKeys.push(art.key);const idx=nativePending?.record.guess.indexOf(nodeDigit(el))??-1;const before=idx>=0?nativePending?.before?.colors?.[idx]?.artworkKeys:null;if(art.state&&before&&!before.includes(art.key))candidates.push({state:art.state,color:decColors[art.state],paint:null,styles:{},rank:32,pixel:true});}}
+  }
+  // A shared ancestor can paint a single three-digit sprite. Sample its
+  // rendered artwork per digit instead of assigning one colour to all three.
+  for(let e=el.parentElement;e;e=e.parentElement){const b=e.getBoundingClientRect();if(b.width>r.width*1.35){for(const st of [getComputedStyle(e),...['::before','::after'].map(p=>{try{return getComputedStyle(e,p);}catch(_){return null;}})]){if(!st||st.content==='none')continue;const art=chestArtworkState(e,st,b,r);if(!art)continue;artworkKeys.push(art.key);const idx=nativePending?.record.guess.indexOf(nodeDigit(el))??-1;const before=idx>=0?nativePending?.before?.colors?.[idx]?.artworkKeys:null;if(art.state&&before&&!before.includes(art.key))candidates.push({state:art.state,color:decColors[art.state],paint:null,styles:{},rank:31,pixel:true});}}if(e===scope)break;}
   candidates.sort((a,b)=>b.rank-a.rank);
-  const best=candidates[0];if(!best)return {state:null,color:''};
+  const best=candidates[0];if(!best)return {state:null,color:'',artworkKeys};
   // Conflicting explicit result labels are not safe colour evidence.
   if(candidates.some(c=>c.semantic&&best.semantic&&c.state!==best.state))return {state:null,color:''};
-  return best;
+  return {...best,artworkKeys};
  }
  function chestSnapshot(node){
   const els=nativeDigitNodes(node);
@@ -3184,6 +3275,19 @@
    p.record.guess=[...digits];p.record.feedback=[null,null,null];p.record.colors=[];p.record.visuals=[];p.record.pending=true;p.resultObserved=false;p.candidateKey='';p.sawClear=false;recomputeChestCodes();updateChest();
   }
  }
+ function readChestResultFeedback(data){
+  // Never decode solution/code/combination fields, numeric status values or
+  // a response to anything except the player's already submitted attempt.
+  for(const source of [data,data?.result,data?.data,data?.data?.result]){
+   if(!source||typeof source!=='object')continue;
+   for(const field of ['feedback','colors','colours','digitColors','digitColours','numberColors','numberColours']){
+    const raw=source[field];if(!Array.isArray(raw)||raw.length!==3)continue;
+    const out=raw.map(x=>{const v=typeof x==='string'?x:x?.color??x?.colour??x?.feedback;return typeof v==='string'&&/^(red|green|orange|yellow)$/i.test(v.trim())?(v.trim().toLowerCase()==='yellow'?'orange':v.trim().toLowerCase()):null;});
+    if(out.every(Boolean))return out;
+   }
+  }
+  return null;
+ }
  function recomputeChestCodes(){
   chestCodes=allChestCodes().filter(code=>guessHistory.every(rec=>!validChestCode(rec.guess)||!rec.feedback.every(f=>f==='red'||f==='orange'||f==='green')||codeFeedback(code,rec.guess).every((f,i)=>f===rec.feedback[i])));
   setChestNote(chestCodes.length?'':'The observed clues conflict; no code can be recommended reliably.');
@@ -3229,6 +3333,11 @@
    }
    const same=validChestCode(p.record.guess)&&snap.digits.every((d,i)=>d===p.record.guess[i]);
    const complete=snap.colors.every(c=>c.state);
+   if(same&&settled&&!p.resultObserved&&p.visibleFeedback&&(!complete||snap.colors.some(c=>!c.state))&&snap.colors.every((c,i)=>!c.state||c.state===p.visibleFeedback[i])){
+    // Only explicit per-digit result colours returned by the player's own
+    // completed Unlock action, after Torn displays that consumed attempt.
+    commitChestResult(p,p.visibleFeedback.map(state=>({state,color:decColors[state]})),snap.visuals);return;
+   }
    if(same&&complete){
     const known=guessHistory.some(r=>r!==p.record&&r.guess.every((d,i)=>d===p.record.guess[i])&&r.feedback.every((f,i)=>f&&f===snap.colors[i]?.state));
     const changed=snap.colors.map((c,i)=>{
@@ -3263,6 +3372,7 @@
   // Do not demand manual entry or abandon a slow native animation.
   // Keep trying while this attempt is active, then retain an unconfirmed
   // history row if Torn never exposes readable feedback.
+  if(!p.resultObserved&&snap&&typeof runtime!=='undefined'){runtime.chestClue=snap.digits.join('')+' · '+snap.colors.map(c=>c.state||'?').join('/')+' · '+snap.colors.map(c=>c.artworkKeys?.length||0).join('/')+' rendered art layers · '+snap.visuals.map(v=>String(v.className||'').slice(0,80)).join(' / ');}
   if(p.record.pending&&now-p.time>12000){
    p.record.pending=false;setChestNote('Native result not readable yet. Waiting for Torn feedback; no colours have been guessed.');updateChest();
   }
@@ -3270,7 +3380,7 @@
  function updateAutoChest(){
   if(!visualPageActive())return;
   const current=findVisibleComboChest();
-  if(current){beginChest(current);syncNativeChest(current);return;}
+  if(current){beginChest(current);if(nativePending&&/successfully opened the chest/i.test(current.innerText||''))markChestUnlocked(nativePending);else syncNativeChest(current);return;}
   if(!autoChestSeen){showInlineChest(false);return;}
   if(!chestMissingAt)chestMissingAt=performance.now();
   if(nativePending&&/you successfully opened the chest/i.test(gameRoot()?.innerText||''))markChestUnlocked(nativePending);
@@ -3307,7 +3417,7 @@
      return !!(e?.closest?.('.status-title,[class*="statusTitle" i],'+miniWrapperSelector)||[...(m.addedNodes||[])].some(n=>n.nodeType===1&&(n.matches?.(miniWrapperSelector)||n.querySelector?.(miniWrapperSelector))));
     })))scheduleMiniGameRefresh();
    }
-  });chestObserver.observe(root,{subtree:true,childList:true,attributes:true,characterData:true,attributeFilter:['class','style','aria-hidden','open','disabled','aria-disabled','aria-valuenow','aria-selected','aria-label','value','data-selected','data-state','data-feedback','data-result']});}
+  });chestObserver.observe(root,{subtree:true,childList:true,attributes:true,characterData:true,attributeFilter:['class','style','aria-hidden','open','disabled','aria-disabled','aria-valuenow','aria-selected','aria-label','value','data-selected','data-state','data-feedback','data-result','src','srcset']});}
  }
  setInterval(()=>safeTask('Chest observer',()=>{watchChestRoot();if(visualPageActive())scheduleChestScan();}),500);
  safeTask('Chest observer',watchChestRoot);scheduleChestScan();
@@ -3418,6 +3528,7 @@
  }
  function getActiveTitle(node){
   const native=nativeMiniTitle();if(native)return native;
+  if(isPDA&&mountedTypocalypseTitle())return 'typo';
   const t=[visibleGameText(node?.querySelector('[class*="title" i],h1,h2,h3,h4')),String(node?.className||'')].join(' ');
   return miniTitleType(t)||(node&&!responseGameFinished?responseGameType:'');
  }
@@ -3730,6 +3841,49 @@
   if(changed)updateHangHint();
   runtime.minigameClue=pattern||(field.value?field.value+' (last visible; waiting for answer row)':'No visible Hangman answer cells');
  }
+ // Only the PDA live Typocalypse panel uses fixed slots. Existing native
+ // visibility checks and the trusted one-word input handler remain unchanged.
+ const pdaTypoLayouts=new WeakMap();
+ function renderPdaTypoCards(out,result){
+  let layout=pdaTypoLayouts.get(out);
+  if(!layout||layout.grid.parentElement!==out){
+   const caption=document.createElement('div'),grid=document.createElement('div');
+   caption.className='ct-match-caption';grid.className='ct-match-grid';
+   if(typeof out.replaceChildren==='function')out.replaceChildren(caption,grid);else{clearChildren(out);out.appendChild(caption);out.appendChild(grid);}layout={caption,grid,slots:[],byWord:new Map()};pdaTypoLayouts.set(out,layout);
+  }
+  const words=[...new Set(result.words)].slice(0,30),visible=new Set(words);
+  const nextMessage=result.message;if(layout.caption.textContent!==nextMessage)layout.caption.textContent=nextMessage;
+  // Remove a word immediately if its native glyph is no longer visible.
+  // Never retain a hidden answer and never move the other, still-valid buttons.
+  for(const [word,slot] of layout.byWord){if(!visible.has(word)){slot.button.remove();slot.button=null;layout.byWord.delete(word);}}
+  for(const word of words){
+   if(layout.byWord.has(word))continue;
+   let slot=layout.slots.find(s=>!s.button);
+   if(!slot){const node=document.createElement('div');node.className='ct-typo-slot';layout.grid.appendChild(node);slot={node,button:null};layout.slots.push(slot);}
+   const button=document.createElement('button');button.type='button';button.className='ct-match-card ct-typo-card';button.setAttribute('data-typo-word',word);button.textContent=word;
+   slot.node.appendChild(button);slot.button=button;layout.byWord.set(word,slot);
+  }
+  // Empty interior slots stay put while other words remain. Trailing empty
+  // slots can be removed without changing any surviving card's position.
+  while(layout.slots.length&&!layout.slots[layout.slots.length-1].button)layout.slots.pop().node.remove();
+  out.dataset.matchSignature=JSON.stringify(['pda-typo',result]);
+ }
+ function mountedTypocalypseTitle(){
+  const root=gameRoot();if(!root)return false;
+  return [...root.querySelectorAll('.status-title,[class*="statusTitle" i],[class*="status-title" i]')].some(status=>!status.closest?.(miniNativeExclude)&&isDrawn(status)&&miniTitleType(visibleGameText(status))==='typo');
+ }
+ function preparePdaTypoPanel(){
+  // Reserve the entire panel before measuring the native glyph rectangles.
+  // In particular, never alternate between a short empty panel and a tall
+  // populated panel on the next animation frame.
+  const content=liveHints.lastElementChild;
+  if(liveHints.dataset.typoStable!=='true'||!pdaTypoLayouts.get(content)||pdaTypoLayouts.get(content).grid.parentElement!==content){
+   liveHints.dataset.typoStable='true';liveHints.dataset.cardMode='true';liveHints.dataset.wordInline='false';
+   liveHints.firstElementChild.textContent='Typocalypse:';
+   renderPdaTypoCards(content,{words:[],message:'Waiting for visible Typocalypse words.'});
+  }
+  if(liveHints.hidden){liveHints.hidden=false;syncHelperSlot();}
+ }
  function typoGameScope(node){
   return node?.closest?.('[class*="ctMiniGameWrapper"],[class*="miniGameWrapper"]')||node;
  }
@@ -3879,6 +4033,7 @@
   if(typeof window.requestAnimationFrame==='function')window.requestAnimationFrame(run);else setTimeout(run,16);
  }
  function resetMiniHintText(){
+  if(liveHints.dataset.typoStable){delete liveHints.dataset.typoStable;pdaTypoLayouts.delete(liveHints.lastElementChild);}
   resetWordDrag();wordRoundLoading=false;wordLastLevel='';wordLevelLocked=false;wordTitleSeenAt=0;wordReadNodes=[];wordLockedNodes=[];wordPendingOldBoard=false;
   town.querySelector('#'+ID+'-jumble').value='';town.querySelector('#'+ID+'-hang-pattern').value='';town.querySelector('#'+ID+'-hang-wrong').value='';
   updateWordHint();updateHangHint();updateMatchResult('typo',[],'Waiting for visible Typocalypse words.');
@@ -3902,6 +4057,7 @@
   // confirmed clues rather than clearing them before processing visible keys.
   if(!type&&mountedHangmanTitle()){type='hang';node=gameLeftPanel()||gameRoot();}
   if(!type&&(isPDA||wordLevelLocked)&&mountedWordFixerTitle()){type='word';node=gameLeftPanel()||gameRoot();}
+  if(!type&&isPDA&&mountedTypocalypseTitle()){type='typo';node=nativeTypoBoard(null)||gameLeftPanel()||gameRoot();}
   if(!node&&(type==='typo'||responseGameType==='typo'&&!responseGameFinished)){node=nativeTypoBoard(null);if(node)type='typo';}
   if(!node&&type)node=gameLeftPanel()||gameRoot();
   const status=town.querySelector('#'+ID+'-game-status');
@@ -3920,7 +4076,7 @@
   if(type!=='garland'){clearGarlandGuide();if(lastGameSignature==='garland')resetGarlandGuide();}lastGameSignature=type;
   if(type==='word'&&townPrefs.wordHints)observeWordGame(node);
   if(type==='hang'&&townPrefs.hangmanHints)observeHangman(node);
-  if(type==='typo')observeTypocalypse(node);
+  if(type==='typo'){if(isPDA)preparePdaTypoPanel();observeTypocalypse(node);}
   if(type==='claw'){observeClaw(node);liveHints.hidden=true;syncHelperSlot();return;}
   if(type==='garland'){const grid=renderedGarlandGrid(node);if(grid){const topology=JSON.stringify([grid.ends,grid.tails.map(row=>row.map(t=>t?.imageName||null))]);if(topology!==lastGarlandTopology){lastGarlandTopology=topology;void solveGarlandData(grid);}else if(lastGarlandSolution){seedGarlandRotations(grid);refreshGarlandGuide(node);}}else {clearGarlandGuide();}runtime.garlandStatus=garlandView().textContent;liveHints.hidden=true;syncHelperSlot();return;}
   const field={word:'word-answer',hang:'hang-answer',typo:'typo',garland:'garland',claw:'claw'}[type];
@@ -3931,11 +4087,13 @@
   liveHints.dataset.cardMode=String(cardMode);
   const wordInline=String(type==='word'&&matchResults.word.words.length>0);
   if(liveHints.dataset.wordInline!==wordInline)liveHints.dataset.wordInline=wordInline;
+  if(type==='typo'&&isPDA){content.removeAttribute('title');renderPdaTypoCards(content,matchResults.typo);}
+  else {if(liveHints.dataset.typoStable)delete liveHints.dataset.typoStable;
   if(cardMode){content.removeAttribute('title');renderMatchCards(content,matchResults[type],type);}
-  else {delete content.dataset.matchSignature;const line=answer.replace(/\s+/g,' ').trim();if(content.textContent!==line)content.textContent=line;content.title=line;}
+  else {delete content.dataset.matchSignature;const line=answer.replace(/\s+/g,' ').trim();if(content.textContent!==line)content.textContent=line;content.title=line;}}
   liveHints.hidden=false;syncHelperSlot();
  }
- function refreshHangmanViewport(){if(lastGameSignature==='hang'&&townPrefs.hangmanHints)scheduleMiniGameRefresh();}
+ function refreshHangmanViewport(){if(lastGameSignature==='hang'&&townPrefs.hangmanHints||isPDA&&lastGameSignature==='typo'&&townPrefs.typoHints)scheduleMiniGameRefresh();}
  for(const selector of ['jumble'])town.querySelector('#'+ID+'-'+selector).addEventListener('input',updateWordHint);
  for(const selector of ['hang-pattern','hang-wrong'])town.querySelector('#'+ID+'-'+selector).addEventListener('input',updateHangHint);
  updateWordHint();updateHangHint();
@@ -4911,7 +5069,7 @@
     setTimeout(()=>{if(!active())return;copy.json().then(data=>{
      if(active()){
       if(submittedChest&&data?.status==='success')safeTask('Chest response',()=>markChestUnlocked(submittedChest));
-      if(submittedChest&&submittedChest===nativePending)scheduleChestScan();
+      if(submittedChest&&submittedChest===nativePending){submittedChest.visibleFeedback=readChestResultFeedback(data);scheduleChestScan();}
       safeTask('Daily checklist response',()=>captureDailyResponse(requestUrl,data,request));
       safeTask('Minigame response',()=>acceptGameResponse(requestUrl,data,args[1]));
       safeTask('Owned ornament response',()=>captureOwnedOrnaments(data,request));
@@ -5346,6 +5504,7 @@
   const detail=$('log-details');if(detail){const value=rewardDiagnosticText(audit);if(detail.value!==value)detail.value=value;}
  }
  function interruptedLogMeta(meta,reason){
+  if(meta.dailyRefresh){const updated={...meta,token:'',leaseUntil:0};delete updated.dailyRefresh;return updated;}
   const updated={...meta,token:'',leaseUntil:0,lastError:reason,attempt:{...(meta.attempt||{}),at:meta.attempt?.at||Date.now(),previousPhase:meta.attempt?.phase==='Interrupted'?meta.attempt?.previousPhase:meta.attempt?.phase,phase:'Interrupted',error:reason}};
   delete updated.nextAt;return updated;
  }
@@ -5505,6 +5664,48 @@
    }
   }finally{
    try{const m=readLogSyncMeta(account);if(m.token===token)writeLogSyncMeta(account,{...m,...outcome,leaseUntil:0,token:'',rateUntil:Math.max(Number(outcome.rateUntil)||0,Number(m.rateUntil)||0)});}catch(_){}
+   activeLogLease=null;logBusy=false;if(logSyncQueued){logSyncQueued=false;void maybeSyncLogs(true);}
+  }
+ }
+ // A manual checklist refresh reads today's category-210 activity only.
+ // Share the normal log lease, transport, key checks and API budgets without
+ // resetting or rebuilding the inventory or changing its selected year.
+ async function refreshDailyChecklistLogs(){
+  const owner=dailyOwner(),key=owner&&readSavedLogKey(owner),at=Date.now(),day=dailyDay(at),epoch=logSyncEpoch;
+  if(!owner||!key||!townPrefs.dailyChecklist||!logPageVisible())return 'Open Christmas Town with a saved key to refresh.';
+  if(logBusy)return 'A log scan is already running. The checklist will update when results arrive.';
+  let meta=readLogSyncMeta(owner);
+  if(meta.token&&Number(meta.leaseUntil)>at)return 'A log scan is already running. Try again when it finishes.';
+  if(meta.token)meta=interruptedLogMeta(meta,'Previous log scan did not finish. Inventory unchanged.');
+  if(Number(meta.rateUntil)>at)return 'Torn API cooldown is active. Try again later.';
+  const token=String(at)+':daily:'+Math.random().toString(36).slice(2);
+  if(!writeLogSyncMeta(owner,{...meta,token,leaseUntil:at+LOG_LEASE,dailyRefresh:true})||readLogSyncMeta(owner).token!==token)return 'Could not reserve log sync. Try again.';
+  logBusy=true;activeLogLease={account:owner,token};let rateUntil=0;
+  const guard=()=>{
+   if(!logPageVisible()||dailyOwner()!==owner||readSavedLogKey(owner)!==key||logSyncEpoch!==epoch||dailyDay()!==day||!townPrefs.dailyChecklist)throw Error('Checklist refresh paused. Try again on the visible page.');
+   const m=readLogSyncMeta(owner);if(m.token!==token)throw Error('Another log scan took ownership. Try again.');
+   if(Number(m.leaseUntil)<=Date.now()+10000&&(!writeLogSyncMeta(owner,{...m,leaseUntil:Date.now()+LOG_LEASE})||readLogSyncMeta(owner).token!==token))throw Error('Could not renew log sync. Try again.');
+  };
+  try{
+   guard();const info=(await apiLogRequest('key/info',{},key,2,guard)).info;guard();verifyLogKeyInfo(info,owner);
+   startDailyLogAudit(owner,at);
+   const from=Math.floor(Date.parse(day+'T00:00:00Z')/1000),to=Math.floor(at/1000),cursors=new Set();let cursor='';
+   for(let page=0;page<60;page++){
+    guard();const params={cat:210,limit:100,from,timestamp:Math.floor(Date.now()/1000)};if(cursor)params.nanostamp=cursor;else params.to=to;
+    const response=await apiLogRequest('user/log',params,key,2,guard);guard();
+    if(!Array.isArray(response.log))throw Error('Unexpected daily log format.');
+    consumeDailyLogPage(owner,response.log,at);syncHelperSlot();
+    if(!response._metadata?.links||!Object.hasOwn(response._metadata.links,'prev'))throw Error('Missing daily log pagination metadata.');
+    if(!response._metadata.links.prev){finishDailyLogAudit(owner,at);return '';}
+    const next=String(response._metadata.nanostamp||'');if(!response.log.length||!/^\d{1,30}$/.test(next)||cursors.has(next))throw Error('Daily log pagination incomplete.');
+    cursors.add(next);cursor=next;await new Promise(resolve=>setTimeout(resolve,LOG_PAGE_DELAY));
+   }
+   return 'Daily log scan incomplete. Try again.';
+  }catch(e){
+   if([5,8,14].includes(e?.apiCode)||e?.httpStatus===429){rateUntil=Date.now()+30*60000;return 'Torn API cooldown is active. Try again later.';}
+   return String(e?.message||'Could not refresh checklist.').split(key).join('[KEY]').replace(/https?:\/\/\S+/g,'[URL]').slice(0,180);
+  }finally{
+   try{const m=readLogSyncMeta(owner);if(m.token===token){const next={...m,token:'',leaseUntil:0};delete next.dailyRefresh;if(rateUntil){next.rateUntil=Math.max(Number(m.rateUntil)||0,rateUntil);next.rateSource='Christmas Town daily checklist';}writeLogSyncMeta(owner,next);}}catch(_){}
    activeLogLease=null;logBusy=false;if(logSyncQueued){logSyncQueued=false;void maybeSyncLogs(true);}
   }
  }
