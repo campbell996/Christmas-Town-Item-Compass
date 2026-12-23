@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      2.2.2
+// @version      2.2.4
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -14,7 +14,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='2.2.2',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='2.2.4',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -1896,7 +1896,7 @@
     The labels fit within their dedicated transparent fields; target sizes and anchor stay unchanged. */
  #${ID}-compass[data-compass-state="target"][data-target-labels="true"]{width:58px;height:58px;gap:3px;overflow:visible}
  #${ID}-compass[data-compass-state="target"][data-target-labels="true"] .bftd-needle{width:20px;height:20px;flex:none;top:0px}
- #${ID}-compass[data-compass-state="target"][data-target-labels="true"] .bftd-compass-label{position:absolute;left:50%;width:max-content;max-width:none;white-space:nowrap;text-align:center;font:900 12px/14px "Arial Black",Arial,sans-serif;-webkit-text-stroke:0.6px #000;paint-order:stroke fill;text-shadow:none}
+ #${ID}-compass[data-compass-state="target"][data-target-labels="true"] .bftd-compass-label{position:absolute;left:50%;width:max-content;max-width:none;white-space:nowrap;text-align:center;font:900 12px/14px "Arial Black",Arial,sans-serif;-webkit-text-stroke:0.8px #000;paint-order:stroke fill;text-shadow:none}
  #${ID}-compass[data-compass-state="target"][data-target-labels="true"] .bftd-compass-label-first{top:calc(50% - 14px);transform:translate(-50%,-100%)}
  #${ID}-compass[data-compass-state="target"][data-target-labels="true"] .bftd-compass-label-last{top:calc(50% + 14px);transform:translateX(-50%)}
  #${ID}-compass[data-compass-state="target"][data-custom-frame="true"][data-target-labels="true"] .bftd-compass-label-first{top:13.888889%;transform:translate(-50%,-50%) scaleX(var(--bftd-label-fit,1))}
@@ -1922,9 +1922,16 @@
  #${ID}-compass[data-compass-layout="center"][data-compass-state="searching"]{width:26.4px;height:26.4px;border-width:0}
  #${ID}-compass[data-compass-layout="center"][data-compass-state="searching"] .bftd-search-logo{width:26.4px;height:26.4px;flex-basis:26.4px}
  @media(max-width:600px){#${ID}-compass[data-compass-layout="center"][data-compass-state="searching"]{width:21.6px;height:21.6px}#${ID}-compass[data-compass-layout="center"][data-compass-state="searching"] .bftd-search-logo{width:21.6px;height:21.6px;flex-basis:21.6px}}
- #${ID}-panel .ct-artwork-group{margin:10px 0;padding:8px;border:1px solid var(--ct-theme-border,#526c7b);border-radius:6px}
- #${ID}-panel .ct-artwork-group summary{cursor:pointer;font-weight:700;padding:5px;display:block}
- #${ID}-panel .ct-artwork-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:6px;margin-top:8px}
+ #${ID}-panel .ct-artwork-group{margin:10px 0;padding:0;border:2px solid var(--ct-theme-accent,#8bddff);border-radius:9px;background:var(--ct-theme-field,#192b38);min-width:0}
+ #${ID}-panel .ct-artwork-group>summary{box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:46px;padding:10px 12px;cursor:pointer;font-size:14px;font-weight:800;line-height:1.35;color:var(--ct-theme-text,#ecf7ff);background:var(--ct-theme-button,#2b4456);border-radius:7px;box-shadow:inset 3px 0 0 var(--ct-theme-accent,#8bddff),inset 0 1px 0 #ffffff25;list-style:none;overflow-wrap:anywhere;user-select:none}
+ #${ID}-panel .ct-artwork-group>summary::-webkit-details-marker{display:none}
+ #${ID}-panel .ct-artwork-group>summary::marker{content:""}
+ #${ID}-panel .ct-artwork-group>summary::after{content:"";display:block;flex:0 0 8px;width:8px;height:8px;border-right:2px solid var(--ct-theme-accent,#8bddff);border-bottom:2px solid var(--ct-theme-accent,#8bddff);transform:rotate(45deg);margin:0 3px 4px 0}
+ #${ID}-panel .ct-artwork-group[open]>summary{border-radius:7px 7px 0 0;border-bottom:1px solid var(--ct-theme-accent,#8bddff)}
+ #${ID}-panel .ct-artwork-group[open]>summary::after{transform:rotate(-135deg);margin-bottom:-4px}
+ #${ID}-panel .ct-artwork-group>summary:focus-visible{outline:2px solid var(--ct-theme-text,#ecf7ff);outline-offset:-4px}
+ @media(hover:hover){#${ID}-panel .ct-artwork-group>summary:hover{filter:brightness(1.12)}}
+ #${ID}-panel .ct-artwork-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:6px;padding:8px;margin:0}
  #${ID}-panel button.ct-artwork-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:84px;padding:6px;font-size:11px;text-align:center}
  #${ID}-panel button.ct-artwork-card[aria-pressed="true"]{border:2px solid var(--ct-theme-accent,#8bddff);box-shadow:inset 0 0 0 1px var(--ct-theme-accent,#8bddff)}
  #${ID}-panel .ct-artwork-preview{position:relative;display:flex;align-items:center;justify-content:center;width:44px;height:44px;pointer-events:none;color:#fff}
