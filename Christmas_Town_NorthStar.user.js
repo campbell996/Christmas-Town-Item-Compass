@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      2.1.1
+// @version      2.1.2
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -14,7 +14,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='2.1.1',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='2.1.2',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -756,7 +756,7 @@
  }
  function updateCompassTargetLabel(type){
   const names={gift:'Gift',bronzeChest:'Bronze Chest',silverChest:'Silver Chest',goldChest:'Gold Chest',comboChest:'Combo Chest',bronzeKey:'Bronze Key',silverKey:'Silver Key',goldKey:'Gold Key'};
-  const name=Object.prototype.hasOwnProperty.call(names,type)?names[type]:'';
+  const name=Object.prototype.hasOwnProperty.call(names,type)?names[type].replace(/ +/g,'\n'):'';
   const label=compass.querySelector('.bftd-compass-label');
   if(label&&label.textContent!==name)label.textContent=name;
  }
@@ -1859,7 +1859,7 @@
     The label may extend beyond the transparent frame; the target sizes and anchor stay unchanged. */
  #${ID}-compass[data-compass-state="target"][data-target-labels="true"]{width:58px;height:58px;gap:3px;overflow:visible}
  #${ID}-compass[data-compass-state="target"][data-target-labels="true"] .bftd-needle{width:20px;height:20px;flex:none;top:-5px}
- #${ID}-compass[data-compass-state="target"][data-target-labels="true"] .bftd-compass-label{position:absolute;left:max(50%,40px);top:calc(50% + 9px);transform:translateX(-50%);width:max-content;max-width:none;white-space:nowrap;font:700 12px/14px Arial,sans-serif}
+ #${ID}-compass[data-compass-state="target"][data-target-labels="true"] .bftd-compass-label{position:absolute;left:50%;top:calc(50% + 9px);transform:translateX(-50%);width:max-content;max-width:none;white-space:pre;text-align:center;font:900 12px/14px "Arial Black",Arial,sans-serif;-webkit-text-stroke:0.35px #000}
 
  #${ID}-compass[data-compass-state="target"][data-custom-frame="true"]{width:56px;height:56px;box-sizing:border-box}
  #${ID}-compass[data-compass-state="target"][data-custom-frame="true"] .bftd-needle{width:22px;height:22px;flex:none}
