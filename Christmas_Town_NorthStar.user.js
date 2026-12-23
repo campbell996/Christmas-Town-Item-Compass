@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      2.0.3
+// @version      2.0.6
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -14,7 +14,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='2.0.3',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='2.0.6',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -241,6 +241,7 @@
  function updateDiagnostics(){
   if(!diagnosticsNode)return;
   const summary=['Version: '+VERSION,'Runtime: '+(isPDA?'Torn PDA':'Browser'),'Startup: '+runtime.phase,'Page visible: '+(!document.hidden&&!runtime.suspended),'Browser focus: '+(typeof document.hasFocus==='function'&&document.hasFocus()),'Map mounted: '+!!document.querySelector('#christmastownroot'),'Item layer: '+!!document.querySelector('.items-layer'),'Inventory identity: '+(document.querySelector('#torn-user')?'present':'not detected'),'Network transport: '+(typeof PDA_httpGet==='function'?'PDA HTTP':typeof GM_xmlhttpRequest==='function'?'GM HTTP':'browser fetch')];
+  if(runtime.versionNotice)summary.push('Update check: '+runtime.versionNotice);
   if(runtime.minigame)summary.push('Minigame: '+runtime.minigame);
   if(runtime.minigame?.startsWith('garland')&&runtime.garlandStatus)summary.push('Garland board: '+runtime.garlandStatus);
   if(runtime.minigameClue)summary.push('Detected clue: '+runtime.minigameClue);
@@ -513,7 +514,7 @@
  resetSounds.addEventListener('click',()=>{settings.itemSounds={...defaultItemSounds};persist();for(const refresh of soundRefreshers)refresh();});
  colorsBox.parentElement.appendChild(resetSounds);
  for(const key of keys.filter(k=>k!=='compass')){const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.checked=settings.filters[key]!==false;input.dataset.filter=key;label.append(input,document.createTextNode(defs[key][0]));filtersBox.append(label);input.addEventListener('change',()=>{settings.filters[key]=input.checked;persist();scan();});}
- const runtimeDetails=document.createElement('details');runtimeDetails.style.cssText='margin:8px 0;max-width:100%';runtimeDetails.innerHTML='<summary>Compatibility diagnostics</summary><textarea readonly rows="8" aria-label="Compatibility diagnostics" style="width:100%;max-width:100%;font-size:12px;box-sizing:border-box"></textarea><button type="button">Refresh diagnostics</button>';panel.querySelector('.bftd-map-settings').appendChild(runtimeDetails);diagnosticsNode=runtimeDetails.querySelector('textarea');runtimeDetails.querySelector('button').addEventListener('click',updateDiagnostics);runtimeDetails.addEventListener('toggle',updateDiagnostics);
+ const runtimeDetails=document.createElement('details');runtimeDetails.style.cssText='margin:8px 0;max-width:100%';runtimeDetails.innerHTML='<summary>Compatibility diagnostics</summary><textarea readonly rows="8" aria-label="Compatibility diagnostics" style="width:100%;max-width:100%;font-size:12px;box-sizing:border-box"></textarea><button type="button">Refresh diagnostics / check version</button>';panel.querySelector('.bftd-map-settings').appendChild(runtimeDetails);diagnosticsNode=runtimeDetails.querySelector('textarea');runtimeDetails.querySelector('button').addEventListener('click',e=>{updateDiagnostics();if(e.isTrusted&&runtime.ready)void checkPublishedVersion(true);});runtimeDetails.addEventListener('toggle',updateDiagnostics);
  const toggle=panel.querySelector('#'+ID+'-toggle');const size=panel.querySelector('#'+ID+'-ringsize'),sizeValue=panel.querySelector('#'+ID+'-sizevalue');
  function openSettings(){panel.classList.toggle('bftd-open',!!settings.open);toggle.setAttribute('aria-expanded',String(!!settings.open));toggle.textContent=settings.open?'⚙ Settings ▴':'⚙ Settings ▾';}
  toggle.addEventListener('click',()=>{settings.open=!settings.open;persist();openSettings();});openSettings();
@@ -5836,10 +5837,10 @@
  // Published version notice: only the public repository metadata, never game data.
  const updateInstallUrl='https://github.com/campbell996/Christmas_Town_NorthStar/raw/refs/heads/main/Christmas_Town_NorthStar.user.js';
  const updateRawUrl='https://raw.githubusercontent.com/campbell996/Christmas_Town_NorthStar/refs/heads/main/Christmas_Town_NorthStar.user.js';
- const versionCheckKey='northstar-published-version-v1';
- const versionCheckSuccess=30*60000,versionCheckFailure=15*60000;
+ const versionCheckKey='northstar-published-version-v2';
+ const versionCheckSuccess=5*60000,versionCheckCurrent=60000,versionCheckFailure=2*60000;
  const versionUpdateButton=panel.querySelector('#'+ID+'-version-update');
- let versionCheckBusy=false,versionCheckNext=0;
+ let versionCheckBusy=false,versionCheckNext=0,versionCheckLast=0,versionCheckError='';
  function parseReleaseVersion(value){
   return typeof value==='string'&&/^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(value)?value.split('.').map(Number):null;
  }
@@ -5862,54 +5863,71 @@
   const newer=isNewRelease(version,VERSION);versionUpdateButton.hidden=!newer;
   versionUpdateButton.title=newer?'Version '+version+' is available (installed '+VERSION+'). '+(nativePdaUpdate()?'Open in Torn PDA userscript editor. If shown an add dialog, cancel and update the existing entry in Userscripts settings.':'Open the userscript in a new tab.'):'';
  }
+ function versionCheckDelay(version){return !version?versionCheckFailure:isNewRelease(version,VERSION)?versionCheckSuccess:versionCheckCurrent;}
+ function versionCheckStatus(message){runtime.versionNotice=message;updateDiagnostics();}
  function readVersionCheckCache(){
   try{const c=JSON.parse(localStorage.getItem(versionCheckKey)||'null'),now=Date.now();
-   if(c&&Number.isFinite(c.checkedAt)&&c.checkedAt>0&&c.checkedAt<=now&&(!c.version||parseReleaseVersion(c.version)))return c;
+   if(c&&c.installed===VERSION&&Number.isFinite(c.checkedAt)&&c.checkedAt>0&&c.checkedAt<=now&&(!c.version||parseReleaseVersion(c.version)))return c;
   }catch(_){}return null;
  }
- function cacheVersionCheck(version){
-  const checkedAt=Date.now();versionCheckNext=checkedAt+(version?versionCheckSuccess:versionCheckFailure);
-  try{localStorage.setItem(versionCheckKey,JSON.stringify({checkedAt,version}));}catch(_){}
+ function cacheVersionCheck(version,error=''){
+  const checkedAt=Date.now();versionCheckNext=checkedAt+versionCheckDelay(version);
+  try{localStorage.setItem(versionCheckKey,JSON.stringify({checkedAt,installed:VERSION,version,error}));}catch(_){}
  }
  async function requestPublishedVersion(){
-  const headers={Range:'bytes=0-4095'},url=updateRawUrl;
+  // A minute-bucket cache buster avoids stale CDN responses after publishing.
+  // This public request carries no Torn identifiers or credentials.
+  const headers={Range:'bytes=0-4095'},url=updateRawUrl+'?northstar_check='+Math.floor(Date.now()/60000);
+  versionCheckError='';
   const decode=r=>{
-   if(![200,206].includes(Number(r?.status)))return '';
-   if(r?.finalUrl&&new URL(r.finalUrl).origin!=='https://raw.githubusercontent.com')return '';
-   return readReleaseHeader(r.responseText??r.response);
+   const status=Number(r?.status);
+   if(![200,206].includes(status)){versionCheckError=Number.isFinite(status)?'GitHub HTTP '+status:'No readable HTTP response';return '';}
+   if(r?.finalUrl&&new URL(r.finalUrl).origin!=='https://raw.githubusercontent.com'){versionCheckError='Unexpected response origin';return '';}
+   const version=readReleaseHeader(r.responseText??r.response);
+   if(!version)versionCheckError='GitHub returned an invalid NorthStar version header';
+   return version;
   };
   let timeout,controller=null;
   try{
    const request=async()=>{
     if(nativePdaUpdate()){
      const get=typeof PDA_httpGet==='function'?PDA_httpGet:typeof window.PDA_httpGet==='function'?window.PDA_httpGet.bind(window):null;
-     if(get)return decode(await get(url,headers));
-     if(window.flutter_inappwebview?.callHandler)return decode(await window.flutter_inappwebview.callHandler('PDA_httpGet',url,headers));
+     if(get||window.flutter_inappwebview?.callHandler){
+      const nativeGet=get||((u,h)=>window.flutter_inappwebview.callHandler('PDA_httpGet',u,h));
+      try{const r=await nativeGet(url,headers);return decode(Number(r?.status)===416?await nativeGet(url,{}):r);}catch(_){versionCheckError='PDA HTTP request failed';}
+      // The native bridge may reject a public external host. Fall through to
+      // the manager/browser transport if available.
+     }
     }
     if(typeof GM_xmlhttpRequest==='function')return new Promise(resolve=>{
-     GM_xmlhttpRequest({method:'GET',url,headers,anonymous:true,redirect:'error',timeout:12000,onload:r=>{try{resolve(decode(r));}catch(_){resolve('');}},onerror:()=>resolve(''),ontimeout:()=>resolve(''),onabort:()=>resolve('')});
+     GM_xmlhttpRequest({method:'GET',url,headers,anonymous:true,redirect:'error',timeout:12000,onload:r=>{try{resolve(decode(r));}catch(_){versionCheckError='Invalid GitHub response';resolve('');}},onerror:()=>{versionCheckError='GitHub request blocked or failed';resolve('');},ontimeout:()=>{versionCheckError='GitHub request timed out';resolve('');},onabort:()=>{versionCheckError='GitHub request cancelled';resolve('');}});
     });
-    if(typeof fetch!=='function')return '';
+    if(typeof fetch!=='function'){versionCheckError=versionCheckError||'No available update transport';return '';}
     if(typeof AbortController==='function')controller=new AbortController();
     const response=await fetch(url,{headers,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',redirect:'error',signal:controller?.signal});
     return decode({status:response.status,responseText:await response.text()});
    };
-   return await Promise.race([request(),new Promise(resolve=>{timeout=setTimeout(()=>{controller?.abort();resolve('');},15000);})]);
-  }catch(_){return '';}finally{clearTimeout(timeout);}
+   return await Promise.race([request(),new Promise(resolve=>{timeout=setTimeout(()=>{versionCheckError='GitHub request timed out';controller?.abort();resolve('');},15000);})]);
+  }catch(_){versionCheckError=versionCheckError||'GitHub request blocked or failed';return '';}finally{clearTimeout(timeout);}
  }
- async function checkPublishedVersion(){
-  if(versionCheckBusy||Date.now()<versionCheckNext||!active())return;
-  const cached=readVersionCheckCache(),now=Date.now();
-  if(cached&&now-cached.checkedAt<(cached.version?versionCheckSuccess:versionCheckFailure)){
-   versionCheckNext=cached.checkedAt+(cached.version?versionCheckSuccess:versionCheckFailure);displayPublishedVersion(cached.version);return;
+ function displayVersionResult(version,error=''){
+  displayPublishedVersion(version);
+  versionCheckStatus(version?'Published '+version+(isNewRelease(version,VERSION)?' — update available':' — no newer version'):(error||'Could not check GitHub')+' — retry available in Compatibility diagnostics');
+ }
+ async function checkPublishedVersion(force=false){
+  const now=Date.now();
+  if(versionCheckBusy||!active()||(!force&&now<versionCheckNext)||(force&&versionCheckLast&&now-versionCheckLast<10000))return;
+  const cached=readVersionCheckCache();
+  if(!force&&cached&&now-cached.checkedAt<versionCheckDelay(cached.version)){
+   versionCheckNext=cached.checkedAt+versionCheckDelay(cached.version);displayVersionResult(cached.version,cached.error);return;
   }
-  versionCheckBusy=true;cacheVersionCheck('');
-  try{const version=await requestPublishedVersion();cacheVersionCheck(version);displayPublishedVersion(version);}
+  versionCheckBusy=true;versionCheckLast=now;versionCheckStatus('Checking GitHub…');
+  try{const version=await requestPublishedVersion();cacheVersionCheck(version,versionCheckError);displayVersionResult(version,versionCheckError);}
   finally{versionCheckBusy=false;}
  }
  versionUpdateButton.addEventListener('click',e=>{
   if(!e.isTrusted||versionUpdateButton.hidden)return;
-  if(nativePdaUpdate())window.location.assign(updateRawUrl);
+  if(nativePdaUpdate()||(typeof isPDA!=='undefined'&&isPDA))window.location.assign(updateInstallUrl);
   else window.open(updateInstallUrl,'_blank','noopener,noreferrer');
  });
  function refreshTownFeatures(){
