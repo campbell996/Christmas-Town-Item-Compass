@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      2.3.2
+// @version      2.3.3
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -14,7 +14,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='2.3.2',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='2.3.3',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -463,6 +463,15 @@
  #christmastownroot .ct-user[data-bftd-npc-position] [data-bftd-npc-ring]{display:none!important}
  #christmastownroot .ct-user[data-bftd-npc-type] [data-bftd-npc-ring]{left:var(--bftd-npc-x,50%)!important;top:var(--bftd-npc-y,50%)!important;right:auto!important;bottom:auto!important;width:calc(var(--bftd-npc-width,30px) + 2 * var(--bftd-ring-offset,5px))!important;height:calc(var(--bftd-npc-height,30px) + 2 * var(--bftd-ring-offset,5px))!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;transform:translate(-50%,-50%)!important;background:none!important}
  .items-layer .ct-item[data-bftd-ct-nearest="true"]:not([data-bftd-ct-ring-hidden])::after{border-width:4px!important;box-shadow:0 0 0 1px #000,inset 0 0 0 1px #000,0 0 var(--bftd-ring-glow-nearest-blur,20px) var(--bftd-ring-glow-key-spread,6px) var(--bftd-ring-glow-override,var(--bftd-item-color))!important}
+
+ [data-bftd-front-ring-layer]{position:absolute!important;inset:0!important;z-index:10001!important;pointer-events:none!important;overflow:visible!important;background:none!important;border:0!important;padding:0!important;margin:0!important}
+ [data-bftd-front-ring-layer="viewport"]{overflow:hidden!important}
+ [data-bftd-front-ring]{position:absolute!important;display:block!important;box-sizing:border-box!important;transform:translate(-50%,-50%)!important;border:3px solid var(--bftd-item-color)!important;border-radius:50%!important;background:none!important;pointer-events:none!important;animation:none!important;transition:none!important;box-shadow:0 0 0 1px #000,inset 0 0 0 1px #000,0 0 var(--bftd-ring-glow-blur,12px) var(--bftd-ring-glow-spread,3px) var(--bftd-ring-glow-override,var(--bftd-item-color)),inset 0 0 var(--bftd-ring-glow-inner,6px) var(--bftd-ring-glow-override,var(--bftd-item-color))!important}
+ [data-bftd-front-ring][data-key="true"]{box-shadow:0 0 0 1px #000,inset 0 0 0 1px #000,0 0 var(--bftd-ring-glow-blur,12px) var(--bftd-ring-glow-key-spread,6px) var(--bftd-ring-glow-override,var(--bftd-item-color)),inset 0 0 var(--bftd-ring-glow-inner,6px) var(--bftd-ring-glow-override,var(--bftd-item-color))!important}
+ [data-bftd-front-ring][data-nearest="true"],[data-bftd-front-ring][data-nearest="true"][data-key="true"]{border-width:4px!important;box-shadow:0 0 0 1px #000,inset 0 0 0 1px #000,0 0 var(--bftd-ring-glow-nearest-blur,20px) var(--bftd-ring-glow-key-spread,6px) var(--bftd-ring-glow-override,var(--bftd-item-color))!important}
+ .items-layer .ct-item[data-bftd-ct-type][data-bftd-ring-projected]:not([data-bftd-ct-ring-hidden])::after{display:none!important}
+ #christmastownroot .ct-user[data-bftd-ring-projected] [data-bftd-npc-ring]{display:none!important}
+ #christmastownroot .ct-user[data-bftd-npc-position][data-bftd-ring-projected]{outline:none!important;filter:none!important}
  .items-layer .ct-item:is([data-bftd-ct-type="silverKey"],[data-bftd-ct-type="goldKey"],[data-bftd-ct-type="bronzeKey"])[data-bftd-ct-nearest="true"]:not([data-bftd-ct-ring-hidden])::after{box-shadow:0 0 0 1px #000,inset 0 0 0 1px #000,0 0 var(--bftd-ring-glow-nearest-blur,20px) var(--bftd-ring-glow-key-spread,6px) var(--bftd-ring-glow-override,var(--bftd-item-color))!important}
  `;
  (document.head||document.documentElement).appendChild(css);
@@ -624,7 +633,7 @@
   else playAlert(true,presetId);
  }
  function ding(type){playAlert(false,settings.itemSounds[type]||defaultItemSounds[type]||'classic');}
- function applyColors(){if(!active())return;const root=gameRoot();if(root)root.style.setProperty('--bftd-ring-offset',settings.ringSize+'px');compass.style.setProperty('--bftd-compass-color',(settings.showCompass&&priorTarget&&settings.colors[priorTarget.dataset.bftdCtType])||'#ffffff');document.querySelectorAll('.items-layer .ct-item[data-bftd-ct-type]').forEach(el=>{const k=el.dataset.bftdCtType;if(settings.colors[k])el.style.setProperty('--bftd-item-color',settings.colors[k]);el.style.setProperty('--bftd-ring-offset',settings.ringSize+'px');});}
+ function applyColors(){if(!active())return;const root=gameRoot();if(root)root.style.setProperty('--bftd-ring-offset',settings.ringSize+'px');compass.style.setProperty('--bftd-compass-color',(settings.showCompass&&priorTarget&&settings.colors[priorTarget.dataset.bftdCtType])||'#ffffff');document.querySelectorAll('.items-layer .ct-item[data-bftd-ct-type]').forEach(el=>{const k=el.dataset.bftdCtType;if(settings.colors[k])el.style.setProperty('--bftd-item-color',settings.colors[k]);el.style.setProperty('--bftd-ring-offset',settings.ringSize+'px');});if(typeof syncFrontRings==='function')syncFrontRings(root);}
  function mountPanel(){
   if(!onRoute()||!document.body){panel.hidden=true;return false;}
   if(!css.isConnected)(document.head||document.documentElement).appendChild(css);
@@ -758,6 +767,7 @@
   compassLayer=layer;bindCompassHost(minimapAnchor(layer));return positionCompassOverlay();
  }
  function followCompassViewport(){
+  if(active()&&typeof syncFrontRings==='function')syncFrontRings(gameRoot());
   if(!active()||!settings.showCompass)return;
   if(!compassHost?.isConnected||!isDrawn(compassHost))bindCompassHost(minimapAnchor(compassLayer));
   const display=positionCompassOverlay()?'flex':'none';
@@ -766,10 +776,125 @@
  // Size/layout changes only. Scrolling requires no JS coordinate updates.
  window.addEventListener('resize',followCompassViewport,{passive:true});
  window.visualViewport?.addEventListener('resize',followCompassViewport,{passive:true});
+ // A separate paint-only layer follows the native moving world, not the
+ // browser screen. Where no world contains the marker, use its map viewport.
+ // Never elevate or reparent native sprites, scenery, fog or hit targets.
+ const frontRingLayers=new Map(),frontRingOwners=new Map();
+ const frontRingViewport='.map-overview,.ct-user-wrap .user-map,.user-map-container,[class*="mapViewport" i],[class*="mapOverview" i]';
+ function dropFrontRing(el){
+  const old=frontRingOwners.get(el);if(!old)return;
+  old.node.remove();frontRingOwners.delete(el);el.removeAttribute('data-bftd-ring-projected');
+ }
+ function clearFrontRings(){
+  for(const el of frontRingOwners.keys())dropFrontRing(el);
+  for(const layer of frontRingLayers.values())layer.remove();
+  frontRingLayers.clear();
+ }
+ function frontRingHost(el,root,hostCache){
+  const view=el.closest(frontRingViewport);
+  if(!view||!root.contains(view))return null;
+  const world=el.closest('#world');
+  const candidate=world&&view.contains(world)?world:view;
+  if(hostCache.has(candidate))return hostCache.get(candidate);
+  let host=candidate;
+  if(world&&candidate===world){
+   const st=getComputedStyle(world);
+   const scenery=view.querySelectorAll('[class*="objectLayer" i],[class*="object-layer" i],[class*="objects-layer" i],[class*="terrain" i]');
+   if(!(world.offsetWidth>0&&world.offsetHeight>0)||st.position==='static'&&(!st.transform||st.transform==='none')||Array.from(scenery).some(n=>!world.contains(n)))host=view;
+  }
+  // Preserve explicit native fog, shroud and visibility masks. If one is
+  // inside our proposed stacking context, keep the original attached ring.
+  if(host.querySelector('[class*="fog" i],[id*="fog" i],[class*="shroud" i],[id*="shroud" i],[class*="visibilityMask" i],[class*="visibility-mask" i],[class*="fogMask" i],[class*="mapMask" i],[class*="map-mask" i],[class*="visibility-layer" i],[id*="visibility-mask" i],[class*="shroud-mask" i],[id*="map-mask" i]')){hostCache.set(candidate,null);return null;}
+  hostCache.set(candidate,host);return host;
+ }
+ function frontRingLayer(host){
+  let layer=frontRingLayers.get(host);
+  if(!layer){layer=document.createElement('div');layer.setAttribute('data-bftd-front-ring-layer',host.id==='world'?'world':'viewport');layer.setAttribute('aria-hidden','true');frontRingLayers.set(host,layer);}
+  if(layer.parentElement!==host)host.appendChild(layer);
+  // A static wrapper needs a coordinate conversion into its existing
+  // containing block. Never change the native wrapper's position.
+  if(layer.offsetParent!==host){
+   const parent=layer.offsetParent,rect=host.getBoundingClientRect();
+   if(!parent||rect.width<=0||rect.height<=0){layer.remove();frontRingLayers.delete(host);return null;}
+   const pr=parent.getBoundingClientRect(),sx=pr.width/(parent.offsetWidth||pr.width),sy=pr.height/(parent.offsetHeight||pr.height);
+   if(!(sx>0&&sy>0)){layer.remove();frontRingLayers.delete(host);return null;}
+   const initial=parent===document.documentElement||parent===document.body&&getComputedStyle(parent).position==='static';
+   const x=initial?rect.left+(window.scrollX||0):(rect.left-pr.left)/sx-(parent.clientLeft||0)+(parent.scrollLeft||0);
+   const y=initial?rect.top+(window.scrollY||0):(rect.top-pr.top)/sy-(parent.clientTop||0)+(parent.scrollTop||0);
+   for(const [k,v] of [['inset','auto'],['left',x+'px'],['top',y+'px'],['width',rect.width/sx+'px'],['height',rect.height/sy+'px']])if(layer.style.getPropertyValue(k)!==v)layer.style.setProperty(k,v,'important');
+   layer.setAttribute('data-bftd-front-ring-layer','viewport');
+  }else if(layer.style.getPropertyValue('inset')){
+   for(const k of ['inset','left','top','width','height'])layer.style.removeProperty(k);
+  }
+  return layer;
+ }
+ function frontRingVisible(el,host){
+  for(let n=el;n;n=n.parentElement){
+   const style=getComputedStyle(n);
+   if(n.hidden||style.display==='none'||style.visibility==='hidden'||style.visibility==='collapse'||Number(style.opacity)===0)return false;
+   if(n===host)return true;
+  }
+  return false;
+ }
+ function readFrontRing(el,host,layer,geometry){
+  const r=el.getBoundingClientRect();if(r.width<=1||r.height<=1)return null;
+  const {rect,sx,sy}=geometry,offset=settings.ringSize;
+  const npc=!!el.dataset.bftdNpcType;
+  let x=(r.left+r.width/2-rect.left)/sx,y=(r.top+r.height/2-rect.top)/sy,w=r.width/sx,h=r.height/sy;
+  let color=el.style.getPropertyValue('--bftd-item-color');
+  if(npc){
+   const anchor=el.querySelector('[data-bftd-npc-ring]');if(!anchor)return null;
+   const st=anchor.style;
+   color=st.getPropertyValue('--bftd-item-color');
+   // The native attached child already contains the measured tile footprint.
+   // Reuse its local sprite-centre offset and native marker scale.
+   const ow=el.offsetWidth||r.width/sx,oh=el.offsetHeight||r.height/sy;
+   const ax=st.getPropertyValue('--bftd-npc-x'),ay=st.getPropertyValue('--bftd-npc-y');
+   const tw=parseFloat(st.getPropertyValue('--bftd-npc-width')),th=parseFloat(st.getPropertyValue('--bftd-npc-height'));
+   if(!Number.isFinite(tw)||!Number.isFinite(th)||!ow||!oh)return null;
+   if(ax&&ax!=='50%')x=(r.left-rect.left)/sx+(parseFloat(ax)+(el.clientLeft||0))*r.width/ow/sx;
+   if(ay&&ay!=='50%')y=(r.top-rect.top)/sy+(parseFloat(ay)+(el.clientTop||0))*r.height/oh/sy;
+   w=tw*r.width/ow/sx;h=th*r.height/oh/sy;
+  }
+  if(!color||![x,y,w,h].every(Number.isFinite)||w<=0||h<=0)return null;
+  const scaleX=r.width/(el.offsetWidth||r.width/sx)/sx,scaleY=r.height/(el.offsetHeight||r.height/sy)/sy;
+  return {el,layer,color,x,y,w:w+2*offset*scaleX,h:h+2*offset*scaleY,nearest:el.dataset.bftdCtNearest==='true',key:!npc&&/Key$/.test(el.dataset.bftdCtType||'')};
+ }
+ function syncFrontRings(root){
+  if(!root?.querySelectorAll||!settings.showRings){clearFrontRings();return;}
+  // Read first, then write; one layer measurement per host. Reuse all owned nodes.
+  const markers=root.querySelectorAll('.items-layer .ct-item[data-bftd-ct-type]:not([data-bftd-ct-ring-hidden]),.ct-user[data-bftd-npc-type]');
+  const hosts=new Map(),hostCache=new Map(),used=new Set(),plans=[];
+  for(const el of markers){
+   if(!el.isConnected||!root.contains(el))continue;
+   const host=frontRingHost(el,root,hostCache);if(!host||!frontRingVisible(el,host))continue;
+   if(!hosts.has(host)){
+    const layer=frontRingLayer(host);
+    if(!layer){hosts.set(host,null);continue;}
+    const rect=layer.getBoundingClientRect(),sx=rect.width/(layer.offsetWidth||rect.width),sy=rect.height/(layer.offsetHeight||rect.height);
+    hosts.set(host,rect.width>0&&rect.height>0&&sx>0&&sy>0?{layer,rect,sx,sy}:null);
+   }
+   const g=hosts.get(host);if(!g)continue;
+   const plan=readFrontRing(el,host,g.layer,g);if(plan){plans.push(plan);used.add(el);}
+  }
+  for(const el of frontRingOwners.keys())if(!used.has(el))dropFrontRing(el);
+  const px=v=>(Math.round(v*100)/100)+'px';
+  for(const p of plans){
+   let entry=frontRingOwners.get(p.el);
+   if(!entry){const node=document.createElement('span');node.setAttribute('data-bftd-front-ring','');entry={node};frontRingOwners.set(p.el,entry);}
+   const node=entry.node;if(node.parentElement!==p.layer)p.layer.appendChild(node);
+   const st=node.style;
+   for(const [key,value] of [['left',px(p.x)],['top',px(p.y)],['width',px(p.w)],['height',px(p.h)],['--bftd-item-color',p.color]])if(st.getPropertyValue(key)!==value)st.setProperty(key,value);
+   if(node.dataset.nearest!==String(p.nearest))node.dataset.nearest=String(p.nearest);
+   if(node.dataset.key!==String(p.key))node.dataset.key=String(p.key);
+   if(!p.el.hasAttribute('data-bftd-ring-projected'))p.el.setAttribute('data-bftd-ring-projected','');
+  }
+  for(const [host,layer] of frontRingLayers)if(!hosts.get(host)||!layer.childElementCount){layer.remove();frontRingLayers.delete(host);}
+ }
  function clearRing(el){el.removeAttribute('data-bftd-ct-type');el.removeAttribute('data-bftd-ct-nearest');delete el.dataset.bftdCtRingHidden;el.style.removeProperty('--bftd-item-color');el.style.removeProperty('--bftd-ring-offset');}
- function scan(){if(!onRoute()){panel.hidden=true;compass.style.display='none';priorTarget=null;return;}if(!visualPageActive())return;if(!panel.isConnected)mountPanel();
+ function scan(){if(!onRoute()){if(typeof clearFrontRings==='function')clearFrontRings();panel.hidden=true;compass.style.display='none';priorTarget=null;return;}if(!visualPageActive())return;if(!panel.isConnected)mountPanel();
   const root=gameRoot();if(!root){compass.style.display='none';return;}const layers=[...root.querySelectorAll('.items-layer')];
-  if(!layers.length){compass.style.display='none';priorTarget=null;return;}
+  if(!layers.length){if(typeof syncFrontRings==='function')syncFrontRings(root);compass.style.display='none';priorTarget=null;return;}
   // Scan every .items-layer .ct-item in the active map DOM; do not
   // restrict the compass to the first layer or viewport.
   const layer=layers.find(el=>el.querySelector('.ct-item'))||layers[0];
@@ -779,7 +904,7 @@
    // getBoundingClientRect also measures off-screen DOM nodes; no viewport/radius cap.
    if(isDrawn(el)){const p=center(el);candidates.push({el,type,...p});}
   }
-  if(!settings.showCompass&&!settings.showRings){for(const r of ringUpdates)clearRing(r.el);compass.style.display='none';priorTarget=null;return;}
+  if(!settings.showCompass&&!settings.showRings){if(typeof clearFrontRings==='function')clearFrontRings();for(const r of ringUpdates)clearRing(r.el);compass.style.display='none';priorTarget=null;return;}
   const {nearest,position}=chooseCompassTarget(candidates,layer);
   // All geometry reads above; only change ring attributes/properties when necessary.
   for(const {el,type} of ringUpdates){
@@ -794,6 +919,7 @@
    else if(el.hasAttribute('data-bftd-ct-nearest'))el.removeAttribute('data-bftd-ct-nearest');
   }
   renderCompassTarget(nearest,position,layer);
+  if(typeof syncFrontRings==='function')syncFrontRings(root);
  }
  function chooseCompassTarget(candidates,layer){
   let nearest=null,best=Infinity,position=null;
@@ -2848,7 +2974,7 @@
   // native rerenders never mistake our own override for the original artwork.
   root.classList.remove('bftd-map-clear');
   const prior=new Set(root.querySelectorAll(marked)),seen=new Set();
-  const owned='#'+ID+'-compass,#'+ID+'-hints-panel,#'+ID+'-panel,[data-bftd-npc-ring]';
+  const owned='#'+ID+'-compass,#'+ID+'-hints-panel,#'+ID+'-panel,[data-bftd-npc-ring],[data-bftd-front-ring-layer]';
   const gameContent='.items-layer,.ct-item,.ct-user,[class*="tileLayer" i],[class*="terrain" i],[class*="objectLayer" i],[class*="playerMarker" i],canvas';
   const world='#world,'+gameContent;
   const sensitive='[class*="fog" i],[id*="fog" i],[class*="mask" i],[id*="mask" i],[class*="visibility" i],[id*="visibility" i],[class*="shroud" i],[id*="shroud" i]';
@@ -3124,6 +3250,7 @@
    const type=santa?'santa':grinch?'grinch':'npc';if(npc.dataset.bftdNpcType!==type)npc.dataset.bftdNpcType=type;
    for(const [key,val] of [['--bftd-item-color',santa?townPrefs.santaColor:townPrefs.npcColor],['--bftd-npc-width',tile.w+'px'],['--bftd-npc-height',tile.h+'px'],['--bftd-npc-x',anchor.x],['--bftd-npc-y',anchor.y]])if(ring.style.getPropertyValue(key)!==val)ring.style.setProperty(key,val);
   }
+  if(!targets&&typeof syncFrontRings==='function')syncFrontRings(root);
  }
  // Render new highlights in the next visual frame, independent of idle
  // scans. The compass refreshes in the same frame as newly painted item rings.
@@ -3133,6 +3260,20 @@
  const fastRingSelector=fastItemSelector+','+fastNpcSelector;
  let fastRingRoot=null,fastRingObserver=null,fastRingFrame=false,fastCompassDirty=false,fastGeometryDirty=false;
  let fastGeometryObserver=null,fastGeometryNodes=new Set();
+ const frontMotion=new Map();
+ function hasFrontMotion(){
+  if(!settings.showRings){frontMotion.clear();return false;}
+  const now=Date.now();
+  for(const [el,until] of frontMotion)if(until<now||!fastRingRoot?.contains(el))frontMotion.delete(el);
+  return frontMotion.size>0;
+ }
+ function frontMotionEvent(e){
+  if(!settings.showRings||!fastGeometryNodes.has(e.target)||!/^(transform|translate|left|right|top|bottom|width|height)$/.test(e.propertyName||''))return;
+  if(typeof frontRingLayers!=='undefined'&&frontRingLayers.size&&[...frontRingLayers.keys()].every(host=>host===e.target||e.target.contains?.(host)))return;
+  if(e.type==='transitionrun'||e.type==='transitionstart')frontMotion.set(e.target,Date.now()+2500);
+  else{frontMotion.delete(e.target);fastCompassDirty=true;}
+  scheduleFastRings();
+ }
  function nativeGeometryStyle(raw){return String(raw||'').split(';').map(v=>v.trim()).filter(v=>v&&!/^--bftd-/i.test(v)).join(';');}
  function watchFastGeometry(root){
   const nodes=new Set();
@@ -3140,9 +3281,9 @@
    for(const layer of root.querySelectorAll('.items-layer')){
     for(let el=layer;el&&el!==root;el=el.parentElement)nodes.add(el);
    }
-   for(const el of root.querySelectorAll('.items-layer .ct-item,.ct-user:not(.npc)')){
+   for(const el of root.querySelectorAll('.items-layer .ct-item,.ct-user:not(.npc),.ct-user.npc')){
     nodes.add(el);
-    if(el.matches('.ct-user:not(.npc)'))for(let parent=el.parentElement;parent&&parent!==root;parent=parent.parentElement)nodes.add(parent);
+    if(el.matches('.ct-user:not(.npc),.ct-user.npc'))for(let parent=el.parentElement;parent&&parent!==root;parent=parent.parentElement)nodes.add(parent);
    }
   }
   if(nodes.size===fastGeometryNodes.size&&[...nodes].every(n=>fastGeometryNodes.has(n)))return;
@@ -3165,7 +3306,7 @@
  }
  function collectFastRingNodes(node,descendants=false){
   const el=node?.nodeType===1?node:node?.parentElement;
-  if(!el||el.closest?.('[data-bftd-npc-ring]'))return;
+  if(!el||el.closest?.('[data-bftd-npc-ring],[data-bftd-front-ring-layer]'))return;
   queueFastRingMarker(el.closest?.(fastRingSelector));
   if(descendants&&el.childElementCount!==0)for(const child of el.querySelectorAll?.(fastRingSelector)||[])queueFastRingMarker(child);
  }
@@ -3198,10 +3339,11 @@
   if(fastCompassDirty){fastCompassDirty=false;updateCompassFromRings(fastRingRoot);}
   if(fastGeometryDirty){fastGeometryDirty=false;watchFastGeometry(fastRingRoot);}
   if(npcs.length)markNPCs(npcs);
+  if(typeof syncFrontRings==='function')syncFrontRings(fastRingRoot);
   scheduleFastRings();
  }
  function scheduleFastRings(){
-  if(fastRingFrame||(!fastItems.size&&!fastNpcs.size&&!fastCompassDirty)||!active())return;
+  if(fastRingFrame||(!fastItems.size&&!fastNpcs.size&&!fastCompassDirty&&!hasFrontMotion())||!active())return;
   fastRingFrame=true;
   if(typeof window.requestAnimationFrame==='function')window.requestAnimationFrame(()=>safeTask('Fast map rings',flushFastRings));
   else setTimeout(()=>safeTask('Fast map rings',flushFastRings),16);
@@ -3216,15 +3358,17 @@
     collectFastRingNodes(m.target);
    }else if(m.type==='childList'){
     const added=Array.from(m.addedNodes||[]),removed=Array.from(m.removedNodes||[]);
+    if(m.target.closest?.('[data-bftd-front-ring-layer]'))continue;
     // React can replace the native viewport's children. Repair our owned
     // absolute overlay in the existing next-frame compass path.
     if(removed.includes(compass))fastCompassDirty=true;
+    if(removed.some(n=>n.nodeType===1&&(n.matches?.('[data-bftd-npc-type]')||n.querySelector?.('[data-bftd-npc-type]')||(typeof frontRingLayers!=='undefined'&&[...frontRingLayers.values()].some(layer=>n===layer||n.contains?.(layer))))))fastCompassDirty=true;
     // Ignore our own attached ring. A native removal is eligible for repair.
     if(added.length&&added.every(n=>n.nodeType===1&&n.matches?.('[data-bftd-npc-ring]'))&&!removed.length)continue;
     // A collected/removed marked item must also update the pointer even when
     // no replacement marker is inserted. Ignore unrelated native removals.
     if(removed.some(n=>n.nodeType===1&&(n.matches?.('[data-bftd-ct-type]')||n.querySelector?.('[data-bftd-ct-type]')))){fastCompassDirty=true;fastGeometryDirty=true;}
-    const geometrySelector='.items-layer,.ct-user:not(.npc)';
+    const geometrySelector='.items-layer,.ct-user:not(.npc),.ct-user.npc';
     if([...added,...removed].some(n=>n.nodeType===1&&(n.matches?.(geometrySelector)||n.querySelector?.(geometrySelector)))){fastGeometryDirty=true;fastCompassDirty=true;}
     collectFastRingNodes(m.target);
     for(const node of added)if(node.nodeType===1)collectFastRingNodes(node,true);
@@ -3236,14 +3380,18 @@
  function watchFastRingRoot(seed=false){
   const root=onRoute()?gameRoot():null;
   if(root!==fastRingRoot){
+   if(typeof clearFrontRings==='function')clearFrontRings();
    fastRingObserver?.disconnect();fastRingObserver=null;watchFastGeometry(null);
    fastRingRoot?.removeEventListener?.('load',fastRingImageLoaded,true);
+   for(const event of ['transitionrun','transitionstart','transitionend','transitioncancel'])fastRingRoot?.removeEventListener?.(event,frontMotionEvent,true);
+   frontMotion.clear();
    fastItems.clear();fastNpcs.clear();fastCompassDirty=!!root;fastGeometryDirty=!!root;fastRingRoot=root;seed=true;
    if(root){
     try{
      fastRingObserver=new MutationObserver(fastRingMutations);
      fastRingObserver.observe(root,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','src','srcset','data-src','data-srcset','alt','title','data-name','aria-label','npctype','data-type','data-item-type','fill']});
      root.addEventListener?.('load',fastRingImageLoaded,{capture:true,passive:true});
+     for(const event of ['transitionrun','transitionstart','transitionend','transitioncancel'])root.addEventListener?.(event,frontMotionEvent,{capture:true,passive:true});
     }catch(_){fastRingObserver=null;}
    }
   }
