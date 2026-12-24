@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      2.3.1
+// @version      2.3.2
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -14,7 +14,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='2.3.1',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='2.3.2',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -323,7 +323,7 @@
  };
  const keys=Object.keys(defs);
  const defaultItemSounds={gift:'sparkle',bronzeChest:'treasure',silverChest:'bubble',goldChest:'beacon',comboChest:'sci-fi',bronzeKey:'triple',silverKey:'wood',goldKey:'coin'};
- const defaults={colors:fromEntries(keys.map(k=>[k,defs[k][1]])),filters:{gift:true,bronzeChest:true,silverChest:true,goldChest:true,comboChest:true,bronzeKey:true,silverKey:true,goldKey:true},ringSize:5,showCompass:true,showRings:true,soundEnabled:true,soundVolume:100,ringGlowEnabled:true,ringGlowIntensity:50,soundPreset:"classic",itemSounds:{...defaultItemSounds},open:false};
+ const defaults={colors:fromEntries(keys.map(k=>[k,defs[k][1]])),filters:{gift:true,bronzeChest:true,silverChest:true,goldChest:true,comboChest:true,bronzeKey:true,silverKey:true,goldKey:true},ringSize:5,showCompass:true,showRings:true,soundEnabled:true,soundVolume:100,ringGlowEnabled:true,ringGlowIntensity:100,soundPreset:"classic",itemSounds:{...defaultItemSounds},open:false};
  let stored={};try{stored=JSON.parse(localStorage.getItem(STORE)||'{}')||{};}catch(_){ }
  const oldDefaultColors={gift:'#ff63c3',bronzeChest:'#d68b46',silverChest:'#d7e3f3',goldChest:'#ffd044',comboChest:'#a578ff',bronzeKey:'#ff965b',silverKey:'#7ec4ef',goldKey:'#ffef72'};
  const migratedColors={...stored.colors};
@@ -344,7 +344,10 @@
  settings.showCompass=typeof stored.showCompass==="boolean"?stored.showCompass:stored.enabled!==false;
  settings.showRings=typeof stored.showRings==="boolean"?stored.showRings:stored.enabled!==false;
  settings.ringGlowEnabled=typeof stored.ringGlowEnabled==='boolean'?stored.ringGlowEnabled:true;
- settings.ringGlowIntensity=typeof stored.ringGlowIntensity==='number'&&Number.isFinite(stored.ringGlowIntensity)?Math.round(Math.max(0,Math.min(100,stored.ringGlowIntensity))):50;
+ settings.ringGlowIntensity=typeof stored.ringGlowIntensity==='number'&&Number.isFinite(stored.ringGlowIntensity)?Math.round(Math.max(0,Math.min(100,stored.ringGlowIntensity))):100;
+ // Upgrade the previous default once; retain disabled glow and all non-default choices.
+ if(!stored.ringGlowDefaults232&&settings.ringGlowEnabled&&stored.ringGlowIntensity===50)settings.ringGlowIntensity=100;
+ settings.ringGlowDefaults232=true;
  delete settings.enabled;
  try{localStorage.setItem(STORE,JSON.stringify(settings));}catch(_){}
  function persist(){try{localStorage.setItem(STORE,JSON.stringify(settings));}catch(_){ }}
@@ -451,16 +454,16 @@
  #${ID}-compass[data-target-labels="true"][data-compass-state="target"] .bftd-needle{width:26px;height:26px;flex:none}
  #${ID}-compass[data-target-labels="true"][data-compass-state="target"] .bftd-compass-label:not(:empty){display:block}
  .items-layer .ct-item[data-bftd-ct-type]{--bftd-item-color:#ff63c3;--bftd-ring-offset:5px;}
- .items-layer .ct-item[data-bftd-ct-type]:not([data-bftd-ct-ring-hidden])::after,#christmastownroot .ct-user[data-bftd-npc-type] [data-bftd-npc-ring]{display:block!important;position:absolute!important;box-sizing:border-box!important;border:3px solid var(--bftd-item-color)!important;border-radius:50%!important;box-shadow:0 0 0 1px #000,inset 0 0 0 1px #000,0 0 calc(16px * var(--bftd-ring-glow-level,.5)) calc(2px * var(--bftd-ring-glow-level,.5)) var(--bftd-ring-glow-override,var(--bftd-item-color)),inset 0 0 calc(8px * var(--bftd-ring-glow-level,.5)) var(--bftd-ring-glow-override,var(--bftd-item-color))!important;opacity:1!important;pointer-events:none!important;animation:none!important;transition:none!important;z-index:3!important}
+ .items-layer .ct-item[data-bftd-ct-type]:not([data-bftd-ct-ring-hidden])::after,#christmastownroot .ct-user[data-bftd-npc-type] [data-bftd-npc-ring]{display:block!important;position:absolute!important;box-sizing:border-box!important;border:3px solid var(--bftd-item-color)!important;border-radius:50%!important;box-shadow:0 0 0 1px #000,inset 0 0 0 1px #000,0 0 var(--bftd-ring-glow-blur,12px) var(--bftd-ring-glow-spread,3px) var(--bftd-ring-glow-override,var(--bftd-item-color)),inset 0 0 var(--bftd-ring-glow-inner,6px) var(--bftd-ring-glow-override,var(--bftd-item-color))!important;opacity:1!important;pointer-events:none!important;animation:none!important;transition:none!important;z-index:3!important}
  .items-layer .ct-item[data-bftd-ct-type]:not([data-bftd-ct-ring-hidden])::after{content:""!important;inset:calc(-1 * var(--bftd-ring-offset))!important;transform:none!important}
  .items-layer .ct-item:is([data-bftd-ct-type="silverKey"],[data-bftd-ct-type="goldKey"],[data-bftd-ct-type="bronzeKey"]):not([data-bftd-ct-ring-hidden]){overflow:visible!important}
- .items-layer .ct-item:is([data-bftd-ct-type="silverKey"],[data-bftd-ct-type="goldKey"],[data-bftd-ct-type="bronzeKey"]):not([data-bftd-ct-ring-hidden])::after{box-shadow:0 0 0 1px #000,inset 0 0 0 1px #000,0 0 calc(16px * var(--bftd-ring-glow-level,.5)) calc(4px * var(--bftd-ring-glow-level,.5)) var(--bftd-ring-glow-override,var(--bftd-item-color)),inset 0 0 calc(8px * var(--bftd-ring-glow-level,.5)) var(--bftd-ring-glow-override,var(--bftd-item-color))!important}
+ .items-layer .ct-item:is([data-bftd-ct-type="silverKey"],[data-bftd-ct-type="goldKey"],[data-bftd-ct-type="bronzeKey"]):not([data-bftd-ct-ring-hidden])::after{box-shadow:0 0 0 1px #000,inset 0 0 0 1px #000,0 0 var(--bftd-ring-glow-blur,12px) var(--bftd-ring-glow-key-spread,6px) var(--bftd-ring-glow-override,var(--bftd-item-color)),inset 0 0 var(--bftd-ring-glow-inner,6px) var(--bftd-ring-glow-override,var(--bftd-item-color))!important}
  #christmastownroot .ct-user[data-bftd-npc-type]{overflow:visible!important}
- #christmastownroot .ct-user[data-bftd-npc-position]{outline:3px solid var(--bftd-npc-color,#fff)!important;outline-offset:var(--bftd-ring-offset,5px)!important;filter:drop-shadow(1px 0 0 #000) drop-shadow(-1px 0 0 #000) drop-shadow(0 1px 0 #000) drop-shadow(0 -1px 0 #000) drop-shadow(0 0 calc(8px * var(--bftd-ring-glow-level,.5)) var(--bftd-ring-glow-override,var(--bftd-npc-color,#fff)))!important}
+ #christmastownroot .ct-user[data-bftd-npc-position]{outline:3px solid var(--bftd-npc-color,#fff)!important;outline-offset:var(--bftd-ring-offset,5px)!important;filter:drop-shadow(1px 0 0 #000) drop-shadow(-1px 0 0 #000) drop-shadow(0 1px 0 #000) drop-shadow(0 -1px 0 #000) drop-shadow(0 0 var(--bftd-ring-glow-static,6px) var(--bftd-ring-glow-override,var(--bftd-npc-color,#fff)))!important}
  #christmastownroot .ct-user[data-bftd-npc-position] [data-bftd-npc-ring]{display:none!important}
  #christmastownroot .ct-user[data-bftd-npc-type] [data-bftd-npc-ring]{left:var(--bftd-npc-x,50%)!important;top:var(--bftd-npc-y,50%)!important;right:auto!important;bottom:auto!important;width:calc(var(--bftd-npc-width,30px) + 2 * var(--bftd-ring-offset,5px))!important;height:calc(var(--bftd-npc-height,30px) + 2 * var(--bftd-ring-offset,5px))!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;transform:translate(-50%,-50%)!important;background:none!important}
- .items-layer .ct-item[data-bftd-ct-nearest="true"]:not([data-bftd-ct-ring-hidden])::after{border-width:4px!important;box-shadow:0 0 0 1px #000,inset 0 0 0 1px #000,0 0 calc(26px * var(--bftd-ring-glow-level,.5)) calc(4px * var(--bftd-ring-glow-level,.5)) var(--bftd-ring-glow-override,var(--bftd-item-color))!important}
- .items-layer .ct-item:is([data-bftd-ct-type="silverKey"],[data-bftd-ct-type="goldKey"],[data-bftd-ct-type="bronzeKey"])[data-bftd-ct-nearest="true"]:not([data-bftd-ct-ring-hidden])::after{box-shadow:0 0 0 1px #000,inset 0 0 0 1px #000,0 0 calc(26px * var(--bftd-ring-glow-level,.5)) calc(4px * var(--bftd-ring-glow-level,.5)) var(--bftd-ring-glow-override,var(--bftd-item-color))!important}
+ .items-layer .ct-item[data-bftd-ct-nearest="true"]:not([data-bftd-ct-ring-hidden])::after{border-width:4px!important;box-shadow:0 0 0 1px #000,inset 0 0 0 1px #000,0 0 var(--bftd-ring-glow-nearest-blur,20px) var(--bftd-ring-glow-key-spread,6px) var(--bftd-ring-glow-override,var(--bftd-item-color))!important}
+ .items-layer .ct-item:is([data-bftd-ct-type="silverKey"],[data-bftd-ct-type="goldKey"],[data-bftd-ct-type="bronzeKey"])[data-bftd-ct-nearest="true"]:not([data-bftd-ct-ring-hidden])::after{box-shadow:0 0 0 1px #000,inset 0 0 0 1px #000,0 0 var(--bftd-ring-glow-nearest-blur,20px) var(--bftd-ring-glow-key-spread,6px) var(--bftd-ring-glow-override,var(--bftd-item-color))!important}
  `;
  (document.head||document.documentElement).appendChild(css);
  const panel=ensureLauncher();if(!panel)throw Error('Native page anchor missing');panel.style.cssText='';
@@ -536,7 +539,11 @@
  function applyRingGlow(){
   const amount=settings.ringGlowEnabled?settings.ringGlowIntensity:0;
   const style=document.documentElement.style;
-  style.setProperty('--bftd-ring-glow-level',String(amount/100));
+  // Compute six bounded lengths only on startup or a settings interaction, never while painting/moving.
+  const scale=amount/100;
+  for(const [name,max] of [['blur',12],['spread',3],['key-spread',6],['inner',6],['nearest-blur',20],['static',6]]){
+   style.setProperty('--bftd-ring-glow-'+name,(max*scale).toFixed(2)+'px');
+  }
   if(amount>0)style.removeProperty('--bftd-ring-glow-override');else style.setProperty('--bftd-ring-glow-override','transparent');
   ringGlowToggle.checked=settings.ringGlowEnabled;ringGlowIntensity.value=String(settings.ringGlowIntensity);
   ringGlowIntensity.disabled=!settings.ringGlowEnabled;ringGlowValue.textContent=String(settings.ringGlowIntensity);
@@ -2159,7 +2166,7 @@
  <p>Rings surround loaded items and NPCs. Santa, Grinch and other NPCs have rings only, not compass directions. Grinch uses the Other NPCs colour. The arrow and searching logo stay attached to the map in both map sizes.</p>
  <p><strong>Default highlight colours</strong> (your saved colours may differ):</p>
  <ul class="ct-help-colours">${[...keys.map(k=>defs[k]),['Santa',toolsDefault.santaColor],['Other NPCs (including Grinch)',toolsDefault.npcColor]].map(([label,colour])=>'<li><span class="ct-help-swatch" style="background:'+colour+'" aria-hidden="true"></span><span>'+esc(label)+'</span></li>').join('')}</ul>
- <p>Open <strong>Colours</strong> to customise the rings, select item alert sounds and reset the default colours. Under <strong>Map &amp; controls</strong>, choose which item and NPC types to show, adjust ring spacing, independently show the compass or rings, optionally show the target name under the arrow, or switch off the item compass and rings. Alerts notify you when a new eligible target is detected. Below Sound volume, Enable ring glow turns the coloured glow on or off independently of the rings; Ring glow intensity adjusts it from 0–100% (enabled at 50% by default). The thin black ring edges remain visible with glow off. The Compass Settings section contains Show compass and Show compass target name, and lets you independently choose your matching header/searching logo, compass frame and directional arrow. Each selection is saved locally.</p>
+ <p>Open <strong>Colours</strong> to customise the rings, select item alert sounds and reset the default colours. Under <strong>Map &amp; controls</strong>, choose which item and NPC types to show, adjust ring spacing, independently show the compass or rings, optionally show the target name under the arrow, or switch off the item compass and rings. Alerts notify you when a new eligible target is detected. Below Sound volume, Enable ring glow turns the coloured glow on or off independently of the rings; Ring glow intensity adjusts it from 0–100% (enabled at 100% by default). The thin black ring edges remain visible with glow off. The Compass Settings section contains Show compass and Show compass target name, and lets you independently choose your matching header/searching logo, compass frame and directional arrow. Each selection is saved locally.</p>
  </section>
  <section class="ct-help-topic">
  <h4>Inventory &amp; market values</h4>
