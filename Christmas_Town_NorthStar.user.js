@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      2.2.6
+// @version      2.2.7
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -14,7 +14,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='2.2.6',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='2.2.7',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -1964,7 +1964,12 @@
  #${ID}-panel .ct-town-smallbuttons{display:flex;gap:5px;flex-wrap:wrap}
  #${ID}-panel button[disabled]{opacity:.45;cursor:not-allowed}
  #${ID}-joystick{position:fixed;right:17px;bottom:23px;z-index:9999;box-sizing:border-box;width:164px;height:164px;max-width:calc(100vw - 8px);max-height:calc(100vh - 8px);border-radius:28px;background:var(--ct-theme-panel,#142a38e8);border:2px solid var(--ct-theme-border,#7096ad);display:none;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));padding:10px;gap:4px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:contain;box-shadow:0 3px 12px #0008}
- #${ID}-inline-dpad{display:flex;justify-content:center;align-items:flex-start;position:relative;box-sizing:border-box;width:100%;max-width:100%;min-width:0;flex:0 0 auto;clear:both;margin:4px 0;padding:8px;border:1px solid var(--ct-theme-border,#646464);border-radius:7px;background:var(--ct-theme-panel,#242424);overflow:hidden}
+ #${ID}-inline-dpad{display:flex;justify-content:center;align-items:flex-start;position:relative;box-sizing:border-box;width:100%;max-width:100%;min-width:0;flex:0 0 auto;clear:both;margin:4px 0;padding:8px;isolation:isolate;z-index:1;border:1px solid var(--ct-theme-border,#646464);border-radius:7px;background:var(--ct-theme-panel,#242424);overflow:hidden}
+ #christmastownroot [data-ns-dpad-flow]{height:auto!important;max-height:none!important;overflow:visible!important}
+ #christmastownroot [data-ns-dpad-flow="message"]{display:flex!important;flex-direction:column!important}
+ #christmastownroot [data-ns-dpad-flow="message"] > [data-ns-dpad-map]{order:-2!important;flex-shrink:0!important}
+ #christmastownroot [data-ns-dpad-flow="message"] > #${ID}-inline-dpad{order:-1!important}
+ #christmastownroot [data-ns-dpad-flow="message"] > [data-ns-dpad-message]{position:relative!important;inset:auto!important;flex-shrink:0!important;order:0!important}
  #${ID}-inline-dpad[hidden]{display:none!important}
  #${ID}-inline-dpad #${ID}-joystick{position:relative;inset:auto;z-index:0;flex:none;max-width:100%;max-height:none;margin:0;box-shadow:none}
  #${ID}-inline-dpad .ct-dpad-drag-ring{cursor:default}
@@ -2071,6 +2076,8 @@
  #${ID}-chest-inline .ct-chest-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
  #${ID}-chest-inline .ct-next-code{font-weight:800;color:var(--ct-theme-accent,#bbf8b7);font-size:15px}
  #${ID}-chest-inline .ct-chest-count{margin-left:auto;color:var(--ct-theme-muted,#acc4d4)}
+ #${ID}-chest-inline .ct-chest-refresh{display:inline-flex;align-items:center;justify-content:center;min-height:36px;flex:none;padding:5px 9px;border:1px solid var(--ct-theme-accent,#bbf8b7);border-radius:5px;background:var(--ct-theme-button,#2b4456);color:var(--ct-theme-text,#e8f4fb);font:700 12px/1.2 Arial,sans-serif;cursor:pointer;touch-action:manipulation;white-space:nowrap}
+ #${ID}-chest-inline .ct-chest-refresh:focus-visible{outline:2px solid var(--ct-theme-accent,#bbf8b7);outline-offset:2px}
  #${ID}-chest-inline .ct-chest-checks{display:grid;gap:3px;max-height:180px;overflow-y:auto}
  #${ID}-chest-inline .ct-check-row{display:flex;align-items:center;gap:5px;padding-top:4px}
  #${ID}-chest-inline .ct-check-row span{min-width:60px}
@@ -2886,6 +2893,19 @@
   if(!map||!map.parentElement)return null;
   const mr=map.getBoundingClientRect(),wr=wrap.getBoundingClientRect();
   if(mobile==='responsive'&&mr.width<wr.width*.8&&mr.left>wr.left+wr.width*.15)return {host:wrap.parentElement,after:wrap};
+  // Prefer a common layout parent with a separate native message branch.
+  // In some PDA builds the message is out of normal flow and covers a pad
+  // nested in the map's fixed-height wrapper.
+  const status=wrap.querySelector('.status-title,.status-container,.status-wrap,.status-panel,[class*="statusContainer"],[class*="statusPanel"],.native-message');
+  if(status&&!status.contains(map)&&!map.contains(status)){
+   let host=map.parentElement;
+   while(host&&host!==wrap&&!host.contains(status))host=host.parentElement;
+   if(host&&host.contains(status)){
+    const branch=el=>{while(el.parentElement&&el.parentElement!==host)el=el.parentElement;return el;};
+    const mapBranch=branch(map),messageBranch=branch(status);
+    if(mapBranch!==messageBranch)return {host,after:mapBranch,message:messageBranch,mobile:true};
+   }
+  }
   const bottom=mr.bottom;
   let after=map;
   // Climb wrappers ending at the map boundary (including the chat header).
@@ -2895,15 +2915,31 @@
    if(Math.abs(r.bottom-bottom)>12||r.height<=0)break;
    after=parent;
   }
-  return {host:after.parentElement,after};
+  return {host:after.parentElement,after,mobile:true};
+ }
+ let inlineFlow=null;
+ function clearInlineFlow(){
+  if(!inlineFlow)return;
+  for(const [node,attr] of [[inlineFlow.host,'data-ns-dpad-flow'],[inlineFlow.after,'data-ns-dpad-map'],[inlineFlow.message,'data-ns-dpad-message']])node?.removeAttribute(attr);
+  inlineFlow=null;
+ }
+ function setInlineFlow(point){
+  if(inlineFlow&&inlineFlow.host===point?.host&&inlineFlow.after===point?.after&&inlineFlow.message===point?.message&&point?.mobile)return;
+  clearInlineFlow();
+  if(!point?.mobile)return;
+  inlineFlow=point;
+  point.host.setAttribute('data-ns-dpad-flow',point.message?'message':'map');
+  if(point.message){point.after.setAttribute('data-ns-dpad-map','');point.message.setAttribute('data-ns-dpad-message','');}
  }
  function mountDpadMode(root,show){
   if(townPrefs.dpadMode!=='inline'){
+   clearInlineFlow();
    if(joystick.parentElement!==document.body){releaseDirection();finishDpadDrag();document.body.appendChild(joystick);for(const side of ['left','top','right','bottom'])joystick.style[side]='';applyAppearance();}
    inlineDpadPanel.hidden=true;inlineDpadPanel.remove();
    return show;
   }
   const point=show?inlineDpadPoint(root,isPDA?true:isMobileOrPdaView()?'responsive':false):null;
+  setInlineFlow(point);
   if(!point){inlineDpadPanel.hidden=true;releaseDirection();return false;}
   if(inlineDpadPanel.parentElement!==point.host||point.after.nextElementSibling!==inlineDpadPanel||joystick.parentElement!==inlineDpadPanel){
    releaseDirection();finishDpadDrag();
@@ -2914,7 +2950,7 @@
   inlineDpadPanel.hidden=false;
   return true;
  }
- function hideDpad(){joystick.style.display='none';inlineDpadPanel.hidden=true;}
+ function hideDpad(){joystick.style.display='none';inlineDpadPanel.hidden=true;clearInlineFlow();}
  let lastDpadAppearance='';
  function updateTownAppearance(force=false){if(!active())return;const root=gameRoot();if(root){refreshMapShading(root,force);for(const [name,value] of [['bftd-map-wide',!!townPrefs.wideMap],['bftd-map-fogless',false],['bftd-clean-wreath',!!townPrefs.cleanWreath],['bftd-clean-snowball',!!townPrefs.cleanSnowball]])if(root.classList.contains?.(name)!==value){root.classList.toggle(name,value);if(name==='bftd-map-wide'&&typeof followCompassViewport==='function')followCompassViewport();}}
   const show=mountDpadMode(root,!!(townPrefs.joystick&&onRoute()&&!document.hidden));
@@ -3130,16 +3166,17 @@
  runtime.phase='chest helper';
  const chestInline=document.createElement('section');chestInline.id=ID+'-chest-inline';chestInline.hidden=true;
  chestInline.setAttribute('aria-label','Combination chest hints');
- chestInline.innerHTML='<div class="ct-chest-line"><strong>Combination chest:</strong><span class="ct-next-code"></span><small class="ct-chest-count"></small></div><div class="ct-chest-checks" role="log" aria-live="polite"></div><div class="ct-chest-note" role="status"></div>';
+ chestInline.innerHTML='<div class="ct-chest-line"><strong>Combination chest:</strong><span class="ct-next-code"></span><small class="ct-chest-count"></small><button class="ct-chest-refresh" type="button" aria-label="Refresh combination chest checks" title="Recheck visible chest results">↻ Refresh</button></div><div class="ct-chest-checks" role="log" aria-live="polite"></div><div class="ct-chest-note" role="status"></div>';
  helperSlot.appendChild(chestInline);
+ chestInline.querySelector('.ct-chest-refresh')?.addEventListener('click',refreshChestHints);
  const decColors={red:'#8c4140',orange:'#b47a25',green:'#308754'};
  const validChestCode=digits=>Array.isArray(digits)&&digits.length===3&&digits.every(d=>Number.isInteger(d)&&d>=1&&d<=9)&&new Set(digits).size===3;
  const allChestCodes=()=>{const out=[];for(let a=1;a<=9;a++)for(let b=1;b<=9;b++)for(let c=1;c<=9;c++)if(a!==b&&a!==c&&b!==c)out.push([a,b,c]);return out;};
  function codeFeedback(answer,guess){return guess.map((digit,i)=>answer[i]===digit?'green':answer.includes(digit)?'orange':'red');}
  let chestCodes=allChestCodes(),guessHistory=[],autoChestNode=null,autoChestSeen=false;
- // A fresh shuffled pool for every chest; recommendations are stable until
- // an attempt consumes them. No discovery digit is recommended twice.
- let chestDiscoveryOrder=[],chestRecommended=new Set(),chestDiscoverySuggestion=null,chestDiscoveryAttempt=-1;
+ // A fresh shuffled pool per chest. Only actual submitted digits are consumed;
+ // ignored recommendations do not reduce the available discovery pool.
+ let chestDiscoveryOrder=[],chestDiscoverySuggestion=null,chestDiscoveryAttempt=-1;
  function shuffleChestDigits(){
   const digits=[1,2,3,4,5,6,7,8,9];
   for(let i=digits.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[digits[i],digits[j]]=[digits[j],digits[i]];}
@@ -3157,17 +3194,17 @@
  }
  function chestDiscoveryDigits(){
   if(knownChestDigits().size>=3||chestCodes.length<=1)return [];
-  return chestDiscoveryOrder.filter(d=>uncheckedChestDigits().includes(d)&&!chestRecommended.has(d));
+  return chestDiscoveryOrder.filter(d=>uncheckedChestDigits().includes(d));
  }
  function chooseChestGuess(){
   if(guessHistory.some(g=>g.unlocked||g.feedback.every(f=>f==='green')))return null;
   if(!chestCodes.length||guessHistory.some(g=>g.pending)||chestNeedsReview())return null;
   if(chestCodes.length===1||knownChestDigits().size>=3)return null;
-  if(chestDiscoveryAttempt===guessHistory.length)return chestDiscoverySuggestion;
+  if(chestDiscoveryAttempt===guessHistory.length&&(!chestDiscoverySuggestion||chestDiscoverySuggestion.every(d=>uncheckedChestDigits().includes(d))))return chestDiscoverySuggestion;
   const pool=chestDiscoveryDigits();
+  if(chestDiscoverySuggestion){const previous=chestDiscoverySuggestion;pool.sort((a,b)=>Number(previous.includes(a))-Number(previous.includes(b)));}
   chestDiscoveryAttempt=guessHistory.length;
   chestDiscoverySuggestion=pool.length>=3?pool.slice(0,3):null;
-  if(chestDiscoverySuggestion)for(const d of chestDiscoverySuggestion)chestRecommended.add(d);
   return chestDiscoverySuggestion;
  }
  function chestPossibleCodes(){return chestCodes.filter(c=>!guessHistory.some(g=>validChestCode(g.guess)&&g.guess.every((d,i)=>d===c[i])));}
@@ -3203,7 +3240,7 @@
 
   }
  }
- function resetChest(){if(typeof runtime!=='undefined')runtime.chestClue='';chestCodes=allChestCodes();guessHistory=[];chestDiscoveryOrder=shuffleChestDigits();chestRecommended=new Set();chestDiscoverySuggestion=null;chestDiscoveryAttempt=-1;chestHintCacheKey=null;chestHintCache=null;nativePending=null;setChestNote('');updateChest();}
+ function resetChest(){if(typeof runtime!=='undefined')runtime.chestClue='';chestCodes=allChestCodes();guessHistory=[];chestDiscoveryOrder=shuffleChestDigits();chestDiscoverySuggestion=null;chestDiscoveryAttempt=-1;chestHintCacheKey=null;chestHintCache=null;nativePending=null;setChestNote('');updateChest();}
  // Keep the temporary helper immediately after the visible main launcher.
  function syncHelperSlot(){
   if(onRoute()&&!active())return;
@@ -3261,6 +3298,56 @@
  // Native code and colour feedback are read only. The helper never sets the
  // game's digit wheels or clicks its Unlock button.
  let nativePending=null,chestMissingAt=0;
+ let currentChestLocation=null,chestMapEpoch=0;
+ const unfinishedChests=new Map();
+ function chestLocation(){
+  const root=gameRoot();if(!root?.querySelectorAll)return null;
+  const owner=typeof accountId==='string'?accountId:'';
+  const positionNodes=[...root.querySelectorAll('.status-title,.map-header,.map-title,.coordinates,[class*="coordinate" i],[class*="coords" i],[class*="mapHeader" i],[class*="statusTitle" i],#ct-wrap *')];
+  // Only match exact displayed coordinate text, or a coordinate at the end of
+  // a header title. Ignore all hidden nodes and our own helper DOM.
+  const coords=new Set();
+  for(const el of positionNodes){
+   if(el.closest?.('#'+ID+'-panel,#'+ID+'-hints-panel,#world,.items-layer')||!isDrawn(el))continue;
+   const txt=(el.innerText||'').trim();
+   const m=txt.match(/^(-?\d{1,5})\s*,\s*(-?\d{1,5})$/)||(/(?:status-title|map-header|map-title|mapHeader|statusTitle)/i.test(el.className||'')&&txt.match(/(?:^|\s)(-?\d{1,5})\s*,\s*(-?\d{1,5})$/));
+   if(m)coords.add(Number(m[1])+','+Number(m[2]));
+  }
+  if(coords.size!==1)return null;
+  const selected=root.querySelector?.('tr[aria-current="true"],tr[aria-selected="true"],tr.current-map,tr.active-map,tr.selected,[class*="mapRow"][class*="selected"],[class*="mapRow"][class*="active"]');
+  const name=selected&&isDrawn(selected)?(selected.querySelector?.('td:first-child')?.innerText||'').trim():'';
+  return JSON.stringify([owner,chestMapEpoch,name,[...coords][0]]);
+ }
+ function rememberChest(){
+  if(!currentChestLocation)return;
+  if(!guessHistory.length||guessHistory.some(g=>g.unlocked)||guessHistory.length>=4){unfinishedChests.delete(currentChestLocation);return;}
+  unfinishedChests.set(currentChestLocation,{history:guessHistory,order:chestDiscoveryOrder,suggestion:chestDiscoverySuggestion,attempt:chestDiscoveryAttempt,pending:nativePending});
+  if(unfinishedChests.size>100)unfinishedChests.delete(unfinishedChests.keys().next().value);
+ }
+ function restoreChest(location,node){
+  const saved=location&&unfinishedChests.get(location);if(!saved)return false;
+  const snap=chestSnapshot(node);
+  // A full allotment indicates a fresh native chest, even at the same tile.
+  // Refuse a conflicting attempt count rather than merge different chests.
+  if(snap.count==null||snap.count!==4-saved.history.length){unfinishedChests.delete(location);return false;}
+  guessHistory=saved.history;chestDiscoveryOrder=saved.order;chestDiscoverySuggestion=saved.suggestion;chestDiscoveryAttempt=saved.attempt;
+  nativePending=saved.pending;chestHintCacheKey=null;recomputeChestCodes();updateChest();
+  return true;
+ }
+ function leaveChest(){
+  rememberChest();showInlineChest(false);autoChestSeen=false;autoChestNode=null;nativePending=null;currentChestLocation=null;
+ }
+ // A native map join makes any coordinate-only identity obsolete.
+ document.addEventListener('click',e=>{
+  if(!e.isTrusted||!active())return;
+  const target=e.target?.closest?.('button,a,[role="button"],[title],[aria-label]');
+  const cell=e.target?.closest?.('td'),table=cell?.closest?.('table');
+  const header=table?.querySelectorAll('thead th')[cell?.cellIndex];
+  const joinCell=cell&&gameRoot()?.contains(table)&&/^join$/i.test((header?.innerText||'').trim());
+  if(joinCell||target&&/^(?:join|join map)$/i.test((target.getAttribute('aria-label')||target.getAttribute('title')||target.innerText||'').trim())){
+   unfinishedChests.clear();chestMapEpoch++;currentChestLocation=null;
+  }
+ },true);
  const NATIVE_DIGIT_SELECTOR='[class^="number___"],[class*=" number___"],[class^="digit___"],[class*=" digit___"]';
  function nodeDigit(el){
   const visibleText=(el.innerText||el.textContent||'').trim();
@@ -3514,7 +3601,7 @@
   return {digits,colors,visuals,count:attempt?Number(attempt[1]??attempt[2]):null,disabled:!!(btn&&(btn.disabled||btn.getAttribute('aria-disabled')==='true')),key:colors.map((c,i)=>[c.state,c.color,visuals[i]?.styles['background-color'],visuals[i]?.styles['background-image'],visuals[i]?.className,JSON.stringify(c.styles||{})].join(':')).join('|')};
  }
  function beginChest(node){
-  if(!autoChestSeen){autoChestSeen=true;resetChest();}
+  if(!autoChestSeen){autoChestSeen=true;resetChest();currentChestLocation=chestLocation();restoreChest(currentChestLocation,node);}
   autoChestNode=node;chestMissingAt=0;
   showInlineChest(true);
  }
@@ -3523,17 +3610,58 @@
   const node=findVisibleComboChest();if(!node)return;
   const btn=unlockControl(node);if(!btn||!btn.contains(e.target)||btn.disabled||btn.getAttribute('aria-disabled')==='true')return;
   beginChest(node);
+  if(!currentChestLocation)currentChestLocation=chestLocation();
   const snap=chestSnapshot(node);
+  if(nativePending?.record.pending&&performance.now()-nativePending.time<350&&snap?.digits.every((d,i)=>d===nativePending.record.guess[i]))return;
+  startChestAttempt(node,snap);
+ }
+ function startChestAttempt(node,snap,digits=null){
   if(nativePending){
-   if(nativePending.record.pending&&performance.now()-nativePending.time<350&&snap?.digits.every((d,i)=>d===nativePending.record.guess[i]))return;
    syncNativeChest(node);
    if(nativePending){nativePending.record.pending=false;nativePending=null;}
   }
-  const record={guess:snap&&validChestCode(snap.digits)?[...snap.digits]:[null,null,null],feedback:[null,null,null],colors:[],visuals:snap?.visuals||[],pending:true};
+  const guess=validChestCode(digits)?digits:validChestCode(snap?.digits)?snap.digits:[null,null,null];
+  const record={guess:[...guess],feedback:[null,null,null],colors:[],visuals:snap?.visuals||[],pending:true};
   guessHistory.push(record);
-  nativePending={record,before:snap,time:performance.now(),sawDisabled:false,resultObserved:false,lastVisualKey:snap?.key||'',candidateKey:'',partialKey:'',sawClear:false};
+  nativePending={record,before:snap,time:performance.now(),sawDisabled:!!snap?.disabled,resultObserved:false,lastVisualKey:snap?.key||'',candidateKey:'',partialKey:'',sawClear:false,requestSeen:false};
   setChestNote(validChestCode(record.guess)?'':'Could not identify all three selected digits. Waiting for native submission.');
   updateChest();
+  if(typeof scheduleChestScan==='function')scheduleChestScan();
+  return nativePending;
+ }
+ function captureNativeChestSubmission(digits){
+  if(!active())return null;
+  const node=findVisibleComboChest();
+  // Never create a combination check from a keyed chest or unrelated request.
+  if(!node)return null;
+  beginChest(node);
+  let p=nativePending;
+  if(p?.resultObserved||p&&performance.now()-p.time>=350)p=null;
+  if(p?.requestSeen){
+   // Ignore a repeated notification of the same in-flight request.
+   if(!p.resultObserved&&performance.now()-p.time<350&&(!validChestCode(digits)||digits.every((d,i)=>d===p.record.guess[i])))return p;
+   p=null;
+  }
+  if(!p){
+   if(!validChestCode(digits))return null;
+   p=startChestAttempt(node,chestSnapshot(node),digits);
+  }
+  p.requestSeen=true;
+  if(validChestCode(digits))confirmSubmittedChestDigits(p,digits);
+  if(typeof scheduleChestScan==='function')scheduleChestScan();
+  return p;
+ }
+ function refreshChestHints(){
+  if(!active())return;
+  const node=findVisibleComboChest();if(!node)return;
+  beginChest(node);
+  if(!currentChestLocation)currentChestLocation=chestLocation();
+  // Failed/late cache-only artwork decodes can be retried on explicit refresh.
+  for(const [key,image] of chestArtworkCache)if(!image)chestArtworkCache.delete(key);
+  syncNativeChest(node);
+  chestHintCacheKey=null;
+  recomputeChestCodes();updateChest();
+  if(typeof scheduleChestScan==='function')scheduleChestScan();
  }
  document.addEventListener('click',logNativeUnlock,true);
  function readSubmittedChestDigits(body){
@@ -3557,7 +3685,7 @@
  function confirmSubmittedChestDigits(p,digits){
   if(!p||p!==nativePending||!validChestCode(digits))return;
   if(!digits.every((d,i)=>d===p.record.guess[i])){
-   p.record.guess=[...digits];p.record.feedback=[null,null,null];p.record.colors=[];p.record.visuals=[];p.record.pending=true;p.resultObserved=false;p.candidateKey='';p.partialKey='';p.sawClear=false;recomputeChestCodes();updateChest();
+   chestDiscoveryAttempt=-1;chestHintCacheKey=null;p.record.guess=[...digits];p.record.feedback=[null,null,null];p.record.colors=[];p.record.visuals=[];p.record.pending=true;p.resultObserved=false;p.candidateKey='';p.partialKey='';p.sawClear=false;recomputeChestCodes();updateChest();
   }
  }
  function readChestResultFeedback(data){
@@ -3700,7 +3828,7 @@
   if(!autoChestSeen){showInlineChest(false);return;}
   if(!chestMissingAt)chestMissingAt=performance.now();
   if(nativePending&&/you successfully opened the chest/i.test(gameRoot()?.innerText||''))markChestUnlocked(nativePending);
-  if(performance.now()-chestMissingAt>(nativePending?.record.pending?1800:700)){showInlineChest(false);autoChestSeen=false;autoChestNode=null;nativePending=null;}
+  if(performance.now()-chestMissingAt>(nativePending?.record.pending?1800:700)){leaveChest();}
  }
  document.addEventListener('input',scheduleChestScan,true);
  document.addEventListener('change',scheduleChestScan,true);
@@ -5369,11 +5497,7 @@
   let requestUrl='';const first=args[0];
   requestUrl=typeof first==='string'?first:(first?.url||'');
   if(/q=openChest(?:&|$)/i.test(requestUrl))request.chestLabel=gameRoot()?.querySelector('.status-title')?.textContent||'';
-  const submittedChest=/christmas_town\.php\?[^#]*\bq=openChest(?:&|$)/i.test(requestUrl)?nativePending:null;
-  if(submittedChest){
-   const confirmedDigits=readSubmittedChestDigits(args[1]?.body)||readSubmittedChestDigits(requestUrl.split('?')[1]||'');
-   if(confirmedDigits)confirmSubmittedChestDigits(submittedChest,confirmedDigits);
-  }
+  const submittedChest=/christmas_town\.php\?[^#]*\bq=openChest(?:&|$)/i.test(requestUrl)?captureNativeChestSubmission(readSubmittedChestDigits(args[1]?.body)||readSubmittedChestDigits(requestUrl.split('?')[1]||'')):null;
   if(/christmas_town\.php\?q=/.test(requestUrl)&&responsePromise&&typeof responsePromise.then==='function'){
    responsePromise.then(response=>{
     if(!active()||!response?.ok||typeof response.clone!=='function')return;
