@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      2.3.7
+// @version      2.3.8
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -14,7 +14,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='2.3.7',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='2.3.8',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -3441,7 +3441,7 @@
  }
  function chooseChestGuess(){
   if(guessHistory.some(g=>g.unlocked||g.feedback.every(f=>f==='green')))return null;
-  if(!chestCodes.length||guessHistory.some(g=>g.pending)||chestNeedsReview())return null;
+  if(!chestCodes.length||guessHistory.some(g=>g.pending))return null;
   if(chestCodes.length===1||knownChestDigits().size>=3)return null;
   if(chestDiscoveryAttempt===guessHistory.length&&(!chestDiscoverySuggestion||chestDiscoverySuggestion.every(d=>uncheckedChestDigits().includes(d))))return chestDiscoverySuggestion;
   const pool=chestDiscoveryDigits();
@@ -3460,7 +3460,7 @@
   const pending=guessHistory.some(g=>g.pending);
   const possible=chestPossibleCodes();
   const list=possible.map(code=>code.join('')).join(' · ');
-  chestInline.querySelector('.ct-next-code').textContent=opened?'Chest unlocked':pending?'Waiting for result...':chestNeedsReview()?'Waiting for readable native result':suggestion?'Try: '+suggestion.join(' · '):possible.length===1?'Code: '+list:possible.length?'Possible codes: '+list:'No consistent code';
+  chestInline.querySelector('.ct-next-code').textContent=opened?'Chest unlocked':pending?'Waiting for result...':suggestion?'Try: '+suggestion.join(' · '):chestNeedsReview()?'Incomplete clues · '+(possible.length===1?'Possible code: '+list:possible.length<=12&&possible.length?'Possible codes: '+list:possible.length+' possible codes'): possible.length===1?'Code: '+list:possible.length?'Possible codes: '+list:'No consistent code';
   chestInline.querySelector('.ct-chest-count').textContent=n+' possible';
   const log=chestInline.querySelector('.ct-chest-checks');clearChildren(log);
   for(const [i,rec] of guessHistory.entries()){
@@ -3479,7 +3479,7 @@
     b.title=rec.feedback[j]||'Native result not yet confirmed';b.setAttribute('aria-label',String(rec.guess[j]??'Unknown')+', '+(rec.feedback[j]||'unconfirmed'));
     row.append(b);
    }
-   const status=document.createElement('small');status.textContent=rec.unlocked?'Unlocked':rec.pending?'Waiting for result…':rec.feedback.every(Boolean)?(rec.inferred?'Colours deduced from confirmed clues':''):'Result unconfirmed';row.append(status);log.append(row);
+   const status=document.createElement('small');status.textContent=rec.unlocked?'Unlocked':rec.pending?'Waiting for result…':rec.feedback.every(Boolean)?(rec.inferred?'Colours deduced from confirmed clues':''):'Rechecking missing colours';row.append(status);log.append(row);
 
   }
  }
@@ -3544,9 +3544,68 @@
  let currentChestLocation=null,chestMapEpoch=0,chestRestoreWaiting=false,chestFinished=false,chestSessionOwner='';
  // Opening a chest replaces the walking header (and its coordinates). Keep
  // the last actually displayed position before that replacement on both layouts.
- let chestMapContext=null;
+ let chestMapContext=null,chestNativePosition=null,chestLastNativeSeq=0,chestEntryJournalUsed=false,chestMapScope=null,chestLeaving=false;
+ const CHEST_ACTIVE_ROOT='northstar-chest-active-v2:',CHEST_SCOPE_ROOT='northstar-chest-map-scope-v2:';
+ function chestScope(owner,renew=false){
+  if(!renew&&chestMapScope?.owner===owner)return chestMapScope.token;
+  let token='';try{if(!renew)token=sessionStorage.getItem(CHEST_SCOPE_ROOT+owner)||'';}catch(_){}
+  if(!/^[a-z0-9-]{1,80}$/i.test(token))token=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+  try{sessionStorage.setItem(CHEST_SCOPE_ROOT+owner,token);}catch(_){}
+  chestMapScope={owner,token};return token;
+ }
+ function readActiveChest(){
+  try{
+   const owner=chestOwner(),r=JSON.parse(sessionStorage.getItem(CHEST_ACTIVE_ROOT+owner)||'null');
+   if(!r||r.day!==new Date().toISOString().slice(0,10)||!Array.isArray(JSON.parse(r.location))||JSON.parse(r.location)[0]!==owner)return null;
+   return r;
+  }catch(_){return null;}
+ }
+ function clearActiveChest(){try{sessionStorage.removeItem(CHEST_ACTIVE_ROOT+chestOwner());}catch(_){}}
+ function writeActiveChest(location,history){
+  if(chestLeaving||!location||!history.length)return;
+  try{sessionStorage.setItem(CHEST_ACTIVE_ROOT+chestOwner(),JSON.stringify({location,day:new Date().toISOString().slice(0,10),history,order:chestDiscoveryOrder,suggestion:chestDiscoverySuggestion,attempt:chestDiscoveryAttempt}));}catch(_){}
+ }
+ function chestMapCompatible(a,b){
+  if(!a||!b)return true;
+  const x=JSON.parse(a),y=JSON.parse(b);
+  return x[0]===y[0]&&(!x[4]||!y[4]||x[4]===y[4])&&(!x[2]||!y[2]||x[2]===y[2])&&(!x[6]||!y[6]||x[6]===y[6]);
+ }
+ function chestCoordinates(raw){
+  if(!raw)return '';
+  const a=Array.isArray(raw)?raw:typeof raw==='string'?raw.trim().split(/\s*,\s*/):[raw.x,raw.y];
+  if(a.length!==2||a.some(v=>v===null||v===undefined||!/^[-]?\d{1,5}$/.test(String(v))))return '';
+  return Number(a[0])+','+Number(a[1]);
+ }
+ function nativeChestMapEvidence(data){
+  // Only the player's own location and the chest they have opened are
+  // considered; never read nearby item arrays or secret/solution fields.
+  const map=data?.mapData,trigger=map?.trigger,cell=map?.cellEvent;
+  const item=trigger?.item,combo=/combination.?chest|combo.?chest/i.test(String(item?.image?.url||item?.type||item?.name||cell?.type||''));
+  const coords=[combo?item?.position:null,combo?trigger?.position:null,map?.playerPosition,map?.currentPosition,map?.position,map?.coordinates,map?.player?.position,map?.user?.position,data?.playerPosition].map(chestCoordinates).find(Boolean)||'';
+  const mapId=String(map?.mapId??map?.map?.id??data?.mapId??'');
+  const name=String(map?.map?.name??map?.mapName??'').slice(0,120);
+  const chestId=combo?String(trigger?.chestId??item?.chestId??''):'';
+  return {coords,openedChest:combo,mapId:/^[a-z0-9_-]{1,80}$/i.test(mapId)?mapId:'',name,chestId:/^[a-z0-9_-]{1,120}$/i.test(chestId)?chestId:''};
+ }
+ function receiveChestMapContext(url,data,request){
+  if(!/christmas_town\.php\?[^#]*\bq=(?:move|initMap|joinMap|enterMap)(?:&|$)/i.test(url)||request.account!==chestOwner())return;
+  if(!data||data.error||data.success===false)return;
+  const seq=Number(String(request.token||'').split(':').at(-1))||0;
+  if(seq&&seq<chestLastNativeSeq)return;if(seq)chestLastNativeSeq=seq;
+  const e=nativeChestMapEvidence(data);if(!e.coords&&!e.mapId&&!e.chestId)return;
+  chestNativePosition={...e,owner:chestOwner(),epoch:chestMapEpoch,at:Date.now()};
+  const node=findVisibleComboChest();
+  if(node&&(e.coords||e.chestId)&&!chestLeaving){
+   if(!autoChestSeen){beginChest(node);return;}
+   const next=chestLocation(node);
+   if(next&&next!==currentChestLocation){
+    if(!guessHistory.length){currentChestLocation=next;restoreChest(next,node);}
+    else if(chestMapCompatible(currentChestLocation,next)){const old=currentChestLocation;const oldPos=old&&JSON.parse(old),newPos=JSON.parse(next);if(oldPos?.[3]&&newPos[3]&&oldPos[3]!==newPos[3]&&!e.openedChest)return;currentChestLocation=next;saveChestHistory(next);if(old&&diskChestLocation(old)?.key!==diskChestLocation(next)?.key)forgetChest(old,false);}
+   }
+  }
+ }
  const unfinishedChests=new Map(),CHEST_HISTORY_ROOT='northstar-chest-history-v1:';
- function chestOwner(){return typeof accountId==='string'?accountId:'';}
+ function chestOwner(){const id=typeof identityFromPage==='function'?identityFromPage()?.id:null;return String(id|| (typeof accountId==='string'?accountId:''));}
  function readChestMapContext(fast=false){
   const root=gameRoot();if(!root?.querySelectorAll)return null;
   const owner=chestOwner();
@@ -3557,7 +3616,7 @@
    for(const el of nodes){
     const raw=String(el.textContent||el.innerText||'');
     if(!/-?\d{1,5}\s*,\s*-?\d{1,5}/.test(raw)||el.closest?.('#'+ID+'-panel,#'+ID+'-hints-panel,#world,.items-layer,.ct-user,[hidden],[aria-hidden="true"],[inert]')||!isDrawn(el))continue;
-    const txt=(el.innerText||'').trim();
+    const txt=(el.innerText||el.textContent||'').trim();
     const m=txt.match(/^\(?\s*(-?\d{1,5})\s*,\s*(-?\d{1,5})\s*\)?$/)||(/(?:status.?title|map.?header|map.?title|coord|position)/i.test(String(el.className||''))&&txt.match(/(?:^|\s|\()(-?\d{1,5})\s*,\s*(-?\d{1,5})\)?\s*$/));
     if(m)coords.add(Number(m[1])+','+Number(m[2]));
    }
@@ -3592,25 +3651,27 @@
   // Do not keep stale coordinates across a map/account/root change or an
   // ambiguous header. Only a genuinely displayed position updates the cache.
   if(live.ambiguous){chestMapContext=null;return;}
-  if(live.coords){chestMapContext={...live,previous:null};return true;}
+  if(live.coords){chestMapContext={...live,previous:null};if(!autoChestSeen&&chestNativePosition?.coords&&chestNativePosition.coords!==live.coords)chestNativePosition=null;return true;}
   if(!live.previous)chestMapContext=null;return false;
  }
  function chestLocation(node=null){
   const live=readChestMapContext();if(!live||live.ambiguous)return null;
   const identityNode=node?.closest?.('[data-chest-id],[data-combination-chest-id]')||node;
-  const chestId=String(identityNode?.getAttribute?.('data-chest-id')||identityNode?.getAttribute?.('data-combination-chest-id')||'');
-  const coords=live.coords||live.previous?.coords||'';
+  const native=chestNativePosition?.owner===live.owner&&chestNativePosition.epoch===chestMapEpoch&&Date.now()-chestNativePosition.at<15000&&(!live.mapId||!chestNativePosition.mapId||live.mapId===chestNativePosition.mapId)?chestNativePosition:null;
+  const chestId=String(identityNode?.getAttribute?.('data-chest-id')||identityNode?.getAttribute?.('data-combination-chest-id')||native?.chestId||'');
+  const coords=(native?.openedChest&&native.coords)||live.coords||live.previous?.coords||native?.coords||'';
   if(!coords&&!chestId)return null;
-  return JSON.stringify([live.owner,chestMapEpoch,live.name,chestId?'':coords,live.mapId,live.creator,chestId]);
+  return JSON.stringify([live.owner,chestMapEpoch,live.name||native?.name||'',chestId?'':coords,live.mapId||native?.mapId||'',live.creator,chestId]);
  }
  function diskChestLocation(location){
   try{
    const [owner,,name,coords,mapId,creator,chestId]=JSON.parse(location);
-   // Do not persist a coordinate-only identity across page loads. Require
-   // an identified account and a native map identity or explicit chest ID.
-   if(!/^\d{1,12}$/.test(owner)||typeof accountId!=='string'||owner!==accountId||
-      (typeof identityFromPage==='function'&&identityFromPage()?.id!==owner)||(!/^[-]?\d+,[-]?\d+$/.test(coords)&&!chestId)||!(name||mapId||chestId))return null;
-   return {owner,key:JSON.stringify([mapId||name,creator,coords,chestId])};
+   // Require an identified account. Coordinate-only map identities are
+   // scoped to the current tab; named maps and native chest IDs are stronger.
+   if(!/^\d{1,12}$/.test(owner)||owner!==chestOwner()||(!/^[-]?\d+,[-]?\d+$/.test(coords)&&!chestId))return null;
+   // Coordinate-only maps are isolated in the current tab's map scope,
+   // which survives a reload but is rotated on a native map join.
+   return {owner,key:JSON.stringify([mapId||name||(chestId&&!chestId.startsWith('@open:')?'native-id':'tab:'+chestScope(owner)),creator,coords,chestId])};
   }catch(_){return null;}
  }
  function readChestHistory(owner){
@@ -3631,16 +3692,19 @@
  function chestHistoryFinished(){
   return chestFinished||guessHistory.some(g=>g.unlocked||g.feedback.every(f=>f==='green'))||guessHistory.length>=4&&guessHistory.at(-1)?.feedback.every(Boolean);
  }
- function forgetChest(location){
-  if(!location)return;
+ function forgetChest(location,clearActive=true){
+  if(clearActive)clearActiveChest();if(!location)return;
   unfinishedChests.delete(location);deleteChestHistory(location);
  }
  function saveChestHistory(location){
   if(chestHistoryFinished()){forgetChest(location);return;}
+  const history=guessHistory.map(safeChestRecord);
+  if(history.some(g=>!g))return;
+  if(!location&&history.length){location=JSON.stringify([chestOwner(),chestMapEpoch,'','','','','@open:'+chestScope(chestOwner())+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)]);currentChestLocation=location;}
+  writeActiveChest(location,history);
   const disk=diskChestLocation(location);if(!disk)return;
   try{
-   const saved=readChestHistory(disk.owner),history=guessHistory.map(safeChestRecord);
-   if(history.some(g=>!g))return;
+   const saved=readChestHistory(disk.owner);
    if(!history.length)delete saved[disk.key];
    else saved[disk.key]={day:new Date().toISOString().slice(0,10),at:Date.now(),history,order:[...chestDiscoveryOrder],suggestion:chestDiscoverySuggestion,attempt:chestDiscoveryAttempt};
    const bounded=Object.fromEntries(Object.entries(saved).sort((a,b)=>a[1].at-b[1].at).slice(-100));
@@ -3653,7 +3717,14 @@
  }
  function loadChestHistory(location){
   const disk=diskChestLocation(location);if(!disk)return null;
-  const saved=readChestHistory(disk.owner)[disk.key];if(!saved)return null;
+  const all=readChestHistory(disk.owner);
+  let saved=all[disk.key];
+  if(!saved){
+   const [map,creator,coords,id]=JSON.parse(disk.key);
+   const matches=Object.entries(all).filter(([k])=>{try{const [m,c,p,i]=JSON.parse(k);return (id&&!id.startsWith('@open:')&&i===id&&m===map)||(!id&&!i&&p===coords&&m===map&&(!creator||!c||creator===c));}catch(_){return false;}});
+   if(matches.length===1)saved=matches[0][1];
+  }
+  if(!saved)return null;
   const history=saved.history.map(safeChestRecord);
   if(history.some(g=>!g)||history.some(g=>g.feedback.every(f=>f==='green'))||!Array.isArray(saved.order)||saved.order.length!==9||new Set(saved.order).size!==9||!saved.order.every(d=>Number.isInteger(d)&&d>=1&&d<=9))return null;
   return {history,order:saved.order,suggestion:validChestCode(saved.suggestion)?saved.suggestion:null,attempt:Number.isInteger(saved.attempt)?saved.attempt:-1,pending:null,fromDisk:true};
@@ -3668,12 +3739,25 @@
  }
  function restoreChest(location,node){
   let memory=location&&unfinishedChests.get(location);if(memory&&memory.day!==new Date().toISOString().slice(0,10)){unfinishedChests.delete(location);memory=null;}
-  const saved=location&&(memory||loadChestHistory(location));if(!saved)return false;
+  let saved=location&&(memory||loadChestHistory(location));
+  const journal=!chestEntryJournalUsed?readActiveChest():null;
+  // A same-tab refresh can mount the chest before coordinates or active map
+  // are visible. The journal is consumed only once; a native Leave clears it.
+  if(!saved&&journal&&chestMapCompatible(location,journal.location)){
+   const live=location&&JSON.parse(location),prior=JSON.parse(journal.location);
+   if(!live||!live[3]||!prior[3]||live[3]===prior[3]||(!readChestMapContext()?.coords&&!chestNativePosition)){
+    const history=journal.history?.map(safeChestRecord);
+    if(history?.length&&history.every(Boolean)&&Array.isArray(journal.order)&&journal.order.length===9){
+     saved={...journal,history,pending:null,fromDisk:true};location=journal.location;currentChestLocation=location;
+    }
+   }
+  }
+  if(!saved){if(location)chestEntryJournalUsed=true;return false;}
   const snap=chestSnapshot(node);
   // A full allotment indicates a fresh native chest, even at the same tile.
   // Refuse a conflicting attempt count rather than merge different chests.
   if(snap.count==null){chestRestoreWaiting=true;return false;}
-  chestRestoreWaiting=false;
+  chestRestoreWaiting=false;chestEntryJournalUsed=true;
   // A click awaiting acceptance may have been saved immediately before reload.
   // If Torn confirms it was not consumed, discard only that pending row.
   if((saved.history.at(-1)?.pending||!saved.history.at(-1)?.feedback.every(Boolean))&&snap.count===5-saved.history.length){saved.history.pop();saved.pending=null;}
@@ -3693,7 +3777,7 @@
   return true;
  }
  function leaveChest(){
-  if(!chestRestoreWaiting)rememberChest();showInlineChest(false);autoChestSeen=false;autoChestNode=null;nativePending=null;currentChestLocation=null;chestRestoreWaiting=false;
+  if(!chestRestoreWaiting)rememberChest();clearActiveChest();chestEntryJournalUsed=true;showInlineChest(false);autoChestSeen=false;autoChestNode=null;nativePending=null;currentChestLocation=null;chestNativePosition=null;chestRestoreWaiting=false;
  }
  // Snapshot the visible walking header before an ordinary player action
  // can replace it with the chest panel. No movement event is consumed.
@@ -3713,7 +3797,7 @@
   const header=table?.querySelectorAll('thead th')[cell?.cellIndex];
   const joinCell=cell&&gameRoot()?.contains(table)&&/^join$/i.test((header?.innerText||'').trim());
   if(joinCell||target&&/^(?:join|join map)$/i.test((target.getAttribute('aria-label')||target.getAttribute('title')||target.innerText||'').trim())){
-   if(autoChestSeen)leaveChest();unfinishedChests.clear();chestMapEpoch++;chestMapContext=null;currentChestLocation=null;
+   if(autoChestSeen)leaveChest();clearActiveChest();chestScope(chestOwner(),true);unfinishedChests.clear();chestMapEpoch++;chestMapContext=null;chestNativePosition=null;currentChestLocation=null;
   }
  },true);
  const NATIVE_DIGIT_SELECTOR='[class^="number___"],[class*=" number___"],[class^="digit___"],[class*=" digit___"]';
@@ -3840,13 +3924,20 @@
  // unknown assets or retry over the network). The visible tile is the clue.
  const chestArtworkCache=new Map();
  function chestCachedArtwork(raw){
-  if(typeof URL!=='function'||typeof fetch!=='function'||typeof createImageBitmap!=='function'||typeof location==='undefined')return null;
+  if(typeof URL!=='function'||typeof fetch!=='function'||typeof location==='undefined')return null;
   let url;try{url=new URL(raw,location.href);}catch(_){return null;}
   if(url.origin!==location.origin||!/^\/images\/.*(?:christmas|chest)/i.test(url.pathname)||url.search||url.hash)return null;
   if(chestArtworkCache.has(url.href))return chestArtworkCache.get(url.href);
   if(chestArtworkCache.size>=32)return null;
   chestArtworkCache.set(url.href,null);
-  fetch(url.href,{mode:'same-origin',cache:'only-if-cached',credentials:'same-origin',redirect:'error'}).then(r=>r.ok?r.blob():null).then(b=>b?createImageBitmap(b):null).then(img=>{if(img){chestArtworkCache.set(url.href,img);scheduleChestScan();}}).catch(()=>{});
+  const decode=async blob=>{
+   if(typeof createImageBitmap==='function')try{return await createImageBitmap(blob);}catch(_){}
+   // Older Android WebViews support Image + blob URLs even if ImageBitmap
+   // is absent. The blob is already cached; no network fallback is used.
+   if(typeof Image!=='function'||typeof URL.createObjectURL!=='function')return null;
+   return new Promise(resolve=>{const src=URL.createObjectURL(blob),img=new Image();img.onload=()=>{URL.revokeObjectURL(src);resolve(img);};img.onerror=()=>{URL.revokeObjectURL(src);resolve(null);};img.src=src;});
+  };
+  fetch(url.href,{mode:'same-origin',cache:'only-if-cached',credentials:'same-origin',redirect:'error'}).then(r=>r.ok?r.blob():null).then(b=>b?decode(b):null).then(img=>{if(img){chestArtworkCache.set(url.href,img);if(typeof scheduleChestScan==='function')scheduleChestScan();}}).catch(()=>{});
   return null;
  }
  function chestPixelState(data){
@@ -3865,6 +3956,22 @@
   let w=len(parts[0],bw),h=len(parts[1]||'auto',bh);if(w===null&&h===null)return [iw,ih];if(w===null)w=h*iw/ih;if(h===null)h=w*ih/iw;return [w,h];
  }
  function chestImageOffset(v,space){if(v==='left'||v==='top')return 0;if(v==='right'||v==='bottom')return space;if(v==='center')return space/2;if(/^-?[\d.]+%$/.test(v))return parseFloat(v)*space/100;if(/^-?[\d.]+px$/.test(v))return parseFloat(v);return 0;}
+ function chestCssLayers(value){
+  const out=[];let depth=0,quote='',start=0;const str=String(value||'');
+  for(let i=0;i<str.length;i++){const c=str[i];if(quote){if(c===quote&&str[i-1]!=='\\')quote='';continue;}if(c==='"'||c==="'"){quote=c;continue;}if(c==='(')depth++;if(c===')')depth--;if(c===','&&!depth){out.push(str.slice(start,i).trim());start=i+1;}}
+  out.push(str.slice(start).trim());return out;
+ }
+ function chestArtworkLayers(e,style,rect,digitRect){
+  if(!style)return [];
+  if(e.tagName==='IMG'&&e.complete&&e.naturalWidth>0)return [chestArtworkState(e,style,rect,digitRect)].filter(Boolean);
+  const images=chestCssLayers(style.backgroundImage&&style.backgroundImage!=='none'?style.backgroundImage:style.content);
+  return images.map((image,i)=>{
+   if(!/^url\(/i.test(image))return null;
+   const layer={backgroundImage:image,filter:style.filter,opacity:style.opacity};
+   for(const key of ['backgroundPosition','backgroundSize']){const values=chestCssLayers(style[key]);layer[key]=values[i%values.length];}
+   return chestArtworkState(e,layer,rect,digitRect);
+  }).filter(Boolean);
+ }
  function chestArtworkState(e,style,rect,digitRect){
   if(!style||!rect.width||!rect.height)return null;
   const image=String(style.backgroundImage&&style.backgroundImage!=='none'?style.backgroundImage:style.content||''),match=image.match(/^url\(["']?([^"')]+)["']?\)$/i);
@@ -3913,8 +4020,7 @@
     candidates.push({state,semantic:!!semantic&&semantic===state,color,paint,styles,rank:rank+(semantic===state?50:0)+(paint==='background-image'?3:paint==='background-color'?2:0)});
    }
    if(semantic)candidates.push({state:semantic,semantic:true,color:decColors[semantic],paint:null,styles:{},rank:rank+40});
-   const art=chestArtworkState(e,style,e.getBoundingClientRect(),el.getBoundingClientRect());
-   addArtwork(art,rank+1);
+   for(const art of chestArtworkLayers(e,style,e.getBoundingClientRect(),el.getBoundingClientRect()))addArtwork(art,rank+1);
 
   };
   for(let e=el,i=0;e&&e!==scope&&i<5;i++,e=e.parentElement){
@@ -3943,11 +4049,11 @@
    if(overlap<r.width*r.height*.22)continue;
    const st=getComputedStyle(layer),local=b.width<=r.width*1.35&&b.height<=r.height*2;
    if(local){add(layer,st,36,chestSemanticState(layer));for(const pseudo of ['::before','::after'])try{const ps=getComputedStyle(layer,pseudo);if(ps.content&&ps.content!=='none'&&ps.content!=='normal')add(layer,ps,38,chestSemanticState(layer));}catch(_){}}
-   else {const art=chestArtworkState(layer,st,b,r);addArtwork(art,32);}
+   else {for(const art of chestArtworkLayers(layer,st,b,r))addArtwork(art,32);}
   }
   // A shared ancestor can paint a single three-digit sprite. Sample its
   // rendered artwork per digit instead of assigning one colour to all three.
-  for(let e=el.parentElement;e;e=e.parentElement){const b=e.getBoundingClientRect();if(b.width>r.width*1.35){for(const st of [getComputedStyle(e),...['::before','::after'].map(p=>{try{return getComputedStyle(e,p);}catch(_){return null;}})]){if(!st||st.content==='none')continue;const art=chestArtworkState(e,st,b,r);addArtwork(art,31);}}if(e===scope)break;}
+  for(let e=el.parentElement;e;e=e.parentElement){const b=e.getBoundingClientRect();if(b.width>r.width*1.35){for(const st of [getComputedStyle(e),...['::before','::after'].map(p=>{try{return getComputedStyle(e,p);}catch(_){return null;}})]){if(!st||st.content==='none')continue;for(const art of chestArtworkLayers(e,st,b,r))addArtwork(art,31);}}if(e===scope)break;}
   candidates.sort((a,b)=>b.rank-a.rank);
   const best=candidates[0];if(!best)return {state:null,color:'',artworkKeys,artworkSamples};
   // Conflicting explicit result labels are not safe colour evidence.
@@ -3971,7 +4077,7 @@
  function beginChest(node){
   if(autoChestSeen&&chestFinished&&unlockControl(node)&&chestSnapshot(node).count===4){leaveChest();}
   if(autoChestSeen&&chestSessionOwner!==chestOwner()){autoChestSeen=false;currentChestLocation=null;nativePending=null;}
-  if(!autoChestSeen){autoChestSeen=true;chestSessionOwner=chestOwner();resetChest();chestRestoreWaiting=false;currentChestLocation=chestLocation(node);restoreChest(currentChestLocation,node);}
+  if(!autoChestSeen){chestLeaving=false;autoChestSeen=true;chestSessionOwner=chestOwner();resetChest();chestRestoreWaiting=false;currentChestLocation=chestLocation(node);restoreChest(currentChestLocation,node);}
   else if(!currentChestLocation||chestRestoreWaiting){
    if(!currentChestLocation)currentChestLocation=chestLocation(node);
    if(!guessHistory.length)restoreChest(currentChestLocation,node);
@@ -4004,15 +4110,27 @@
   if(typeof scheduleChestScan==='function')scheduleChestScan();
   return nativePending;
  }
- function captureNativeChestSubmission(digits){
+ function captureNativeChestSubmission(digits,body=null){
   if(!active())return null;
   const node=findVisibleComboChest();
   // Never create a combination check from a keyed chest or unrelated request.
   if(!node)return null;
   beginChest(node);
   if(!currentChestLocation){currentChestLocation=chestLocation(node);if(!guessHistory.length)restoreChest(currentChestLocation,node);}
+  // A native open action sometimes includes a stable chest id or tile.
+  const id=String(body?.chestId??body?.combinationChestId??'');
+  const coord=chestCoordinates(body?.position??body?.coordinates??body?.chestPosition);
+  if((id&&/^[a-z0-9_-]{1,120}$/i.test(id))||coord){
+   const live=readChestMapContext();if(live){
+    const next=JSON.stringify([chestOwner(),chestMapEpoch,live.name,id?'':coord,live.mapId,live.creator,id]);
+    if(next!==currentChestLocation){
+     const old=currentChestLocation;currentChestLocation=next;
+     if(!guessHistory.length)restoreChest(next,node);else {saveChestHistory(next);if(old&&diskChestLocation(old)?.key!==diskChestLocation(next)?.key)forgetChest(old,false);}
+    }
+   }
+  }
   let p=nativePending;
-  if(p?.resultObserved||p&&performance.now()-p.time>=350)p=null;
+  if(p?.resultObserved)p=null;
   if(p?.requestSeen){
    // Ignore a repeated notification of the same in-flight request.
    if(!p.resultObserved&&performance.now()-p.time<350&&(!validChestCode(digits)||digits.every((d,i)=>d===p.record.guess[i])))return p;
@@ -4035,12 +4153,22 @@
   if(!currentChestLocation){currentChestLocation=chestLocation(node);if(!guessHistory.length)restoreChest(currentChestLocation,node);}
   // Failed/late cache-only artwork decodes can be retried on explicit refresh.
   for(const [key,image] of chestArtworkCache)if(!image)chestArtworkCache.delete(key);
+  if(!nativePending&&guessHistory.length){
+   const last=guessHistory.at(-1),snap=chestSnapshot(node);
+   if(!last.feedback.every(Boolean)&&snap.count===4-guessHistory.length&&snap.digits.every((d,i)=>d===last.guess[i]))nativePending={record:last,before:{count:snap.count+1,colors:[]},time:performance.now(),resultObserved:false,recovery:true,requestSeen:true};
+  }
+  if(nativePending&&!nativePending.resultObserved){nativePending.recovery=true;nativePending.candidateKey='';nativePending.partialKey='';nativePending.time=performance.now();}
   syncNativeChest(node);
   chestHintCacheKey=null;
   recomputeChestCodes();updateChest();
   if(typeof scheduleChestScan==='function')scheduleChestScan();
  }
  document.addEventListener('click',logNativeUnlock,true);
+ document.addEventListener('click',e=>{
+  if(!e.isTrusted||!autoChestSeen||!active())return;
+  const target=e.target?.closest?.('button,[role="button"],a');
+  if(target&&/^leave(?: the chest)?$/i.test(String(target.innerText||target.getAttribute('aria-label')||'').trim())&&autoChestNode?.contains(target)){chestLeaving=true;rememberChest();clearActiveChest();chestEntryJournalUsed=true;}
+ },true);
  function readSubmittedChestDigits(body){
   let data;try{data=typeof body==='string'?JSON.parse(body):body instanceof URLSearchParams?fromEntries(body):body;}catch(_){try{const params=new URLSearchParams(body);data=fromEntries(params);for(const key of ['combination','code','digits','numbers','guess','combination[]','numbers[]'])if(params.getAll(key).length===3)data[key]=params.getAll(key);}catch(_){}}
   if(!data||typeof data!=='object')return null;
@@ -4068,18 +4196,28 @@
  function readChestResultFeedback(data){
   // Never decode solution/code/combination fields, numeric status values or
   // a response to anything except the player's already submitted attempt.
-  for(const source of [data,data?.result,data?.data,data?.data?.result]){
+  for(const source of [data,data?.result,data?.data,data?.data?.result,data?.combinationResult,data?.result?.feedback,data?.data?.feedback]){
    if(!source||typeof source!=='object')continue;
-   for(const field of ['feedback','colors','colours','digitColors','digitColours','numberColors','numberColours']){
-    const raw=source[field];if(!Array.isArray(raw)||raw.length!==3)continue;
-    const out=raw.map(x=>{const v=typeof x==='string'?x:x?.color??x?.colour??x?.feedback;return typeof v==='string'&&/^(red|green|orange|yellow)$/i.test(v.trim())?(v.trim().toLowerCase()==='yellow'?'orange':v.trim().toLowerCase()):null;});
+   for(const field of ['feedback','colors','colours','digitColors','digitColours','numberColors','numberColours','result','checks','combinationResult']){
+    const raw=Array.isArray(source)&&field==='feedback'?source:source[field];if(!Array.isArray(raw)||raw.length!==3)continue;
+    const out=raw.map(x=>{
+     const v=typeof x==='string'?x:x?.color??x?.colour??x?.feedback??x?.state;
+     if(typeof v==='string'&&/^(red|green|orange|yellow)$/i.test(v.trim()))return v.trim().toLowerCase()==='yellow'?'orange':v.trim().toLowerCase();
+     if(x&&typeof x==='object'&&typeof x.correctPosition==='boolean'&&typeof x.correctNumber==='boolean')return x.correctPosition&&x.correctNumber?'green':!x.correctPosition&&x.correctNumber?'orange':!x.correctPosition&&!x.correctNumber?'red':null;
+     return null;
+    });
     if(out.every(Boolean))return out;
    }
   }
   return null;
  }
  function recomputeChestCodes(){
-  chestCodes=allChestCodes().filter(code=>guessHistory.every(rec=>!validChestCode(rec.guess)||!rec.feedback.every(f=>f==='red'||f==='orange'||f==='green')||codeFeedback(code,rec.guess).every((f,i)=>f===rec.feedback[i])));
+  chestCodes=allChestCodes().filter(code=>guessHistory.every(rec=>!validChestCode(rec.guess)||codeFeedback(code,rec.guess).every((f,i)=>!rec.feedback[i]||f===rec.feedback[i])));
+  if(chestCodes.length)for(const rec of guessHistory){
+   if(!validChestCode(rec.guess)||rec.pending||rec.feedback.every(Boolean))continue;
+   const expected=codeFeedback(chestCodes[0],rec.guess);
+   for(let i=0;i<3;i++)if(!rec.feedback[i]&&chestCodes.every(c=>codeFeedback(c,rec.guess)[i]===expected[i])){rec.feedback[i]=expected[i];rec.inferred=true;}
+  }
   setChestNote(chestCodes.length?'':'The observed clues conflict; no code can be recommended reliably.');
  }
  function nativeFeedbackVisual(v,c){
@@ -4138,7 +4276,12 @@
   const candidates=chestCodes.filter(code=>codeFeedback(code,p.record.guess).every((state,i)=>!fresh[i]||fresh[i].state===state));
   if(!candidates.length)return false;
   const expected=codeFeedback(candidates[0],p.record.guess);
-  if(!candidates.every(code=>codeFeedback(code,p.record.guess).every((state,i)=>state===expected[i])))return false;
+  if(!candidates.every(code=>codeFeedback(code,p.record.guess).every((state,i)=>state===expected[i]))){
+   let changed=false;
+   for(let i=0;i<3;i++)if(fresh[i]&&!p.record.feedback[i]){p.record.feedback[i]=fresh[i].state;(p.record.visuals||=[])[i]=nativeFeedbackVisual(snap.visuals[i],fresh[i]);changed=true;}
+   if(changed){recomputeChestCodes();updateChest();saveChestHistory(currentChestLocation);}
+   return false;
+  }
   p.record.inferred=true;
   commitChestResult(p,expected.map((state,i)=>fresh[i]||{state,color:decColors[state]}),snap.visuals);
   return true;
@@ -4146,17 +4289,17 @@
  function syncNativeChest(node){
   const p=nativePending;if(!p)return;
   const now=performance.now(),snap=chestSnapshot(node);
+  const consumed=snap?.count!=null&&p.before?.count!=null&&snap.count<p.before.count;
   if(snap){
    if(snap.count===0){chestFinished=true;forgetChest(currentChestLocation);}
    if(snap.disabled)p.sawDisabled=true;
-   const consumed=snap.count!==null&&p.before?.count!=null&&snap.count<p.before.count;
    const settled=consumed||(p.sawDisabled&&!snap.disabled);
    if(!validChestCode(p.record.guess)&&validChestCode(snap.digits)&&settled&&snap.colors.every(c=>c.state)){
     p.record.guess=[...snap.digits];p.record.visuals=snap.visuals;updateChest();
    }
    const same=validChestCode(p.record.guess)&&snap.digits.every((d,i)=>d===p.record.guess[i]);
    const complete=snap.colors.every(c=>c.state);
-   if(same&&settled&&!p.resultObserved&&p.visibleFeedback&&(!complete||snap.colors.some(c=>!c.state))&&snap.colors.every((c,i)=>!c.state||c.state===p.visibleFeedback[i])){
+   if(settled&&!p.resultObserved&&p.visibleFeedback&&(!same||!complete||snap.colors.some(c=>!c.state)||snap.colors.some((c,i)=>c.state!==p.visibleFeedback[i]))){
     // Only explicit per-digit result colours returned by the player's own
     // completed Unlock action, after Torn displays that consumed attempt.
     commitChestResult(p,p.visibleFeedback.map(state=>({state,color:decColors[state]})),snap.visuals);return;
@@ -4195,15 +4338,18 @@
   // Keep trying while this attempt is active, then retain an unconfirmed
   // history row if Torn never exposes readable feedback.
   if(!p.resultObserved&&snap&&typeof runtime!=='undefined'){runtime.chestClue=snap.digits.join('')+' · '+snap.colors.map(c=>c.state||'?').join('/')+' · '+snap.colors.map(c=>c.artworkKeys?.length||0).join('/')+' rendered art layers · '+snap.visuals.map(v=>String(v.className||'').slice(0,80)).join(' / ');}
-  if(p.record.pending&&now-p.time>12000){
-   p.record.pending=false;setChestNote('Native result not readable yet. Waiting for Torn feedback; no colours have been guessed.');updateChest();if(snap?.count===4-guessHistory.length)saveChestHistory(currentChestLocation);
+  if(p.record.pending&&now-p.time>2500&&consumed){
+   p.record.pending=false;recomputeChestCodes();updateChest();saveChestHistory(currentChestLocation);
+   setChestNote('Rechecking missing colours from the displayed result. Unchecked digits can still be tested.');
+  }else if(p.record.pending&&now-p.time>12000){
+   p.record.pending=false;updateChest();setChestNote('Rechecking native result. Refresh rereads it without spending an attempt.');saveChestHistory(currentChestLocation);
   }
  }
  function updateAutoChest(){
   if(!visualPageActive())return;
   const current=findVisibleComboChest();
   if(current){beginChest(current);if(nativePending&&/successfully opened the chest/i.test(current.innerText||''))markChestUnlocked(nativePending);else syncNativeChest(current);return;}
-  if(!autoChestSeen){captureChestMapContext();showInlineChest(false);return;}
+  if(!autoChestSeen){if(captureChestMapContext()&&readActiveChest()){clearActiveChest();chestEntryJournalUsed=true;}showInlineChest(false);return;}
   if(!chestMissingAt)chestMissingAt=performance.now();
   const terminalText=gameRoot()?.innerText||'';
   if(/(?:no (?:more )?attempts? (?:remaining|left)|0\s+attempts?\s+(?:remaining|left)|(?:chest|lock) (?:has been |is )?(?:destroyed|broken)|(?:failed|unable) to (?:open|unlock) the chest[^.]*no (?:more )?attempts)/i.test(terminalText)){chestFinished=true;forgetChest(currentChestLocation);}
@@ -5882,7 +6028,7 @@
   let requestUrl='';const first=args[0];
   requestUrl=typeof first==='string'?first:(first?.url||'');
   if(/q=openChest(?:&|$)/i.test(requestUrl))request.chestLabel=gameRoot()?.querySelector('.status-title')?.textContent||'';
-  const submittedChest=/christmas_town\.php\?[^#]*\bq=openChest(?:&|$)/i.test(requestUrl)?captureNativeChestSubmission(readSubmittedChestDigits(args[1]?.body)||readSubmittedChestDigits(requestUrl.split('?')[1]||'')):null;
+  const submittedChest=/christmas_town\.php\?[^#]*\bq=openChest(?:&|$)/i.test(requestUrl)?captureNativeChestSubmission(readSubmittedChestDigits(args[1]?.body)||readSubmittedChestDigits(requestUrl.split('?')[1]||''),request.body):null;
   if(/christmas_town\.php\?q=/.test(requestUrl)&&responsePromise&&typeof responsePromise.then==='function'){
    responsePromise.then(response=>{
     if(!active()||!response?.ok||typeof response.clone!=='function')return;
@@ -5891,6 +6037,7 @@
     let copy;try{copy=response.clone();}catch(_){return;}
     setTimeout(()=>{if(!active())return;copy.json().then(data=>{
      if(active()){
+      safeTask('Chest location',()=>receiveChestMapContext(requestUrl,data,request));
       if(submittedChest&&data?.status==='success')safeTask('Chest response',()=>markChestUnlocked(submittedChest));
       if(submittedChest&&submittedChest===nativePending){submittedChest.visibleFeedback=readChestResultFeedback(data);scheduleChestScan();}
       safeTask('Daily checklist response',()=>captureDailyResponse(requestUrl,data,request));
