@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      2.3.3
+// @version      2.3.4
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -14,7 +14,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='2.3.3',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='2.3.4',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -1032,7 +1032,7 @@
  <p class="cti-muted"><strong>Why add a key?</strong> NorthStar can check its inventory against your official Torn activity logs to recover missed rewards, correct quantities and remove duplicates. It also updates official item market values and available artwork references in the same catalog sync.</p>
  <a id="${ID}-log-create-key" class="cti-create-key" href="https://www.torn.com/preferences.php#tab=api?step=addNewKey&amp;title=Christmas%20Town%20NorthStar&amp;user=log&amp;logIds=210&amp;torn=items" target="_blank" rel="noopener noreferrer">Create custom API key &#8599;</a><p class="cti-muted">This opens Torn's key creation page requesting Christmas Town activity logs (user &rarr; log, category 210) and public item data (torn &rarr; items, including prices and available image references). This is the only item permission required; key ownership is verified through Torn's key info endpoint. Review the permissions, copy the generated key below and select Save Key. A full-access key is not needed. <a href="https://www.torn.com/api.html" target="_blank" rel="noopener noreferrer">Manual key builder</a></p>
  <label>API key <input id="${ID}-log-key" type="password" autocomplete="off" spellcheck="false" maxlength="64" placeholder="Enter your own API key"><button type="button" id="${ID}-log-save-key">Save Key</button><button type="button" id="${ID}-log-forget-key">Forget Key</button></label><div id="${ID}-log-key-state" class="cti-muted" role="status" aria-live="polite"></div>
- <p class="cti-muted"><strong>On-demand log updates:</strong> With a saved key, logs are checked when you open Inventory or load/reload Christmas Town on PC or PDA. Saving a key also starts a check. There are no scheduled log scans, and confirmed pickups update the local inventory without making log requests. Multiple triggers during the same scan are combined. An ongoing scan waits for the visible page to return instead of stopping on a temporary background switch. Actual Torn API rate-limit cooldowns still apply. Price lookups use cached data and rate limits. Each device uses its own saved key and storage. Use the Event year selector in Inventory to view and scan only that year. 2025 and 2026 rewards and totals are separate; other years are never replaced by a scan. Scans cover December 19 at 09:00 TCT through December 31 at 17:00 TCT of the selected year, or the current time if it is ongoing. Historical availability depends on Torn. Bucks, coupons and bonuses always show the live game. Fully verified results replace unconfirmed rewards in that period; history outside that period is retained. Incomplete or unrecognised results leave the inventory unchanged.</p>
+ <p class="cti-muted"><strong>Automatic log updates:</strong> A saved key enables a 20-minute scan when Inventory opens or Christmas Town loads, a debounced 5-minute scan after confirmed rewards, and a full current-event reconciliation every two hours while Christmas Town is visible. Saving a key or choosing a historical year requests a full scan. Requests are queued, not overlapped; API rate cooldowns apply. Recent checks merge returned rewards; complete full scans reconcile the event. Each year is isolated (December 19 09:00 to December 31 17:00 TCT). Historical availability depends on Torn. Incomplete scans retain existing inventory.</p>
  <details class="cti-log-refresh"><summary>Christmas Town log types checked</summary><div class="cti-muted">Chest open (legacy), coupon exchange, coupon receive, find item, find key, hat, items, money, ornament, pot deposit item, purchase item, purchase ornament, and reward (legacy). Confirmed key finds count separately in the Keys card. Gift-shop ornament and item purchases count towards Christmas Bucks spent, without counting ornaments as market items. Currency, keys, hats, ornaments and outgoing pot deposits are not counted as market-valued item rewards.</div></details>
  <p class="cti-muted"><strong>Privacy:</strong> Your key is stored locally for your Torn account, unencrypted, and sent only to Torn. Select Forget Key at any time to stop log syncing and use cached official price estimates. Live reward tracking stays enabled.</p>
  <div id="${ID}-log-progress" role="status" aria-live="polite"></div>
@@ -1665,9 +1665,9 @@
  });
  let rewardRefreshTimer=null;
  function refreshAfterReward(){
-  // Confirmed pickups update the local ledger and prices, never the log endpoint.
+  // Confirmed pickups remain local immediately; debounce the official recent-log check.
   if(rewardRefreshTimer!==null)clearTimeout(rewardRefreshTimer);
-  rewardRefreshTimer=setTimeout(()=>{rewardRefreshTimer=null;void maybeRefreshCatalog();},1000);
+  const owner=accountId;rewardRefreshTimer=setTimeout(()=>{rewardRefreshTimer=null;if(!ledgerAccountMatches(owner))return;void maybeRefreshCatalog();requestLogSync("reward",new Date().getUTCFullYear());},1000);
  }
  function refreshInventoryOnOpen(){
   refreshIdentity();
@@ -1676,8 +1676,8 @@
   return inventoryResult(()=>inventoryAccess(owner,()=>({})),()=>{
    if(!ledgerAccountMatches(owner))return;
    refreshCatalogFromLocal();renderLedger();catalogStatus();loadOrnaments();readNativeOrnaments();syncSavedLogKey();
-   void maybeSyncLogs();void maybeRefreshCatalog();
-  },e=>{reportInventoryStorage(e);void maybeSyncLogs();});
+   requestLogSync("recent",new Date().getUTCFullYear());void maybeRefreshCatalog();
+  },e=>{reportInventoryStorage(e);requestLogSync("recent",new Date().getUTCFullYear());});
  }
  
  // Local, read-only inventory report. Clone only the drawer, never the page or storage.
@@ -1747,7 +1747,7 @@
   catalogStatus();void maybeRefreshCatalog();
   if(!accountId)message('Cannot verify your current Torn account from #torn-user. Inventory capture disabled.',true);
   else message('Using the logged-in Torn account ['+accountId+'].');
-  if(runtime.ready)tryPageLoadLogSync();
+  if(runtime.ready){pageLoadLogPending=true;tryPageLoadLogSync();}
  }
  refreshIdentity();
  setInterval(()=>safeTask('Account',refreshIdentity),2500);
@@ -2300,7 +2300,7 @@
  <dl>
  <dt>Event year &amp; totals</dt><dd>Select the year to view that event's reward items, chests, keys, Bucks spent and market estimates. Live Bucks, exchange coupons and ornament bonuses reflect the current game when known, not that historical year.</dd>
  <dt>Items found &amp; Ornaments</dt><dd>Expand the dropdowns to view quantities, artwork, item IDs and prices or owned ornaments and their bonuses. Sort items and use known item IDs to open Torn's Item Market. Inventory opening reloads saved data; missing artwork can load on opening.</dd>
- <dt>Optional API | Recommended</dt><dd>Live reward tracking works without a key. Create a custom key with Christmas Town log and Torn items access, then Save Key. NorthStar reconciles verified logs for the selected event year on page load, Inventory opening or year changes; there is no scheduled log scan. Incomplete scans retain existing history. An accepted key also enables official item price updates. Without a key only cached official prices are shown; other items are Unpriced. Market values are estimates, and Average Item Value uses priced quantities only.</dd>
+ <dt>Optional API | Recommended</dt><dd>Live reward tracking works without a key. Create a custom key with Christmas Town log and Torn items access, then Save Key. NorthStar checks the last 20 minutes on Inventory opening, the last 5 minutes after confirmed rewards, and the full current event every two hours while Christmas Town is visible. Historical year changes request a separate full scan. Incomplete scans retain existing history. An accepted key also enables official item price updates. Without a key only cached official prices are shown; other items are Unpriced. Market values are estimates, and Average Item Value uses priced quantities only.</dd>
  <dt>Privacy &amp; export</dt><dd>Reward records and your saved key are local to this browser and separated by account. The key is stored unencrypted and sent only to Torn's API. Forget Key stops log sync; manual helpers and live tracking stay available. Export Inventory HTML saves a read-only report without the API section or key. It is not an importable backup.</dd>
  </dl>
  </section>
@@ -2492,7 +2492,7 @@
   const current=new Map(rawClaims);
   if(dailyTextOwner!==key||!dailyVisibleClaims){dailyTextOwner=key;dailyVisibleClaims=current;return;}
   const evidence=[];for(const [raw,task] of current)if(!dailyVisibleClaims.has(raw))evidence.push({task});
-  dailyVisibleClaims=current;if(evidence.length)recordDaily(owner,evidence,now);
+  dailyVisibleClaims=current;if(evidence.length){recordDaily(owner,evidence,now);if(typeof requestLogSync==='function')requestLogSync('reward',new Date().getUTCFullYear());}
  }
  function dailyResponseEvidence(url,data,request,rememberedGame){
   if(!data||typeof data!=='object'||data.error||data.success===false||/^(?:error|fail|failed|failure|denied|invalid|lost)$/.test(String(data.status||'').toLowerCase()))return [];
@@ -2517,7 +2517,7 @@
    dailyNativeGame=dailyGame(request.body?.gameType);dailyNativeOwner=owner+'|'+dailyDay();
   }
   const evidence=dailyResponseEvidence(url,data,request,dailyNativeOwner===owner+'|'+dailyDay()?dailyNativeGame:'');
-  if(evidence.length)recordDaily(owner,evidence);
+  if(evidence.length){recordDaily(owner,evidence);if(typeof requestLogSync==='function')requestLogSync('reward',new Date().getUTCFullYear());}
  }
  function renderDailyChecklist(){
   if(!active())return;
@@ -2668,7 +2668,7 @@
    el.addEventListener('input',update);el.addEventListener('change',update);continue;
   }
   if(el.type==='checkbox')el.checked=!!townPrefs[key];else el.value=townPrefs[key];
-  el.addEventListener('change',()=>{if(key==='dpadStyle'){if(!dpadStyles.includes(el.value))return;releaseDirection();finishDpadDrag();}townPrefs[key]=el.type==='checkbox'?el.checked:el.value;saveTools();updateTownAppearance(key==='clearMapShading'||key==='wideMap');if(key==='wideMap')updateMapButton();if(key==='dailyChecklist'){syncHelperSlot();if(townPrefs.dailyChecklist&&readSavedLogKey(dailyOwner()))void maybeSyncLogs();}if(['wordHints','hangmanHints','typoHints','garlandHints','clawHints'].includes(key)){if(key==='wordHints')updateWordHint();if(key==='hangmanHints')updateHangHint();refreshMiniGame();}});
+  el.addEventListener('change',()=>{if(key==='dpadStyle'){if(!dpadStyles.includes(el.value))return;releaseDirection();finishDpadDrag();}townPrefs[key]=el.type==='checkbox'?el.checked:el.value;saveTools();updateTownAppearance(key==='clearMapShading'||key==='wideMap');if(key==='wideMap')updateMapButton();if(key==='dailyChecklist'){syncHelperSlot();if(townPrefs.dailyChecklist&&readSavedLogKey(dailyOwner()))requestLogSync('full',new Date().getUTCFullYear());}if(['wordHints','hangmanHints','typoHints','garlandHints','clawHints'].includes(key)){if(key==='wordHints')updateWordHint();if(key==='hangmanHints')updateHangHint();refreshMiniGame();}});
  }
  applyCompassAppearance();
  const modeBoxes=[...town.querySelectorAll('[data-dpad-mode]')];
@@ -5782,7 +5782,11 @@
   const paidClaim=[data.message,data.text,trigger?.message].map(christmasRewardClaim).find(c=>c?.type==='Christmas Bucks purchase');
   const cost=kind==='Christmas Bucks purchase'&&purchaseRoute&&success?bucksCost(data,false,paidClaim?.bucks):{value:0};
   const spend=cost.value>0?spendMarker(cost.value):null;
-  if(!combined.size&&!spend)return;
+  if(!combined.size&&!spend){
+   const claim=[data.message,data.text,trigger?.message,cell?.message].map(christmasRewardClaim).find(c=>c&&nonItemRewardText(c.body));
+   if(claim&&typeof requestLogSync==='function')requestLogSync('reward',new Date().getUTCFullYear());
+   return;
+  }
   const serverId=String(data.transactionId??data.rewardId??cell?.rewardId??trigger?.rewardId??'');
   const transaction=/^[a-z0-9_-]{1,120}$/i.test(serverId)?'server:'+serverId:'request:'+request.token;
   if(!request.token)return;
@@ -5841,12 +5845,13 @@
   }
  };
  // Optional automatic, read-only reconciliation; key acceptance is explicit and account scoped.
- let logBusy=false,logSyncQueued=false,logRejectedAccount='',logRejectedKey='',pageLoadLogPending=true;
+ let logBusy=false,logRejectedAccount='',logRejectedKey='',pageLoadLogPending=true;
  const LOG_PAGE_DELAY=2000,LOG_LEASE=90*1000;
- function logPageVisible(){return active();}
+ function logPageVisible(){return onRoute()&&!runtime.suspended&&!document.hidden&&document.visibilityState!=='hidden';}
  function tryPageLoadLogSync(){
   if(!pageLoadLogPending||!runtime.ready||!logPageVisible()||!accountValid(accountId)||identityFromPage()?.id!==accountId)return;
-  pageLoadLogPending=false;void maybeSyncLogs();
+  pageLoadLogPending=false;const year=new Date().getUTCFullYear();const meta=readLogSyncMeta(accountId);
+  requestLogSync(!meta.fullSuccess?.[year]||Date.now()-Number(meta.fullSuccess[year])>=7200000?'full':'recent',year);
  }
  const logStatus=(s)=>{try{const el=$('log-progress');if(el)el.textContent=s;}catch(_){}};
  async function apiLogRequest(path,params,key,version=2,requestGuard=()=>{}){
@@ -5935,7 +5940,7 @@
    localStorage.setItem(LOG_KEY_ROOT+account,key);
    logRejectedAccount='';logRejectedKey='';
    field.value=key;syncSavedLogKey(false);syncHelperSlot();priceModeChanged();status.textContent='Key accepted. Automatic log sync, official item values and available artwork references enabled.';
-   void maybeSyncLogs(changed,info);
+   requestLogSync("full",selectedLogYear(),info);
    void maybeRefreshOfficialCatalog(info);
   }catch(e){if(identityFromPage()?.id===account&&accountId===account)status.textContent=String(e?.message||'Unable to save key.').split(key).join('[KEY]').replace(/https?:\/\/\S+/g,'[URL]').slice(0,180);}
   finally{if(identityFromPage()?.id===account&&accountId===account)button.disabled=false;}
@@ -6132,6 +6137,50 @@
   const total=newRows.filter(r=>!isKey(r)&&!isSpendMarker(r)).reduce((n,r)=>n+r.qty,0);
   return {entries:combined,previous:replaced.filter(r=>!isKey(r)&&!isSpendMarker(r)).reduce((n,r)=>n+r.qty,0),confirmed:total,net:total};
  }
+ // Recent scans merge instead of treating a briefly delayed Torn log as a deletion.
+ function mergeRecentLogInventory(old,confirmed,from,to,keys=[],spend=[]){
+  const validated=rebuildLogInventory([],confirmed,from,to,keys,spend);
+  if(!validated)return null;
+  const fresh=validated.entries,byId=new Map(fresh.map(r=>[r.id,r]));
+  const identity=r=>isSpendMarker(r)?'spend:'+r.bucks:!r.itemId&&!r.name?'key:'+r.type:'item:'+String(r.itemId||'');
+  const name=r=>String(r.name||'').trim().toLowerCase();
+  const same=(a,b)=>a.type===b.type&&a.qty===b.qty&&(!isSpendMarker(a)||a.bucks===b.bucks)&&
+   (identity(a)===identity(b)&&!!(a.itemId||!a.name)||!a.itemId&&!!name(a)&&name(a)===name(b));
+  const used=new Set(),rows=[];
+  // A log already committed can still match a late local capture; each grants at most one match.
+  const local=old.filter(r=>!/^auto:log:/.test(r.id)&&!isOrnamentCount(r.name));
+  const matches=[];
+  for(const r of local){
+   const ts=Date.parse(r.date);
+   if(ts<from*1000||ts>to*1000+999)continue;
+   for(const f of fresh){
+    const distance=Math.abs(ts-Date.parse(f.date));
+    if(distance<=90000&&same(r,f))matches.push({r,f,distance});
+   }
+  }
+  matches.sort((a,b)=>a.distance-b.distance);
+  const matched=new Set();
+  for(const m of matches)if(!matched.has(m.r.id)&&!used.has(m.f.id)){matched.add(m.r.id);used.add(m.f.id);}
+  // A purchase log can carry its cost on an item row rather than a separate spend marker.
+  // Match the local cost independently of the item, without double-matching one official cost.
+  const usedCosts=new Set(fresh.filter(r=>isSpendMarker(r)&&used.has(r.id)).map(r=>r.id)),costMatches=[];
+  for(const r of local)if(isSpendMarker(r)&&!matched.has(r.id)&&Date.parse(r.date)>=from*1000&&Date.parse(r.date)<=to*1000+999){
+   for(const f of fresh)if(f.bucks===r.bucks&&f.type===r.type){
+    const distance=Math.abs(Date.parse(r.date)-Date.parse(f.date));if(distance<=90000)costMatches.push({r,f,distance});
+   }
+  }
+  costMatches.sort((a,b)=>a.distance-b.distance);
+  for(const m of costMatches)if(!matched.has(m.r.id)&&!usedCosts.has(m.f.id)){matched.add(m.r.id);usedCosts.add(m.f.id);}
+  for(const r of old)if(!byId.has(r.id)&&!matched.has(r.id))rows.push(r);
+  rows.push(...fresh);
+  if(rows.length>10000)return null;
+  return {...validated,entries:rows,unconfirmed:rows.filter(r=>/^auto:(?!log:)/.test(r.id)&&Date.parse(r.date)>=from*1000&&Date.parse(r.date)<=to*1000+999).length};
+ }
+ function scopedLogBounds(year,now,mode){
+  const event=decemberBounds(year,now);if(!event||mode==='full')return event;
+  const from=Math.max(event.from,Math.floor(now/1000)-(mode==='reward'?300:1200));
+  return from<=event.to?{from,to:event.to}:null;
+ }
  function priceModeChanged(){
   catalogError='';refreshCatalogFromLocal();renderLedger();catalogStatus();
   // Saving and forgetting a key invoke the appropriate independent price scheduler.
@@ -6253,6 +6302,7 @@
   const selected=selectedLogYear(),audit=meta?.audit&&new Date(meta.audit.from*1000).getUTCFullYear()===selected?meta.audit:null,attempt=meta?.attempt&&(meta.attempt.year??(meta.audit?new Date(meta.audit.from*1000).getUTCFullYear():new Date(meta.attempt.at).getUTCFullYear()))===selected?meta.attempt:null;
   const lines=[];
   if(Number(meta?.through)>0&&new Date(meta.through*1000).getUTCFullYear()===selected)lines.push('Last verified through: '+stamp(meta.through));
+  if(meta?.fullSuccess?.[selected])lines.push('Last full event scan: '+stamp(meta.fullSuccess[selected]/1000));
   if(meta?.recovery)lines.push(meta.recovery);
   if(Number(meta?.rateUntil)>Date.now())lines.push('Torn API rate cooldown until '+stamp(meta.rateUntil/1000)+(meta.rateSource?' ('+meta.rateSource+')':''));
   if(attempt){lines.push('Last attempt: '+stamp(attempt.at/1000)+' · '+attempt.phase+' · '+(attempt.pages||0)+' page(s)'+(attempt.logRequests!==undefined?' · '+attempt.logRequests+' log request(s)':'')+(attempt.previousPhase?' · stopped at '+attempt.previousPhase:''));if(attempt.error)lines.push(attempt.error);}
@@ -6277,11 +6327,11 @@
   section.addEventListener('toggle',()=>{try{localStorage.setItem(LOG_DROPDOWN_KEY,section.open?'open':'closed');}catch(_){}});
  }
  function autoLogError(e){return !!e?.keyRejected||[1,2,10,13,16,18].includes(e?.apiCode);}
- async function maybeSyncLogs(force=false,acceptedInfo=null){
-  // Called only by an explicit Inventory opening, initial page load or Save Key. No periodic scan.
-  if(logBusy){if(force){logSyncQueued=true;activeLogLease?.wake?.();}return;}
-  const scanTime=Date.now(),year=selectedLogYear(),account=identityFromPage()?.id||'',bounds=decemberBounds(year,scanTime);
-  $('log-from').value=String(year);
+ async function maybeSyncLogs(force=false,acceptedInfo=null,mode='full',requestedYear=selectedLogYear()){
+  // All production triggers use the single-flight scheduler.
+  if(logBusy)return 'retry';
+  const scanTime=Date.now(),year=requestedYear,account=identityFromPage()?.id||'',bounds=scopedLogBounds(year,scanTime,mode);
+  $('log-from').value=String(selectedLogYear());
   if(!accountValid(account)||account!==accountId){renderLogAudit(null);logSyncSummary('Waiting for account');return;}
   const key=readSavedLogKey(account);
   if(!key){renderLogAudit(null);logSyncSummary('Live tracking only');logStatus('No API key needed for live tracking; fresh official prices require a saved key.');return;}
@@ -6289,14 +6339,14 @@
   if(!bounds){logSyncSummary('Outside event');logStatus('The selected event scan starts December 19 at 09:00 TCT.');return;}
   if(!logPageVisible()){logSyncSummary('Open Inventory on a visible Christmas Town page to sync');return;}
   let meta=readLogSyncMeta(account);const end=Date.UTC(year,11,31,17)/1000;
-  if(meta.token&&Number(meta.leaseUntil)>scanTime){renderLogAudit(meta);logSyncSummary('Sync in progress');logStatus('A log scan is already running on this browser.');return;}
+  if(meta.token&&Number(meta.leaseUntil)>scanTime){renderLogAudit(meta);logSyncSummary('Sync in progress');logStatus('A log scan is already running on this browser.');return 'retry';}
   if(meta.token){meta=interruptedLogMeta(meta,'Previous log scan did not finish. Inventory unchanged.');try{localStorage.setItem(LOG_SYNC_ROOT+account,JSON.stringify(meta));}catch(_){}}
   meta=recoverLogSchedule(account,meta,scanTime);
 
   renderLogAudit(meta);
-  if(Number(meta.rateUntil)>scanTime){logSyncSummary('Torn API rate cooldown');logStatus('Torn API rate cooldown until '+new Date(Number(meta.rateUntil)).toLocaleString()+'. Reopen Inventory or refresh the page after the cooldown. Last verified inventory retained.');return;}
+  if(Number(meta.rateUntil)>scanTime){logSyncSummary('Torn API rate cooldown');logStatus('Torn API rate cooldown until '+new Date(Number(meta.rateUntil)).toLocaleString()+'. Queued checks resume after the cooldown. Last verified inventory retained.');return;}
   const token=String(scanTime)+':'+Math.random().toString(36).slice(2),epoch=logSyncEpoch;
-  const lease={...meta,scheduleVersion:4,token,leaseUntil:scanTime+LOG_LEASE,attempt:{at:scanTime,year,phase:'Starting',pages:0,logRequests:0,error:''}};
+  const lease={...meta,scheduleVersion:4,token,leaseUntil:scanTime+LOG_LEASE,attempt:{at:scanTime,year,phase:'Starting',mode,pages:0,logRequests:0,error:''}};
   try{if(!writeLogSyncMeta(account,lease))throw Error('Storage unavailable');if(readLogSyncMeta(account).token!==token)return;}
   catch(_){logSyncSummary('Storage unavailable');logStatus('Automatic sync needs browser storage. Live tracking continues.');return;}
   logBusy=true;activeLogLease={account,token};
@@ -6305,7 +6355,6 @@
    const stop=reason=>{throw Object.assign(Error(reason+' Inventory unchanged.'),{syncCancelled:true});};
    if(!onRoute())stop('Christmas Town was left.');
    if(identityFromPage()?.id!==account||accountId!==account)stop('The active Torn account changed or could not be verified.');
-   if(selectedLogYear()!==year)stop('The selected event year changed.');
    if(logSyncEpoch!==epoch||readSavedLogKey(account)!==key)stop('The saved key or inventory changed.');
    const m=readLogSyncMeta(account);
    if(m.token!==token)stop('This scan no longer owns its browser lock.');
@@ -6340,19 +6389,21 @@
    guard();if(!logPageVisible())return requestGuard();logSyncSummary('Syncing…');
   };
   const checkpoint=(phase,error='')=>{
-   outcome.attempt={at:scanTime,year,phase,pages,logRequests,error};
+   outcome.attempt={at:scanTime,year,mode,phase,pages,logRequests,error};
    try{const m=readLogSyncMeta(account);if(m.token===token)writeLogSyncMeta(account,{...m,leaseUntil:Date.now()+LOG_LEASE,attempt:outcome.attempt,...(outcome.audit?{audit:compactLogAudit({audit:outcome.audit}).audit}:{})});}catch(_){}
    try{if(identityFromPage()?.id===account&&accountId===account)renderLogAudit({...readLogSyncMeta(account),...outcome});}catch(_){}
   };
   try{
    try{logSyncSummary('Syncing…');renderLogAudit(lease);}catch(_){}
    await requestGuard();checkpoint('Requesting key verification');logStatus('Verifying API key ownership and permissions…');
-   const info=acceptedInfo||(await apiLogRequest('key/info',{},key,2,requestGuard)).info;guard();verifyLogKeyInfo(info,account);
+   const cached=typeof logVerifiedKey!=='undefined'&&logVerifiedKey?.account===account&&logVerifiedKey.key===key&&scanTime-logVerifiedKey.at<7200000?logVerifiedKey.info:null;
+   const info=acceptedInfo||(mode==='full'?null:cached)||(await apiLogRequest('key/info',{},key,2,requestGuard)).info;guard();verifyLogKeyInfo(info,account);
+   if(typeof logVerifiedKey!=='undefined')logVerifiedKey={account,key,info,at:cached&&!acceptedInfo&&mode!=='full'?logVerifiedKey.at:Date.now()};
    checkpoint('Key verified');guard();
    const dailyEnabled=typeof townPrefs!=='undefined'&&townPrefs.dailyChecklist;
    if(dailyEnabled){
     startDailyLogAudit(account,scanTime);
-    if(year!==new Date(scanTime).getUTCFullYear()){
+    if(mode==='full'&&year!==new Date(scanTime).getUTCFullYear()){
      const todayFrom=Math.floor(Date.parse(dailyDay(scanTime)+'T00:00:00Z')/1000),todayTo=Math.floor(scanTime/1000),dailyCursors=new Set();let dailyCursor='';
      for(let page=0;page<60;page++){
       await requestGuard();logRequests++;checkpoint('Checking today TCT checklist');logStatus('Checking today TCT Christmas Town rewards…');
@@ -6371,7 +6422,7 @@
 
    const found=new Map(),foundKeys=new Map(),foundSpend=new Map(),unknown=new Set(),cursors=new Set(),seenLogs=new Map(),byType=new Map(),rewardDetails=[];let rewardDetailsTruncated=false;let cursor='',complete=false;
    for(let page=0;page<60;page++){
-    await requestGuard();logRequests++;checkpoint('Requesting page '+(page+1));logStatus('Scanning '+year+' Dec 19 09:00–Dec 31 17:00 TCT logs · page '+(page+1)+'…');
+    await requestGuard();logRequests++;checkpoint('Requesting page '+(page+1));logStatus('Scanning '+year+' '+(mode==='full'?'full event':mode==='reward'?'last 5 minutes':'last 20 minutes')+' · page '+(page+1)+'…');
     const params={cat:210,limit:100,from:bounds.from,timestamp:Math.floor(Date.now()/1000)};if(cursor)params.nanostamp=cursor;else params.to=bounds.to;
     const response=await apiLogRequest('user/log',params,key,2,requestGuard);guard();pages++;
     if(!Array.isArray(response.log))throw Error('Unexpected Torn API log format.');
@@ -6393,7 +6444,7 @@
     }
     outcome.audit={complete:false,from:bounds.from,to:bounds.to,logs:seenLogs.size,items:[...found.values()].reduce((n,r)=>n+r.qty,0),bucks:[...found.values(),...foundSpend.values()].reduce((n,r)=>n+r.bucks,0),types:[...byType.values()].slice(0,100)};checkpoint('Read page '+pages);
     if(!response._metadata?.links||!Object.prototype.hasOwnProperty.call(response._metadata.links,'prev'))throw Error('Missing pagination metadata. Inventory unchanged.');
-    if(!response._metadata.links.prev){complete=true;if(dailyEnabled&&year===new Date(scanTime).getUTCFullYear())finishDailyLogAudit(account,scanTime);break;}
+    if(!response._metadata.links.prev){complete=true;if(dailyEnabled&&year===new Date(scanTime).getUTCFullYear()&&(mode==='full'||bounds.from<=Date.parse(dailyDay(scanTime)+'T00:00:00Z')/1000))finishDailyLogAudit(account,scanTime);break;}
     if(!response.log.length)throw Error('Empty page with a remaining cursor. Inventory unchanged.');
     const next=String(response._metadata.nanostamp||'');
     if(!/^\d{1,30}$/.test(next)||cursors.has(next))throw Error('Pagination cursor missing or repeated. No inventory changes made.');
@@ -6405,13 +6456,22 @@
    if(year<new Date(scanTime).getUTCFullYear()&&!seenLogs.size)throw Error('No logs returned for '+year+'. Torn may not make this period available. Saved history retained.');
    await requestGuard();guard();
    const result=await inventoryAccess(account,rows=>{
-    guard();const rebuilt=rebuildLogInventory(rows,[...found.values()],bounds.from,bounds.to,[...foundKeys.values()],[...foundSpend.values()]);
+    guard();const items=[...found.values()],keys=[...foundKeys.values()],spend=[...foundSpend.values()];
+    const rebuilt=(mode==='full'?rebuildLogInventory:mergeRecentLogInventory)(rows,items,bounds.from,bounds.to,keys,spend);
+    if(rebuilt&&mode==='full'&&year===new Date(scanTime).getUTCFullYear()){
+     const recentFrom=Math.max(bounds.from,bounds.to-300),fresh=r=>Date.parse(r.date)>=recentFrom*1000&&Date.parse(r.date)<=bounds.to*1000+999;
+     const pending=rows.filter(r=>fresh(r)&&/^auto:(?!log:)/.test(r.id));
+     const merged=mergeRecentLogInventory(pending,items.filter(fresh),recentFrom,bounds.to,keys.filter(fresh),spend.filter(fresh));
+     const present=new Set(rebuilt.entries.map(r=>r.id));
+     if(merged)rebuilt.entries.push(...merged.entries.filter(r=>!present.has(r.id)&&!/^auto:log:/.test(r.id)));
+     if(rebuilt.entries.length>10000)throw Error('The rebuild exceeds storage limits. Inventory unchanged.');
+    }
     if(!rebuilt)throw Error('The rebuild exceeds storage limits. Inventory unchanged.');
     return {rows:rebuilt.entries,value:rebuilt};
    });
-   if(ledgerAccountMatches(account))for(const [k,v] of pendingRewards)if(v.at<=bounds.to*1000+999)pendingRewards.delete(k);
-   outcome={...outcome,lastError:'',logDecoder:5,lastSuccess:Date.now(),through:bounds.to,finalYear:bounds.to===end&&scanTime>=end*1000+60000?year:0};
-   checkpoint('Completed');if(!ledgerAccountMatches(account)||selectedLogYear()!==year)return;renderLedger();void maybeRefreshCatalog();logSyncSummary('Synced');logStatus('Updated '+year+' from '+seenLogs.size+' Christmas Town logs: '+result.confirmed+' confirmed items. Reopen Inventory or refresh the page to check again.');
+   // Do not discard pending live rewards: their official logs may arrive after this scan.
+   outcome={...outcome,lastError:'',logDecoder:5,lastSuccess:Date.now(),through:bounds.to,...(mode==='full'?{fullSuccess:{...(meta.fullSuccess||{}),[year]:Date.now()},finalYear:bounds.to===end&&scanTime>=end*1000+60000?year:0}:{})};
+   checkpoint('Completed');if(ledgerAccountMatches(account)){renderLedger();void maybeRefreshCatalog();logSyncSummary('Synced');logStatus('Updated '+year+' ('+(mode==='full'?'full event':mode==='reward'?'last 5 minutes':'last 20 minutes')+'): '+seenLogs.size+' logs, '+result.confirmed+' confirmed item units.');}return mode==='reward'&&result.unconfirmed?'lag':'ok';
 
 
   }catch(e){
@@ -6420,12 +6480,61 @@
    if([5,8,14].includes(e?.apiCode)||e?.httpStatus===429){outcome.rateUntil=Date.now()+30*60*1000;outcome.rateSource='Christmas Town logs';}
    if(identityFromPage()?.id===account&&accountId===account&&readSavedLogKey(account)===key&&logSyncEpoch===epoch){
     if(autoLogError(e)){logRejectedAccount=account;logRejectedKey=key;try{localStorage.removeItem(LOG_KEY_ROOT+account);}catch(_){}logSyncEpoch++;activeLogLease?.wake?.();syncSavedLogKey(true);priceModeChanged();logSyncSummary('Key rejected');logStatus('Saved key rejected; automatic sync stopped. Save a valid key. Live tracking continues.');}
-    else{logSyncSummary(outcome.rateUntil?'Torn API rate cooldown':e?.syncCancelled?'Scan cancelled':'Scan incomplete');logStatus(error+(outcome.rateUntil?' Retry by reopening Inventory after '+new Date(outcome.rateUntil).toLocaleString()+'.':' Reopen Inventory or refresh the page to try again.'));}
+    else{logSyncSummary(outcome.rateUntil?'Torn API rate cooldown':e?.syncCancelled?'Scan cancelled':'Scan incomplete');logStatus(error+(outcome.rateUntil?' Automatic retry after '+new Date(outcome.rateUntil).toLocaleString()+'.':' Recent checks retry automatically for temporary errors; verified inventory is retained.'));}
    }
+   return autoLogError(e)||/Unrecognised reward|No logs returned|Scan limit reached/.test(error)?'failed':'retry';
   }finally{
    try{const m=readLogSyncMeta(account);if(m.token===token)writeLogSyncMeta(account,{...m,...outcome,leaseUntil:0,token:'',rateUntil:Math.max(Number(outcome.rateUntil)||0,Number(m.rateUntil)||0)});}catch(_){}
-   activeLogLease=null;logBusy=false;if(logSyncQueued){logSyncQueued=false;void maybeSyncLogs(true);}
+   activeLogLease=null;logBusy=false;if(typeof runtime!=='undefined'&&typeof drainLogSync==='function')void drainLogSync();
   }
+ }
+ // The queue is account/key scoped, coalesces overlapping requests and never cancels a running scan.
+ const LOG_FULL_INTERVAL=7200000,logSyncJobs=new Map();
+ let logVerifiedKey=null,logDraining=false,logRunningJob=null,logFullRetryAfter=0,logSchedulerOwner='';
+ function requestLogSync(mode,year=selectedLogYear(),info=null){
+  const account=accountId,key=readSavedLogKey(account);
+  if(!key||!accountValid(account)||identityFromPage()?.id!==account)return;
+  const current=new Date().getUTCFullYear();
+  if(year!==current)mode='full';
+  if(!scopedLogBounds(year,Date.now(),mode))return;
+  const id=account+':'+year,prior=logSyncJobs.get(id),rank={reward:1,recent:2,full:3};
+  const chosen=prior&&prior.key===key&&rank[prior.mode]>rank[mode]?prior.mode:mode;
+  const when=Date.now()+(chosen==='reward'?5000:0);
+  logSyncJobs.set(id,{id,account,key,year,mode:chosen,info:info||(prior?.key===key?prior.info:null),due:Math.max(when,prior?.key===key?prior.retryAt||0:0),retries:prior?.key===key?prior.retries||0:0});
+  void drainLogSync();
+ }
+ async function drainLogSync(){
+  if(logDraining||logBusy||!runtime.ready||!logPageVisible())return;
+  const account=accountId,key=readSavedLogKey(account),now=Date.now();
+  for(const [id,j] of logSyncJobs)if(j.account!==account||j.key!==key)logSyncJobs.delete(id);
+  if(!key)return;
+  const meta=readLogSyncMeta(account);
+  const waitUntil=Math.max(Number(meta.rateUntil)||0,Number(readLocal('northstar-api-cooldown-v148'))||0,meta.token?Number(meta.leaseUntil)||0:0);
+  if(waitUntil>now){if(logSyncJobs.size)logSyncSummary('Sync queued · waiting for browser lock or API cooldown');return;}
+  const job=[...logSyncJobs.values()].filter(j=>j.due<=now).sort((a,b)=>({full:0,recent:1,reward:2}[a.mode]-({full:0,recent:1,reward:2}[b.mode]))||a.due-b.due)[0];
+  if(!job)return;
+  logDraining=true;logRunningJob=job;logSyncJobs.delete(job.id);
+  try{
+   let result;try{result=await maybeSyncLogs(false,job.info,job.mode,job.year);}catch(_){result='retry';}
+   if((result==='retry'&&job.retries<2||result==='lag'&&job.retries<1)&&readSavedLogKey(job.account)===job.key){
+    const next=logSyncJobs.get(job.id),retryAt=Date.now()+(result==='lag'?30000:60000);
+    if(next){if(({full:3,recent:2,reward:1})[job.mode]>({full:3,recent:2,reward:1})[next.mode])next.mode=job.mode;next.due=Math.max(next.due,retryAt);next.retryAt=retryAt;next.retries=job.retries+1;}
+    else logSyncJobs.set(job.id,{...job,info:null,retries:job.retries+1,due:retryAt,retryAt});
+    logSyncSummary('Sync queued · retry pending');
+   }else if(job.mode==='full'&&result!=='ok')logFullRetryAfter=Date.now()+30*60000;
+  }finally{logDraining=false;logRunningJob=null;}
+  if(logSyncJobs.size)void drainLogSync();
+ }
+ function pollLogSync(){
+  if(!runtime.ready||!logPageVisible()||!accountValid(accountId))return;
+  const key=readSavedLogKey(accountId);if(!key)return;
+  if(logSchedulerOwner!==accountId){logSchedulerOwner=accountId;logFullRetryAfter=0;}
+  const now=Date.now(),year=new Date(now).getUTCFullYear(),bounds=decemberBounds(year,now),meta=readLogSyncMeta(accountId);
+  if(bounds&&now<=Date.UTC(year,11,31,17)+LOG_FULL_INTERVAL&&now>=logFullRetryAfter&&
+    (!meta.fullSuccess?.[year]||now-Number(meta.fullSuccess[year])>=LOG_FULL_INTERVAL)&&!(logRunningJob?.account===accountId&&logRunningJob.year===year&&logRunningJob.mode==='full')&&logSyncJobs.get(accountId+':'+year)?.mode!=='full'){
+   requestLogSync('full',year);
+  }
+  void drainLogSync();
  }
  // A manual checklist refresh reads today's category-210 activity only.
  // Share the normal log lease, transport, key checks and API budgets without
@@ -6466,7 +6575,7 @@
    return String(e?.message||'Could not refresh checklist.').split(key).join('[KEY]').replace(/https?:\/\/\S+/g,'[URL]').slice(0,180);
   }finally{
    try{const m=readLogSyncMeta(owner);if(m.token===token){const next={...m,token:'',leaseUntil:0};delete next.dailyRefresh;if(rateUntil){next.rateUntil=Math.max(Number(m.rateUntil)||0,rateUntil);next.rateSource='Christmas Town daily checklist';}writeLogSyncMeta(owner,next);}}catch(_){}
-   activeLogLease=null;logBusy=false;if(logSyncQueued){logSyncQueued=false;void maybeSyncLogs(true);}
+   activeLogLease=null;logBusy=false;if(typeof runtime!=='undefined'&&typeof drainLogSync==='function')void drainLogSync();
   }
  }
  // Restore the selected event year before scanning.
@@ -6475,7 +6584,7 @@
   if(!accountValid(accountId)||identityFromPage()?.id!==accountId){restoreSelectedLogYear();return;}
   const year=selectedLogYear();$('log-from').value=String(year);
   try{localStorage.setItem(LOG_YEAR_ROOT+accountId,String(year));}catch(_){}
-  logSyncEpoch++;activeLogLease?.wake?.();renderLedger();renderLogAudit(readLogSyncMeta(accountId));void maybeSyncLogs(true);void maybeRefreshCatalog();
+  renderLedger();renderLogAudit(readLogSyncMeta(accountId));requestLogSync('full',year);void maybeRefreshCatalog();
  });
  syncDropdownPreference();syncSavedLogKey(true);
  $('log-save-key').addEventListener('click',()=>{void saveLogKey();});
@@ -6487,6 +6596,9 @@
  // A page initially hidden may perform its single load scan once it becomes visible.
  window.addEventListener('pageshow',tryPageLoadLogSync);
  document.addEventListener('visibilitychange',tryPageLoadLogSync);
+ document.addEventListener('visibilitychange',pollLogSync);
+ window.addEventListener('pageshow',pollLogSync);
+ setInterval(pollLogSync,15000);
  installResponseObserver();
  // Published version notice: only the public repository metadata, never game data.
  const updateInstallUrl='https://github.com/campbell996/Christmas_Town_NorthStar/raw/refs/heads/main/Christmas_Town_NorthStar.user.js';
