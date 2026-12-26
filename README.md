@@ -1,6 +1,6 @@
 # Christmas Town NorthStar
 
-**Version:** 2.3.10  
+**Version:** 2.4.0  
 **Author:** Evil_Panda_420  
 **Game:** [Torn](https://www.torn.com/) — Christmas Town  
 **Platforms:** Desktop userscript managers and Torn PDA
@@ -33,7 +33,6 @@ NorthStar does not require an API key for its core features. An optional key ena
 13. [Saved data and privacy](#saved-data-and-privacy)
 14. [Manual gameplay and network behaviour](#manual-gameplay-and-network-behaviour)
 15. [Troubleshooting](#troubleshooting)
-16. [Version 2.3.10](#version-2310)
 
 ## Getting started
 
@@ -492,16 +491,6 @@ The same userscript supports PC and PDA, but compatibility can depend on the dev
 Include the NorthStar version displayed in the panel, the platform and browser/app version, the affected feature, reproducible steps and a screenshot if appropriate.
 
 Version & Compatibility Diagnostics are available under **Settings → Map & controls → Version & Compatibility Diagnostics**. Review diagnostic information before sharing it. Never post API keys, login details or private account information.
-
-## Version 2.3.10
-
-This release includes:
-
-- Clearer Map & controls section headings for easier navigation.
-- Automatic hiding and restoration of dependent D-pad settings.
-- Compass priority for gifts, all key types and combination chests over ordinary chests.
-- Independently collapsible Map & controls and Help sections, closed by default.
-- Preservation of saved preferences, native movement, highlight rings, combination chest history, minigame helpers and inventory syncing.
 
 ---
 
