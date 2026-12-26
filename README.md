@@ -1,6 +1,6 @@
 # Christmas Town NorthStar
 
-**Version:** 2.3.9  
+**Version:** 2.3.10  
 **Author:** Evil_Panda_420  
 **Game:** [Torn](https://www.torn.com/) — Christmas Town  
 **Platforms:** Desktop userscript managers and Torn PDA
@@ -18,22 +18,22 @@ NorthStar does not require an API key for its core features. An optional key ena
 
 ## Contents
 
-2. [Getting started](#getting-started)
-3. [Compass and highlight rings](#compass-and-highlight-rings)
-4. [Alert sounds](#alert-sounds)
-5. [Map and controls](#map-and-controls)
-6. [Touch D-pad](#touch-d-pad)
-7. [Combination chest helper](#combination-chest-helper)
-8. [Minigame helpers](#minigame-helpers)
-9. [Daily checklist](#daily-checklist)
-10. [Inventory and rewards](#inventory-and-rewards)
-11. [Optional API and syncing](#optional-api-and-syncing)
-12. [Market values and item artwork](#market-values-and-item-artwork)
-13. [Panel appearance and Help](#panel-appearance-and-help)
-14. [Saved data and privacy](#saved-data-and-privacy)
-15. [Manual gameplay and network behaviour](#manual-gameplay-and-network-behaviour)
-16. [Troubleshooting](#troubleshooting)
-17. [Version 2.3.9](#version-239)
+1. [Getting started](#getting-started)
+2. [Compass and highlight rings](#compass-and-highlight-rings)
+3. [Alert sounds](#alert-sounds)
+4. [Map and controls](#map-and-controls)
+5. [Touch D-pad](#touch-d-pad)
+6. [Combination chest helper](#combination-chest-helper)
+7. [Minigame helpers](#minigame-helpers)
+8. [Daily checklist](#daily-checklist)
+9. [Inventory and rewards](#inventory-and-rewards)
+10. [Optional API and syncing](#optional-api-and-syncing)
+11. [Market values and item artwork](#market-values-and-item-artwork)
+12. [Panel appearance and Help](#panel-appearance-and-help)
+13. [Saved data and privacy](#saved-data-and-privacy)
+14. [Manual gameplay and network behaviour](#manual-gameplay-and-network-behaviour)
+15. [Troubleshooting](#troubleshooting)
+16. [Version 2.3.10](#version-2310)
 
 ## Getting started
 
@@ -42,7 +42,6 @@ The **Your NorthStar** panel appears above the Christmas Town game.
 | Control | Purpose |
 | --- | --- |
 | Inventory | View your earned rewards, market estimates, ornaments and optional API settings. |
-| Bigger Map / Normal Map | Switch between the expanded layout and normal map layout. |
 | Settings | Configure NorthStar's appearance, item detection, controls and helpers. |
 | New Version available | Opens the installation link when a newer published version is detected. |
 
@@ -77,7 +76,7 @@ All enabled item rings remain visible regardless of compass priority. Disabled i
 
 When a target is detected, the searching logo is replaced with an arrow pointing towards that item. The compass frame, arrow and optional target name inherit the item's configured colour. When no eligible target is detected, the NorthStar searching logo returns.
 
-The compass stays attached to the map in normal and expanded layouts. It is not intended to reveal unloaded locations or increase Torn's item detection range.
+The compass stays attached to the native map. It is not intended to reveal unloaded locations or increase Torn's item detection range.
 
 ### Default colours and alerts
 
@@ -109,7 +108,7 @@ The thin black inner and outer ring outlines improve contrast. Disabling glow do
 
 ### Compass customisation
 
-Open **Settings → Map & controls → Compass Settings**.
+Open **Settings → Map & controls → Compass & Icon Customisation**.
 
 - **Show compass:** Enables or disables both the searching logo and target compass.
 - **Show compass target name:** Shows the item name in its matching colour.
@@ -137,7 +136,7 @@ To customise alerts:
 
 There are 24 built-in sounds, including bells, chimes, coin pickup, radar, treasure, arcade and soft notifications.
 
-Under **Settings → Map & controls → Show item types**:
+Under **Settings → Map & controls → Item & NPC Highlights & Alerts**:
 
 - **Alert on new target** switches target notifications on or off.
 - **Sound volume** adjusts playback from 0% to 100%; default 100%.
@@ -150,44 +149,43 @@ If sound is blocked, interact with the page, check media volume and try a sound 
 
 Open **Settings → Map & controls**. Each section is an independent dropdown, closed by default. Leaving the tab closes its subsections without changing their saved settings.
 
-### Display & manual controls
+### Map Display & Daily Checklist
 
 | Setting | Description |
 | --- | --- |
-| Expand map layout | Expands the visible map layout, equivalent to Bigger Map. |
 | Clear native map compass, shading and direction letters | Removes supported decorative compass artwork, edge shading and compass letters while retaining NorthStar's compass and rings. |
 | Show ornament bonuses if visible | Displays bonus information when Torn exposes it. |
 | Show daily checklist | Displays incomplete daily tasks when an accepted API key is saved. |
 
-### D-Pad Settings
+### D-Pad Controls & Appearance
 
 Contains Show touch D-pad, Floating D-Pad, Inline D-Pad, position locking, style, size and opacity. The dependent controls and usage instructions are hidden when Show touch D-pad is off.
 
-### Mini-game helpers
+### Minigame Helpers & Visuals
 
 Separately enable or disable Word Fixer, Hangman, Typocalypse, Garland Assemble and Santa Claws. This section also contains transparency options for Christmas Wreath and Snowball Shooter.
 
-### Show item types
+### Item & NPC Highlights & Alerts
 
 Enable or disable gifts, each chest type, each key type, Santa, Grinch and Other NPCs. Adjust ring visibility, spacing, alerts, volume, glow and intensity. **Reset colours** restores the default highlight colours.
 
-### Compatibility diagnostics
+### Version & Compatibility Diagnostics
 
 Review the installed version, platform, startup status, detected page components, transport and compatibility information. Use the refresh control when checking an issue or looking for a published update.
 
-### Compass Settings
+### Compass & Icon Customisation
 
 Choose compass visibility, target-name visibility, layout, NorthStar icon, compass frame and directional arrow.
 
 ### Fresh-install defaults
 
-All ordinary display, helper, item visibility, compass, ring, sound, glow and D-pad lock checkboxes start enabled, except **Expand map layout** and **Floating D-Pad**. Show touch D-pad defaults to off on PC and on in PDA. Inline D-Pad is the default mode. Existing saved preferences take precedence on upgrades.
+All ordinary display, helper, item visibility, compass, ring, sound, glow and D-pad lock checkboxes start enabled, except **Floating D-Pad**. Show touch D-pad defaults to off on PC and on in PDA. Inline D-Pad is the default mode. Existing saved preferences take precedence on upgrades.
 
 ## Touch D-pad
 
 NorthStar includes an optional eight-direction controller for manual movement on PC and PDA.
 
-1. Open **Settings → Map & controls → D-Pad Settings**.
+1. Open **Settings → Map & controls → D-Pad Controls & Appearance**.
 2. Enable **Show touch D-pad**.
 3. Choose either **Floating D-Pad** or **Inline D-Pad**. Only one mode can be enabled at a time.
 4. Press and hold the direction you want to travel.
@@ -252,7 +250,7 @@ The helper is advisory. Depending on the clues and available attempts, more than
 
 ## Minigame helpers
 
-Enable the individual helper under **Settings → Map & controls → Mini-game helpers** and start the corresponding game normally.
+Enable the individual helper under **Settings → Map & controls → Minigame Helpers & Visuals** and start the corresponding game normally.
 
 ### Word Fixer
 
@@ -464,7 +462,7 @@ NorthStar is designed to assist manual gameplay using loaded map items, visible 
 - The D-pad forwards held directional input from your deliberate touch or mouse press. Typocalypse forwards one currently visible word per deliberate card press.
 - Network activity is limited to the public NorthStar version check, optional official API reads and user-initiated loading of missing native artwork. Existing request limits, page-activity checks and backoff are enforced.
 
-Use NorthStar in accordance with Torn's current [scripting rules](https://www.torn.com/forums.php?a=0&b=0&f=67&p=threads&t=16037108) and [API terms](https://www.torn.com/api.html). NorthStar is not an official Torn product or a claim of staff approval. Direct-input shortcuts and native artwork loading have not been independently confirmed as approved by Torn staff; use native controls and seek staff clarification if unsure.
+Use NorthStar in accordance with Torn's current [scripting rules](https://www.torn.com/forums.php?a=0&b=0&f=67&p=threads&t=16037108) and [API terms](https://www.torn.com/api.html).
 
 The same userscript supports PC and PDA, but compatibility can depend on the device, browser and current game markup.
 
@@ -477,7 +475,7 @@ The same userscript supports PC and PDA, but compatibility can depend on the dev
 | Compass points past a nearer chest | This is expected when an eligible gift, key or combination chest is loaded. |
 | Rings or glow missing | Check Show rings, individual item filters, glow enablement and intensity. |
 | Sound unavailable | Check alert enablement, volume, page interaction and media permissions. |
-| D-pad settings are missing | Open D-Pad Settings and tick Show touch D-pad to reveal the dependent controls. |
+| D-pad settings are missing | Open D-Pad Controls & Appearance and tick Show touch D-pad to reveal the dependent controls. |
 | Floating D-pad cannot be moved | Untick Lock D-pad position and drag its outer frame. Inline mode is not draggable. |
 | Chest colours or suggestions are delayed | Press Refresh while the native result is still visible. Compare any suggested code with the actual result before attempting it. |
 | Unfinished chest checks not restored | Verify that the same map/chest is open with the matching remaining-attempt count. Recovery needs reliable local identity or same-tab state. |
@@ -493,18 +491,17 @@ The same userscript supports PC and PDA, but compatibility can depend on the dev
 
 Include the NorthStar version displayed in the panel, the platform and browser/app version, the affected feature, reproducible steps and a screenshot if appropriate.
 
-Compatibility diagnostics are available under **Settings → Map & controls → Compatibility diagnostics**. Review diagnostic information before sharing it. Never post API keys, login details or private account information.
+Version & Compatibility Diagnostics are available under **Settings → Map & controls → Version & Compatibility Diagnostics**. Review diagnostic information before sharing it. Never post API keys, login details or private account information.
 
-## Version 2.3.9
+## Version 2.3.10
 
 This release includes:
 
+- Clearer Map & controls section headings for easier navigation.
 - Automatic hiding and restoration of dependent D-pad settings.
 - Compass priority for gifts, all key types and combination chests over ordinary chests.
 - Independently collapsible Map & controls and Help sections, closed by default.
 - Preservation of saved preferences, native movement, highlight rings, combination chest history, minigame helpers and inventory syncing.
-
-All 40 offline regression suites passed, including PC/PDA startup and source-compatibility fixtures. Live testing on physical devices and Torn's active event remains separate from these automated checks.
 
 ---
 
